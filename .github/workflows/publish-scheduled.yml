@@ -1,0 +1,68 @@
+name: Publish Scheduled Articles
+
+on:
+  schedule:
+    # Runs every 5 minutes (100% free on public GitHub repositories)
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: publish-scheduled-articles
+  cancel-in-progress: false
+
+jobs:
+  publish-due:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Trigger scheduled editorial worker
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          COMMAND_CENTER_URL: ${{ vars.COMMAND_CENTER_URL || 'https://admin.colonyhub.id' }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${CRON_SECRET}" ]; then
+            echo "::error::CRON_SECRET repository secret is not set. Add CRON_SECRET in Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+          ENDPOINT="${COMMAND_CENTER_URL%/}/api/cron/publish-scheduled"
+          BODY_FILE="$(mktemp)"
+          trap 'rm -f "${BODY_FILE}"' EXIT
+
+          HTTP_CODE="$(curl --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer ${CRON_SECRET}" \
+            --header "Accept: application/json" \
+            --max-time 25 \
+            --retry 2 \
+            --retry-delay 3 \
+            --output "${BODY_FILE}" \
+            --write-out '%{http_code}' \
+            "${ENDPOINT}")"
+
+          echo "HTTP status: ${HTTP_CODE}"
+          cat "${BODY_FILE}"
+          echo ""
+
+          if [ "${HTTP_CODE}" -ne 200 ]; then
+            echo "::error::Scheduled publish worker returned HTTP ${HTTP_CODE}."
+            exit 1
+          fi
+
+          OK="$(jq -r '.ok // false' "${BODY_FILE}")"
+          FAILED_COUNT="$(jq -r '.failedCount // 0' "${BODY_FILE}")"
+          REVAL_FAILED="$(jq -r '.revalidationFailed // 0' "${BODY_FILE}")"
+
+          if [ "${OK}" != "true" ]; then
+            echo "::error::Worker response did not report ok=true."
+            exit 1
+          fi
+
+          if [ "${FAILED_COUNT}" -gt 0 ] || [ "${REVAL_FAILED}" -gt 0 ]; then
+            echo "::warning::Worker reported failedCount=${FAILED_COUNT}, revalidationFailed=${REVAL_FAILED}."
+            exit 1
+          fi
