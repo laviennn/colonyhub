@@ -3,13 +3,13 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-const LOCAL_DEV_ACCOUNTS = [
-  { role: 'admin', email: 'admin@colonyhub.local', password: 'colonyhub-admin-dev' },
-  { role: 'reviewer', email: 'reviewer@colonyhub.local', password: 'colonyhub-reviewer-dev' },
-  { role: 'editor', email: 'editor@colonyhub.local', password: 'colonyhub-editor-dev' },
-] as const;
+export type DevQuickFillAccount = {
+  role: string;
+  email: string;
+  password: string;
+};
 
-export function LoginForm({ showLocalHint }: { showLocalHint: boolean }) {
+export function LoginForm({ localDevAccounts = [] }: { localDevAccounts?: ReadonlyArray<DevQuickFillAccount> }) {
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -99,11 +99,11 @@ export function LoginForm({ showLocalHint }: { showLocalHint: boolean }) {
         {loading ? 'Signing in...' : 'Sign in'}
       </button>
 
-      {showLocalHint ? (
+      {localDevAccounts.length > 0 ? (
         <div className="cc-dev-bar" aria-label="Local dev quick fill">
           <span className="cc-dev-bar-label">Dev fill:</span>
           <div className="cc-dev-bar-pills">
-            {LOCAL_DEV_ACCOUNTS.map((acc) => (
+            {localDevAccounts.map((acc) => (
               <button
                 key={acc.role}
                 type="button"

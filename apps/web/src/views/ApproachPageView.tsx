@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import {
   alternateUrls,
   buildFaqPageJsonLd,
@@ -13,13 +12,15 @@ import {
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
+import { getPublicSettings } from '@/lib/public-settings';
+import { CtaLink } from '@/components/CtaLink';
 
-export function buildApproachMetadata(locale: Locale): Metadata {
-  const pages = getPublicPagesContent(locale);
+export async function buildApproachMetadata(locale: Locale): Promise<Metadata> {
+  const seo = (await getPublicSettings()).seo[locale]['approach'];
   const canonical = canonicalUrl(locale, '/approach');
   return {
-    title: pages.approachPage.seoTitle,
-    description: pages.approachPage.seoDescription,
+    title: seo.title,
+    description: seo.description,
     alternates: { canonical, languages: alternateUrls('/approach') },
     openGraph: {
       type: 'website',
@@ -27,22 +28,23 @@ export function buildApproachMetadata(locale: Locale): Metadata {
       locale: locale === 'id' ? 'id_ID' : 'en_US',
       alternateLocale: locale === 'id' ? ['en_US'] : ['id_ID'],
       url: canonical,
-      title: pages.approachPage.seoTitle,
-      description: pages.approachPage.seoDescription,
+      title: seo.ogTitle,
+      description: seo.ogDescription,
       images: [
-        { url: '/opengraph-image', width: 1200, height: 630, alt: pages.approachPage.seoTitle },
+        { url: '/opengraph-image', width: 1200, height: 630, alt: seo.title },
       ],
     },
     twitter: {
       card: 'summary_large_image',
-      title: pages.approachPage.seoTitle,
-      description: pages.approachPage.seoDescription,
+      title: seo.ogTitle,
+      description: seo.ogDescription,
       images: ['/twitter-image'],
     },
   };
 }
 
-export function ApproachPageView({ locale }: { locale: Locale }) {
+export async function ApproachPageView({ locale }: { locale: Locale }) {
+  const settings = await getPublicSettings();
   const dict = getDictionary(locale);
   const pages = getPublicPagesContent(locale);
   const a = pages.approachPage;
@@ -148,14 +150,14 @@ export function ApproachPageView({ locale }: { locale: Locale }) {
               <h2>{a.ctaTitle}</h2>
               <p>{a.ctaLead}</p>
             </div>
-            <Link
-              className="btn btn--lime btn--lg"
-              href={localePath(locale, '/contact')}
-              data-cta-id="approach_bottom_cta"
-              data-cta-location="approach_cta"
-            >
-              {a.ctaButton}
-            </Link>
+            <CtaLink
+ settings={settings}
+ slot="approach_bottom"
+ locale={locale}
+ className="btn btn--lime btn--lg"
+ ctaId="approach_bottom_cta"
+ location="approach_cta"
+ />
           </div>
         </section>
       </main>

@@ -8,6 +8,7 @@ import {
   type Dictionary,
   type Locale,
 } from '@colonyhub/content';
+import { ctaAnchorProps, usePublicSettings } from '@/components/PublicSettingsProvider';
 
 type SiteHeaderProps = {
   locale: Locale;
@@ -134,6 +135,8 @@ export function SiteHeader({
   const insightsHref = localePath(locale, '/insights');
   const aboutHref = localePath(locale, '/about');
   const contactHref = localePath(locale, '/contact');
+  // Header consultation button follows the 'header' slot in Site Settings (label, destination, href).
+  const headerCta = usePublicSettings(locale).cta.header;
 
   const isServicesActive = currentPath === '/services' || currentPath.startsWith('/services/');
   const isInsightsActive = currentPath === '/insights' || currentPath.startsWith('/insights/');
@@ -297,11 +300,11 @@ export function SiteHeader({
           </div>
           <Link
             className="btn btn--lime btn--sm header-cta"
-            href={contactHref}
+            {...ctaAnchorProps(headerCta)}
             data-cta-id="header_consultation_cta"
             data-cta-location="header"
           >
-            {dict.cta.short}
+            {headerCta.label}
           </Link>
           <button
             ref={toggleRef}
@@ -375,7 +378,12 @@ export function SiteHeader({
             {dict.ft.contact}
           </Link>
           <div className="m-foot" style={{ '--k': 6 } as React.CSSProperties}>
-            <Link className="btn btn--lime" href={contactHref}>
+            <Link
+              className="btn btn--lime"
+              {...ctaAnchorProps(headerCta)}
+              data-cta-id="mobile_menu_consultation_cta"
+              data-cta-location="mobile_menu"
+            >
               {dict.cta.long}
             </Link>
             <div className="lang" role="group" aria-label={dict.a11y.language}>

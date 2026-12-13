@@ -8,7 +8,10 @@ import {
   canonicalUrl,
   getCategoryName,
   getDictionary,
+  getRssFeedPath,
+  getRssFeedTitle,
   localePath,
+  resolveCoverAsset,
   serializeJsonLd,
   type Locale,
 } from '@colonyhub/content';
@@ -20,10 +23,22 @@ import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
 import { StatementSection } from '@/components/StatementSection';
 import { StoriesSection } from '@/components/StoriesSection';
+import { getPublicSettings } from '@/lib/public-settings';
+import { CtaLink } from '@/components/CtaLink';
 
-export function buildBaseLayoutMetadata(): Metadata {
+export function buildBaseLayoutMetadata(locale: Locale = 'en'): Metadata {
   return {
     metadataBase: new URL(PRODUCTION_ORIGIN),
+    alternates: {
+      types: {
+        'application/rss+xml': [
+          {
+            url: `${PRODUCTION_ORIGIN}${getRssFeedPath(locale)}`,
+            title: getRssFeedTitle(locale),
+          },
+        ],
+      },
+    },
     openGraph: {
       siteName: 'colonyhub',
       images: [
@@ -45,14 +60,14 @@ export function buildBaseLayoutMetadata(): Metadata {
   };
 }
 
-export function buildHomeMetadata(locale: Locale): Metadata {
-  const dict = getDictionary(locale);
+export async function buildHomeMetadata(locale: Locale): Promise<Metadata> {
+  const seo = (await getPublicSettings()).seo[locale]['home'];
   const canonical = canonicalUrl(locale, '/');
   const languages = alternateUrls('/');
 
   return {
-    title: dict.seo.homeTitle,
-    description: dict.seo.homeDescription,
+    title: seo.title,
+    description: seo.description,
     alternates: {
       canonical,
       languages,
@@ -63,8 +78,8 @@ export function buildHomeMetadata(locale: Locale): Metadata {
       locale: locale === 'id' ? 'id_ID' : 'en_US',
       alternateLocale: locale === 'id' ? ['en_US'] : ['id_ID'],
       url: canonical,
-      title: dict.seo.homeTitle,
-      description: dict.seo.homeDescription,
+      title: seo.ogTitle,
+      description: seo.ogDescription,
       images: [
         {
           url: '/opengraph-image',
@@ -76,17 +91,23 @@ export function buildHomeMetadata(locale: Locale): Metadata {
     },
     twitter: {
       card: 'summary_large_image',
-      title: dict.seo.homeTitle,
-      description: dict.seo.homeDescription,
+      title: seo.ogTitle,
+      description: seo.ogDescription,
       images: ['/twitter-image'],
     },
   };
 }
 
 export async function HomePageView({ locale }: { locale: Locale }) {
+  const settings = await getPublicSettings();
   const dict = getDictionary(locale);
   const orgJsonLd = serializeJsonLd(
-    buildOrganizationJsonLd({ logoUrl: `${PRODUCTION_ORIGIN}/apple-icon` }),
+    buildOrganizationJsonLd({
+      logoUrl: `${PRODUCTION_ORIGIN}/apple-icon`,
+      sameAs: settings.sameAs,
+      email: settings.contact.email,
+      telephone: settings.contact.whatsappE164,
+    }),
   );
   const siteJsonLd = serializeJsonLd(buildWebSiteJsonLd(locale));
   const latestArticles = (await listPublicArticles({ locale, pageSize: 3 })).items;
@@ -244,26 +265,40 @@ export async function HomePageView({ locale }: { locale: Locale }) {
               </Link>
             </div>
             <ul className="ins-list">
-              {latestArticles.map((article) => (
-                <li key={article.id}>
-                  <Link
-                    className="ins-row"
-                    href={localePath(locale, `/insights/${article.slug}`)}
-                  >
-                    <span className="ins-meta mono">
-                      {article.isPreviewFixture ? (
-                        <span className="ph">{dict.ins.ph}</span>
-                      ) : null}
-                      <span>{getCategoryName(article.categorySlug, locale)}</span>
-                    </span>
-                    <span className="ins-title">{article.title}</span>
-                    <span
-                      className={`ins-art ins-art--${article.artVariant}`}
-                      aria-hidden="true"
-                    />
-                  </Link>
-                </li>
-              ))}
+              {latestArticles.map((article) => {
+                const cover = resolveCoverAsset({
+                  coverKey: article.coverKey,
+                  seriesKey: article.seriesKey,
+                });
+                return (
+                  <li key={article.id}>
+                    <Link
+                      className="ins-row"
+                      href={localePath(locale, `/insights/${article.slug}`)}
+                    >
+                      <span className="ins-meta mono">
+                        {article.isPreviewFixture ? (
+                          <span className="ph">{dict.ins.ph}</span>
+                        ) : null}
+                        <span>{getCategoryName(article.categorySlug, locale)}</span>
+                      </span>
+                      <span className="ins-title">{article.title}</span>
+                      <span className="ins-art" aria-hidden="true">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={cover.cardWebp.path}
+                          alt=""
+                          width={cover.cardWebp.width}
+                          height={cover.cardWebp.height}
+                          loading="lazy"
+                          className="ins-art-img"
+                          style={{ objectPosition: cover.focalPoint.cssPosition }}
+                        />
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         </section>
@@ -296,14 +331,14 @@ export async function HomePageView({ locale }: { locale: Locale }) {
             </h2>
             <div className="cta-foot">
               <p>{dict.cta.lead}</p>
-              <Link
-                className="btn btn--lime btn--lg"
-                href={localePath(locale, '/contact')}
-                data-cta-id="home_bottom_cta"
-                data-cta-location="home_cta"
-              >
-                <span>{dict.cta.long}</span>
-                <svg viewBox="0 0 16 16" aria-hidden="true">
+              <CtaLink
+ settings={settings}
+ slot="home_bottom"
+ locale={locale}
+ className="btn btn--lime btn--lg"
+ ctaId="home_bottom_cta"
+ location="home_cta" icon={
+<svg viewBox="0 0 16 16" aria-hidden="true">
                   <path
                     d="M3 8h10M9 4l4 4-4 4"
                     fill="none"
@@ -313,7 +348,8 @@ export async function HomePageView({ locale }: { locale: Locale }) {
                     strokeLinejoin="round"
                   />
                 </svg>
-              </Link>
+}
+ />
             </div>
           </div>
         </section>
@@ -321,7 +357,7 @@ export async function HomePageView({ locale }: { locale: Locale }) {
 
       <SiteFooter locale={locale} dict={dict} />
 
-      <FloatingChat dict={dict} />
+      <FloatingChat dict={dict} locale={locale} />
     </>
   );
 }

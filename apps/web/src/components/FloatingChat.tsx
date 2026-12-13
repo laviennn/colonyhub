@@ -1,30 +1,26 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { CONTACT_WHATSAPP_DIGITS, type Dictionary } from '@colonyhub/content';
+import type { Dictionary, Locale } from '@colonyhub/content';
+import { ctaAnchorProps, usePublicSettings } from '@/components/PublicSettingsProvider';
 
 type FloatingChatProps = {
   dict: Dictionary;
+  locale: Locale;
 };
 
 /**
  * Floating chat (mobile only): opens WhatsApp with a language-aware default message.
- * Uses verified official WhatsApp number (+62 896-7529-3838, O-006 resolved 2026-11-22),
- * overridable via NEXT_PUBLIC_WHATSAPP_NUMBER.
+ * Number, label and message come from the published Site Settings ('floating_chat' slot); the
+ * old NEXT_PUBLIC_WHATSAPP_NUMBER override was removed so there is one source of truth.
  */
-export function FloatingChat({ dict }: FloatingChatProps) {
+export function FloatingChat({ dict, locale }: FloatingChatProps) {
+  const chat = usePublicSettings(locale).cta.floating_chat;
   const [shown, setShown] = useState(false);
   const [compact, setCompact] = useState(false);
   const compactTimerRef = useRef<number | undefined>(undefined);
   const wasShownRef = useRef(false);
 
-  const whatsappNumber = (
-    process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || CONTACT_WHATSAPP_DIGITS
-  ).replace(/\D/g, '');
-  const hasNumber = whatsappNumber.length > 0;
-  const href = hasNumber
-    ? `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(dict.chat.defaultMessage)}`
-    : '#contact';
 
   useEffect(() => {
     const heroEl = document.querySelector('.hero');
@@ -72,12 +68,10 @@ export function FloatingChat({ dict }: FloatingChatProps) {
   return (
     <a
       className={`chat-fab${shown ? ' is-shown' : ''}${compact ? ' is-compact' : ''}`}
-      href={href}
-      target={hasNumber ? '_blank' : undefined}
-      rel={hasNumber ? 'noopener noreferrer' : undefined}
+      {...ctaAnchorProps(chat)}
       tabIndex={shown ? 0 : -1}
       aria-hidden={!shown}
-      aria-label={hasNumber ? dict.a11y.chatWhatsApp : dict.a11y.chatFallback}
+      aria-label={dict.a11y.chatWhatsApp}
       data-cta-id="floating_whatsapp_fab"
       data-cta-location="floating_fab"
     >
@@ -101,7 +95,7 @@ export function FloatingChat({ dict }: FloatingChatProps) {
         <i className="chat-dot" />
       </span>
       <span className="chat-label">
-        <span>{dict.chat.label}</span>
+        <span>{chat.label}</span>
       </span>
     </a>
   );

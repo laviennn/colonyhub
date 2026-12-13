@@ -115,6 +115,11 @@ export const articles = pgTable(
     categorySlug: text('category_slug')
       .notNull()
       .references(() => categories.slug),
+    seriesKey: text('series_key').notNull().default('insights-default'),
+    revision: integer('revision').notNull().default(1),
+    publishedSnapshotId: uuid('published_snapshot_id'),
+    scheduledSnapshotId: uuid('scheduled_snapshot_id'),
+    scheduledAt: timestamp('scheduled_at', { withTimezone: true }),
     tagSlugs: jsonb('tag_slugs').$type<string[]>(),
     authorId: uuid('author_id')
       .notNull()
@@ -191,4 +196,110 @@ export const siteSettings = pgTable('site_settings', {
   valueJson: jsonb('value_json').notNull(),
   updatedBy: text('updated_by'),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+/**
+ * Public site settings (implementation plan 05). The draft and the published pointer live in
+ * `site_settings` under the `public-site:v1` key; every publish or restore writes an immutable
+ * snapshot here. Only the published snapshot is read by the public site.
+ */
+export const siteSettingsVersions = pgTable(
+  'site_settings_versions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    namespace: text('namespace').notNull(),
+    versionNo: integer('version_no').notNull(),
+    overridesJson: jsonb('overrides_json').notNull(),
+    kind: text('kind').notNull(),
+    restoredFrom: uuid('restored_from'),
+    actorId: text('actor_id').notNull(),
+    operationId: text('operation_id').notNull(),
+    syncStatus: text('sync_status').notNull().default('pending'),
+    syncAttempts: integer('sync_attempts').notNull().default(0),
+    lastSyncError: text('last_sync_error'),
+    syncedAt: timestamp('synced_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('site_settings_versions_ns_no_uq').on(t.namespace, t.versionNo),
+    uniqueIndex('site_settings_versions_ns_op_uq').on(t.namespace, t.operationId),
+  ],
+);
+
+export const siteSettingsAudit = pgTable('site_settings_audit', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  namespace: text('namespace').notNull(),
+  actorId: text('actor_id').notNull(),
+  action: text('action').notNull(),
+  result: text('result').notNull(),
+  fieldsJson: jsonb('fields_json').$type<string[]>(),
+  versionId: uuid('version_id'),
+  revision: integer('revision'),
+  correlationId: text('correlation_id'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+/**
+ * Editorial scheduling, series covers, immutable article snapshots, and revalidation outbox (Track 06).
+ */
+export const articleSnapshots = pgTable('article_snapshots', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  articleId: uuid('article_id')
+    .notNull()
+    .references(() => articles.id, { onDelete: 'cascade' }),
+  revision: integer('revision').notNull(),
+  kind: text('kind').notNull(),
+  locale: localeEnum('locale').notNull(),
+  translationGroupId: uuid('translation_group_id').notNull(),
+  slug: text('slug').notNull(),
+  title: text('title').notNull(),
+  dek: text('dek').notNull(),
+  categorySlug: text('category_slug').notNull(),
+  seriesKey: text('series_key').notNull().default('insights-default'),
+  coverKey: text('cover_key').notNull().default('insights-default:v1'),
+  tagSlugs: jsonb('tag_slugs').$type<string[]>(),
+  authorId: uuid('author_id').notNull(),
+  authorName: text('author_name').notNull(),
+  authorRole: text('author_role').notNull(),
+  reviewerId: uuid('reviewer_id'),
+  blocksJson: jsonb('blocks_json').notNull(),
+  referencesJson: jsonb('references_json'),
+  relatedServices: jsonb('related_services').$type<string[]>(),
+  featured: boolean('featured').notNull().default(false),
+  seoJson: jsonb('seo_json'),
+  actorId: text('actor_id').notNull(),
+  publishedAt: timestamp('published_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const articleScheduleJobs = pgTable('article_schedule_jobs', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  articleId: uuid('article_id')
+    .notNull()
+    .references(() => articles.id, { onDelete: 'cascade' }),
+  snapshotId: uuid('snapshot_id')
+    .notNull()
+    .references(() => articleSnapshots.id, { onDelete: 'cascade' }),
+  scheduledAt: timestamp('scheduled_at', { withTimezone: true }).notNull(),
+  status: text('status').notNull().default('pending'),
+  actorId: text('actor_id').notNull(),
+  publishedAt: timestamp('published_at', { withTimezone: true }),
+  attempts: integer('attempts').notNull().default(0),
+  lastError: text('last_error'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const articleRevalidationQueue = pgTable('article_revalidation_queue', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  articleId: uuid('article_id')
+    .notNull()
+    .references(() => articles.id, { onDelete: 'cascade' }),
+  operationKey: text('operation_key').notNull().unique(),
+  pathsJson: jsonb('paths_json').$type<string[]>().notNull(),
+  status: text('status').notNull().default('pending'),
+  attempts: integer('attempts').notNull().default(0),
+  lastError: text('last_error'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
 });

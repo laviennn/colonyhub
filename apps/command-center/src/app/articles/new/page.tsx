@@ -2,6 +2,7 @@ import type { Locale } from '@colonyhub/content';
 import { hasMenuPermission, listAuthors, listCategories } from '@colonyhub/db';
 import { AppShell } from '@/components/AppShell';
 import { ArticleEditorClient } from '@/components/ArticleEditorClient';
+import { getPublicWebUrl } from '@/lib/revalidate-web';
 import { requireUser } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -40,6 +41,7 @@ export default async function NewArticlePage({
         canPublish={hasMenuPermission(user, 'insights', 'publish')}
         authors={authors}
         categories={categories}
+        publicWebOrigin={getPublicWebUrl()}
         initialLocale={initialLocale}
         initialTranslationGroupId={initialGroup}
       />

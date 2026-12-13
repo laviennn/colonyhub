@@ -4,7 +4,7 @@
     "build": {
       "dependsOn": ["^build"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"],
-      "env": ["NEXT_PUBLIC_SITE_URL", "NEXT_PUBLIC_WHATSAPP_NUMBER", "VERCEL_ENV"]
+      "env": ["NEXT_PUBLIC_SITE_URL", "VERCEL_ENV"]
     },
     "dev": {
       "cache": false,

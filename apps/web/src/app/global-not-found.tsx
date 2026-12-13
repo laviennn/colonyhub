@@ -1,7 +1,13 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { DICTIONARIES } from '@colonyhub/content';
 
-export default function RootNotFound() {
+export const metadata: Metadata = {
+  title: '404 — page not found · colonyhub',
+  robots: { index: false },
+};
+
+export default function GlobalNotFound() {
   const en = DICTIONARIES.en.notFound;
   const id = DICTIONARIES.id.notFound;
 

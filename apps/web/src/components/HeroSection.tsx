@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { COLONY_UNITS, localePath, type Dictionary, type Locale } from '@colonyhub/content';
 import { HeroClock } from './HeroClock';
+import { ctaAnchorProps, usePublicSettings } from '@/components/PublicSettingsProvider';
 
 type HeroSectionProps = {
   locale: Locale;
@@ -151,6 +152,7 @@ function shouldRunWebGL(): boolean {
 }
 
 export function HeroSection({ locale, dict }: HeroSectionProps) {
+  const heroCta = usePublicSettings(locale).cta.hero_card;
   const heroRef = useRef<HTMLElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -490,8 +492,13 @@ export function HeroSection({ locale, dict }: HeroSectionProps) {
               <p className="hp-card-title">{dict.hero.card.t}</p>
               <p className="hp-card-sub">{dict.hero.card.s}</p>
             </div>
-            <Link className="btn btn--lime" href={localePath(locale, '/contact')}>
-              <span>{dict.hero.card.cta}</span>
+            <Link
+              className="btn btn--lime"
+              {...ctaAnchorProps(heroCta)}
+              data-cta-id="hero_consultation_cta"
+              data-cta-location="hero_card"
+            >
+              <span>{heroCta.label}</span>
               <svg viewBox="0 0 16 16" aria-hidden="true">
                 <path
                   d="M3 8h10M9 4l4 4-4 4"

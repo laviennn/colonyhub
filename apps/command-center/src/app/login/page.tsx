@@ -1,9 +1,21 @@
 import { redirect } from 'next/navigation';
 import { hasDatabaseUrl } from '@colonyhub/db';
-import { LoginForm } from '@/components/LoginForm';
+import { LoginForm, type DevQuickFillAccount } from '@/components/LoginForm';
 import { getCurrentUser } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
+
+function getLocalDevAccounts(): ReadonlyArray<DevQuickFillAccount> {
+  // Never expose dev quick-fill credentials in production builds or when Postgres is active (OWASP A07).
+  if (process.env.NODE_ENV !== 'development' || process.env.VERCEL_ENV === 'production' || hasDatabaseUrl()) {
+    return [];
+  }
+  return [
+    { role: 'admin', email: 'admin@colonyhub.local', password: 'colonyhub-admin-dev' },
+    { role: 'reviewer', email: 'reviewer@colonyhub.local', password: 'colonyhub-reviewer-dev' },
+    { role: 'editor', email: 'editor@colonyhub.local', password: 'colonyhub-editor-dev' },
+  ];
+}
 
 export default async function LoginPage() {
   const user = await getCurrentUser();
@@ -35,7 +47,7 @@ export default async function LoginPage() {
         </header>
 
         <section className="cc-login-surface" aria-label="Sign in">
-          <LoginForm showLocalHint={!hasDatabaseUrl()} />
+          <LoginForm localDevAccounts={getLocalDevAccounts()} />
         </section>
 
         <footer className="cc-login-foot">

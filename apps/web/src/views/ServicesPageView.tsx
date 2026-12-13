@@ -15,13 +15,15 @@ import {
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
+import { getPublicSettings } from '@/lib/public-settings';
+import { CtaLink } from '@/components/CtaLink';
 
-export function buildServicesMetadata(locale: Locale): Metadata {
-  const pages = getPublicPagesContent(locale);
+export async function buildServicesMetadata(locale: Locale): Promise<Metadata> {
+  const seo = (await getPublicSettings()).seo[locale]['services'];
   const canonical = canonicalUrl(locale, '/services');
   return {
-    title: pages.servicesPage.seoTitle,
-    description: pages.servicesPage.seoDescription,
+    title: seo.title,
+    description: seo.description,
     alternates: { canonical, languages: alternateUrls('/services') },
     openGraph: {
       type: 'website',
@@ -29,22 +31,23 @@ export function buildServicesMetadata(locale: Locale): Metadata {
       locale: locale === 'id' ? 'id_ID' : 'en_US',
       alternateLocale: locale === 'id' ? ['en_US'] : ['id_ID'],
       url: canonical,
-      title: pages.servicesPage.seoTitle,
-      description: pages.servicesPage.seoDescription,
+      title: seo.ogTitle,
+      description: seo.ogDescription,
       images: [
-        { url: '/opengraph-image', width: 1200, height: 630, alt: pages.servicesPage.seoTitle },
+        { url: '/opengraph-image', width: 1200, height: 630, alt: seo.title },
       ],
     },
     twitter: {
       card: 'summary_large_image',
-      title: pages.servicesPage.seoTitle,
-      description: pages.servicesPage.seoDescription,
+      title: seo.ogTitle,
+      description: seo.ogDescription,
       images: ['/twitter-image'],
     },
   };
 }
 
-export function ServicesPageView({ locale }: { locale: Locale }) {
+export async function ServicesPageView({ locale }: { locale: Locale }) {
+  const settings = await getPublicSettings();
   const dict = getDictionary(locale);
   const pages = getPublicPagesContent(locale);
   const s = pages.servicesPage;
@@ -53,7 +56,7 @@ export function ServicesPageView({ locale }: { locale: Locale }) {
   const itemListJsonLd = serializeJsonLd(
     buildServicesItemListJsonLd({
       canonical,
-      name: s.seoTitle,
+      name: settings.seo[locale].services.title,
       items: COLONY_UNITS.map((unit) => ({
         name: unit.officialName,
         description: unit.sub[locale],
@@ -270,14 +273,14 @@ export function ServicesPageView({ locale }: { locale: Locale }) {
               <h2>{s.ctaTitle}</h2>
               <p>{s.ctaLead}</p>
             </div>
-            <Link
-              className="btn btn--lime btn--lg"
-              href={localePath(locale, '/contact')}
-              data-cta-id="services_bottom_cta"
-              data-cta-location="services_cta"
-            >
-              {s.ctaButton}
-            </Link>
+            <CtaLink
+ settings={settings}
+ slot="services_bottom"
+ locale={locale}
+ className="btn btn--lime btn--lg"
+ ctaId="services_bottom_cta"
+ location="services_cta"
+ />
           </div>
         </section>
       </main>

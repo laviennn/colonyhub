@@ -5,7 +5,9 @@ import {
   type ContactSearchParams,
 } from '@/views/ContactPageView';
 
-export const metadata: Metadata = buildContactMetadata('en');
+export async function generateMetadata(): Promise<Metadata> {
+  return buildContactMetadata('en');
+}
 
 export default async function EnContactPage({
   searchParams,

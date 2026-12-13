@@ -10,7 +10,7 @@ import {
 import {
   getCmsArticleByLocaleSlug,
   getCmsArticleTranslation,
-  listAllCmsArticles,
+  listPublishedArticleSnapshots,
   type CmsArticle,
 } from '@colonyhub/db';
 
@@ -36,6 +36,9 @@ function toInsightArticle(item: CmsArticle): PublicArticle & {
     title: item.title,
     dek: item.dek,
     categorySlug: item.categorySlug,
+    seriesKey: item.seriesKey,
+    coverKey: item.coverKey,
+    tags: item.tags,
     authorName: item.authorName,
     authorRole: {
       en: item.authorRole,
@@ -70,7 +73,7 @@ export async function listPublicArticles(options: {
   const page = Math.max(1, options.page ?? 1);
   const pageSize = Math.max(1, options.pageSize ?? 6);
 
-  const dbPublished = await listAllCmsArticles({ locale: options.locale, status: 'published' });
+  const dbPublished = await listPublishedArticleSnapshots({ locale: options.locale });
   const dbArticles = dbPublished.map(toInsightArticle);
 
   // Once real published articles exist in Command Center, serve only real published content.
@@ -160,7 +163,7 @@ export async function listSitemapPublishedArticles(): Promise<
     translationGroupId: string;
   }>
 > {
-  const published = await listAllCmsArticles({ status: 'published' });
+  const published = await listPublishedArticleSnapshots();
   return published.map((a) => ({
     locale: a.locale,
     slug: a.slug,

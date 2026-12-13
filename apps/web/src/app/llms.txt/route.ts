@@ -1,13 +1,10 @@
 import {
   COLONY_UNITS,
-  CONTACT_EMAIL,
-  CONTACT_INSTAGRAM_HANDLE,
-  CONTACT_INSTAGRAM_URL,
-  CONTACT_WHATSAPP_DISPLAY,
   PRODUCTION_ORIGIN,
   canonicalUrl,
 } from '@colonyhub/content';
 import { listAllCmsArticles } from '@colonyhub/db';
+import { getPublicSettings } from '@/lib/public-settings';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,7 +19,11 @@ export async function GET() {
       `- [${u.officialName} (ID)](${PRODUCTION_ORIGIN}/id/services/${u.slug}): ${u.sub.id} (${u.stops.id.map(([name]) => name).join(', ')})`,
   ).join('\n');
 
-  const publishedArticles = await listAllCmsArticles({ status: 'published' });
+  const [publishedArticles, settings] = await Promise.all([
+    listAllCmsArticles({ status: 'published' }),
+    getPublicSettings(),
+  ]);
+  const instagram = settings.social.instagram;
   const insightsLines =
     publishedArticles.length > 0
       ? publishedArticles
@@ -40,9 +41,10 @@ export async function GET() {
     '> Integrated digital agency in Indonesia (Jakarta, WIB / UTC+7) uniting strategy, creative, web engineering, SEO/GEO, social media, and data analytics in one connected team. Tagline: Grow together. Move as one.',
     '',
     '## Direct Contact',
-    `- Email: ${CONTACT_EMAIL}`,
-    `- WhatsApp: ${CONTACT_WHATSAPP_DISPLAY}`,
-    `- Instagram: ${CONTACT_INSTAGRAM_HANDLE} (${CONTACT_INSTAGRAM_URL})`,
+    `- Email: ${settings.contact.email}`,
+    `- WhatsApp: ${settings.contact.whatsappDisplay}`,
+    // A disabled profile is removed here and from Organization.sameAs.
+    ...(instagram.enabled ? [`- Instagram: ${instagram.handle} (${instagram.url})`] : []),
     '- Location: Jakarta, Indonesia (WIB / UTC+7)',
     '',
     '## Main Pages (English)',

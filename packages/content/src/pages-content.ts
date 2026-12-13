@@ -435,7 +435,7 @@ export const PUBLIC_PAGES: Record<Locale, PublicPagesContent> = {
     contactPage: {
       seoTitle: 'Contact & Free Consultation | colonyhub',
       seoDescription:
-        'Start a free consultation with colonyhub in Jakarta, Indonesia via WhatsApp, email (hello@colonyhub.id), or Instagram (@colonyhub.id).',
+        'Start a free consultation with colonyhub in Jakarta, Indonesia via WhatsApp, email ({email}), or Instagram ({instagram}).',
       label: 'Contact',
       title: "Tell us what you're working on.",
       lead: 'Start with context and goals. You do not need a finished brief to start a free first consultation.',
@@ -449,7 +449,7 @@ export const PUBLIC_PAGES: Record<Locale, PublicPagesContent> = {
       title: 'Privacy & cookie policy',
       lead: 'How colonyhub handles direct contact communications, cookies, and optional analytics or marketing measurement on colonyhub.id.',
       draftNotice:
-        'Effective November 22, 2026 · Governed by Indonesia Law No. 27 of 2022 on Personal Data Protection (UU PDP). Privacy contact: hello@colonyhub.id.',
+        'Effective November 22, 2026 · Governed by Indonesia Law No. 27 of 2022 on Personal Data Protection (UU PDP). Privacy contact: {email}.',
       cookieTableTitle: 'Cookies & tracking technologies we use',
       cookieTableHeaders: ['Category', 'Providers / storage', 'Purpose', 'Legal basis'],
       cookieRows: [
@@ -476,11 +476,11 @@ export const PUBLIC_PAGES: Record<Locale, PublicPagesContent> = {
       sections: [
         {
           heading: '1. Data controller & contact',
-          body: 'colonyhub (https://colonyhub.id) is the Personal Data Controller responsible for data processed through this website. For any privacy inquiry, data access, or deletion request, contact hello@colonyhub.id.',
+          body: 'colonyhub (https://colonyhub.id) is the Personal Data Controller responsible for data processed through this website. For any privacy inquiry, data access, or deletion request, contact {email}.',
         },
         {
           heading: '2. Information we collect',
-          body: 'We do not run embedded contact forms on this website. When you voluntarily reach out via email (hello@colonyhub.id) or WhatsApp, we receive the contact details and project context you choose to share. Separately, if you grant cookie consent, we collect pseudonymous technical and usage data such as page views, CTA button interactions, device/browser type, and referral source.',
+          body: 'We do not run embedded contact forms on this website. When you voluntarily reach out via email ({email}) or WhatsApp, we receive the contact details and project context you choose to share. Separately, if you grant cookie consent, we collect pseudonymous technical and usage data such as page views, CTA button interactions, device/browser type, and referral source.',
         },
         {
           heading: '3. Legal basis for processing (UU PDP Article 20)',
@@ -500,7 +500,7 @@ export const PUBLIC_PAGES: Record<Locale, PublicPagesContent> = {
         },
         {
           heading: '7. Your rights & withdrawing consent (UU PDP Articles 5–13)',
-          body: 'You have the right to access, correct, update, or request deletion of your personal data, and to withdraw your cookie consent at any time without affecting basic access to this website. You can change your cookie preferences immediately using the button below or the "Cookie settings" link in the footer, or email hello@colonyhub.id for personal data requests.',
+          body: 'You have the right to access, correct, update, or request deletion of your personal data, and to withdraw your cookie consent at any time without affecting basic access to this website. You can change your cookie preferences immediately using the button below or the "Cookie settings" link in the footer, or email {email} for personal data requests.',
         },
       ],
     },
@@ -761,7 +761,7 @@ export const PUBLIC_PAGES: Record<Locale, PublicPagesContent> = {
     contactPage: {
       seoTitle: 'Kontak & Konsultasi Gratis | colonyhub',
       seoDescription:
-        'Mulai konsultasi gratis dengan colonyhub di Jakarta, Indonesia melalui WhatsApp, email (hello@colonyhub.id), atau Instagram (@colonyhub.id).',
+        'Mulai konsultasi gratis dengan colonyhub di Jakarta, Indonesia melalui WhatsApp, email ({email}), atau Instagram ({instagram}).',
       label: 'Kontak',
       title: 'Ceritakan apa yang sedang Anda kerjakan.',
       lead: 'Mulai dari konteks dan tujuan. Anda belum harus membawa brief yang sempurna untuk memulai konsultasi pertama gratis.',
@@ -775,7 +775,7 @@ export const PUBLIC_PAGES: Record<Locale, PublicPagesContent> = {
       title: 'Kebijakan privasi & cookie',
       lead: 'Bagaimana colonyhub menangani komunikasi kontak langsung, cookie, serta pengukuran analitik dan pemasaran berbasis persetujuan di colonyhub.id.',
       draftNotice:
-        'Berlaku sejak 22 November 2026 · Mengacu pada Undang-Undang No. 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP). Kontak privasi: hello@colonyhub.id.',
+        'Berlaku sejak 22 November 2026 · Mengacu pada Undang-Undang No. 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP). Kontak privasi: {email}.',
       cookieTableTitle: 'Kategori cookie & teknologi pelacakan',
       cookieTableHeaders: ['Kategori', 'Penyedia / penyimpanan', 'Tujuan', 'Dasar hukum'],
       cookieRows: [
@@ -802,11 +802,11 @@ export const PUBLIC_PAGES: Record<Locale, PublicPagesContent> = {
       sections: [
         {
           heading: '1. Pengendali data pribadi & kontak',
-          body: 'colonyhub (https://colonyhub.id) bertindak sebagai Pengendali Data Pribadi atas pemrosesan data melalui situs ini. Untuk pertanyaan privasi, akses data, atau permintaan penghapusan data, hubungi hello@colonyhub.id.',
+          body: 'colonyhub (https://colonyhub.id) bertindak sebagai Pengendali Data Pribadi atas pemrosesan data melalui situs ini. Untuk pertanyaan privasi, akses data, atau permintaan penghapusan data, hubungi {email}.',
         },
         {
           heading: '2. Informasi yang kami kumpulkan',
-          body: 'Situs ini tidak menggunakan formulir inquiry tertanam. Saat Anda menghubungi kami secara sukarela melalui email (hello@colonyhub.id) atau WhatsApp, kami menerima informasi kontak dan konteks proyek yang Anda bagikan. Secara terpisah, jika Anda memberikan persetujuan cookie, kami mengumpulkan data teknis dan penggunaan seperti halaman yang dilihat, interaksi tombol CTA, tipe perangkat/browser, dan sumber rujukan.',
+          body: 'Situs ini tidak menggunakan formulir inquiry tertanam. Saat Anda menghubungi kami secara sukarela melalui email ({email}) atau WhatsApp, kami menerima informasi kontak dan konteks proyek yang Anda bagikan. Secara terpisah, jika Anda memberikan persetujuan cookie, kami mengumpulkan data teknis dan penggunaan seperti halaman yang dilihat, interaksi tombol CTA, tipe perangkat/browser, dan sumber rujukan.',
         },
         {
           heading: '3. Dasar hukum pemrosesan (Pasal 20 UU PDP)',
@@ -826,7 +826,7 @@ export const PUBLIC_PAGES: Record<Locale, PublicPagesContent> = {
         },
         {
           heading: '7. Hak subjek data & penarikan persetujuan (Pasal 5–13 UU PDP)',
-          body: 'Anda berhak mengakses, memperbaiki, memperbarui, atau meminta penghapusan data pribadi Anda, serta menarik persetujuan cookie kapan saja tanpa memengaruhi akses dasar situs. Anda dapat mengubah preferensi cookie langsung melalui tombol di bawah atau tautan "Pengaturan cookie" di footer, atau mengirim permintaan ke hello@colonyhub.id.',
+          body: 'Anda berhak mengakses, memperbaiki, memperbarui, atau meminta penghapusan data pribadi Anda, serta menarik persetujuan cookie kapan saja tanpa memengaruhi akses dasar situs. Anda dapat mengubah preferensi cookie langsung melalui tombol di bawah atau tautan "Pengaturan cookie" di footer, atau mengirim permintaan ke {email}.',
         },
       ],
     },

@@ -7,3 +7,6 @@ export * from './insights-fixtures';
 export * from './stories';
 export * from './schemas';
 export * from './seo';
+export * from './editorial-series';
+export * from './rss';
+export * from './public-site-settings';

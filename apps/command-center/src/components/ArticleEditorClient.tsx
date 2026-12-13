@@ -3,8 +3,19 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { COLONY_UNITS, type Locale, type RichTextBlock } from '@colonyhub/content';
+import {
+  COLONY_UNITS,
+  DEFAULT_EDITORIAL_SERIES_KEY,
+  EDITORIAL_SERIES,
+  getRssFeedPath,
+  normalizeArticleTags,
+  resolveCoverAsset,
+  type EditorialSeriesKey,
+  type Locale,
+  type RichTextBlock,
+} from '@colonyhub/content';
 import type {
+  ArticleSnapshotRecord,
   AuthorRecord,
   CategoryRecord,
   CmsArticle,
@@ -17,10 +28,46 @@ type ArticleEditorProps = {
   authors: AuthorRecord[];
   categories: CategoryRecord[];
   initialArticle?: CmsArticle;
+  initialPublishedSnapshot?: ArticleSnapshotRecord | null;
+  initialScheduledSnapshot?: ArticleSnapshotRecord | null;
+  publicWebOrigin?: string;
   initialLocale?: Locale;
   initialTranslationGroupId?: string;
-  pairedTranslation?: { id: string; locale: Locale; slug: string; status: PublishStatus } | null;
+  pairedTranslation?: {
+    id: string;
+    locale: Locale;
+    slug: string;
+    status: PublishStatus;
+    scheduledAt?: string | null;
+  } | null;
 };
+
+function formatWibDateTime(iso: string | null | undefined): string {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '-';
+  return `${new Intl.DateTimeFormat('en-GB', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Jakarta',
+  }).format(d)} WIB`;
+}
+
+/** Converts UTC ISO string into `YYYY-MM-DDTHH:mm` wall-clock time in WIB (UTC+7). */
+function isoToWibInput(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const wib = new Date(d.getTime() + 7 * 60 * 60 * 1000);
+  return wib.toISOString().slice(0, 16);
+}
+
+/** Converts `YYYY-MM-DDTHH:mm` interpreted as WIB (UTC+7) to an ISO UTC string. */
+function wibInputToUtcIso(localVal: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(localVal)) return null;
+  const d = new Date(`${localVal}:00+07:00`);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
 
 function slugify(input: string): string {
   return input
@@ -37,6 +84,9 @@ export function ArticleEditorClient({
   authors,
   categories,
   initialArticle,
+  initialPublishedSnapshot = null,
+  initialScheduledSnapshot = null,
+  publicWebOrigin = 'https://colonyhub.id',
   initialLocale = 'en',
   initialTranslationGroupId,
   pairedTranslation,
@@ -52,6 +102,24 @@ export function ArticleEditorClient({
   const [categorySlug, setCategorySlug] = useState(
     initialArticle?.categorySlug ?? categories[0]?.slug ?? 'strategy',
   );
+  const [seriesKey, setSeriesKey] = useState<EditorialSeriesKey>(
+    initialArticle?.seriesKey ?? DEFAULT_EDITORIAL_SERIES_KEY,
+  );
+  const [tagsInput, setTagsInput] = useState((initialArticle?.tags ?? []).join(', '));
+  const [revision, setRevision] = useState<number>(initialArticle?.revision ?? 1);
+  const [publishedSnapshot, setPublishedSnapshot] = useState<ArticleSnapshotRecord | null>(
+    initialPublishedSnapshot,
+  );
+  const [scheduledSnapshot, setScheduledSnapshot] = useState<ArticleSnapshotRecord | null>(
+    initialScheduledSnapshot,
+  );
+  const [scheduledAtIso, setScheduledAtIso] = useState<string | null>(
+    initialArticle?.scheduledAt ?? null,
+  );
+  const [scheduleInputWib, setScheduleInputWib] = useState<string>(
+    isoToWibInput(initialArticle?.scheduledAt),
+  );
+  const [schedulingBusy, setSchedulingBusy] = useState(false);
   const [authorId, setAuthorId] = useState(initialArticle?.authorId ?? authors[0]?.id ?? '');
   const [featured, setFeatured] = useState(initialArticle?.featured ?? false);
   const [relatedServices, setRelatedServices] = useState<string[]>(
@@ -131,6 +199,9 @@ export function ArticleEditorClient({
         title: title.trim(),
         dek: dek.trim(),
         categorySlug,
+        seriesKey,
+        tags: normalizeArticleTags(tagsInput.split(',')),
+        ...(mode === 'edit' ? { expectedRevision: revision } : {}),
         authorId: authorId || null,
         featured,
         relatedServices,
@@ -152,17 +223,33 @@ export function ArticleEditorClient({
       const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         error?: string;
+        conflict?: boolean;
+        currentRevision?: number;
         article?: CmsArticle;
+        editorial?: {
+          publishedSnapshot: ArticleSnapshotRecord | null;
+          scheduledSnapshot: ArticleSnapshotRecord | null;
+        };
       };
 
       if (!res.ok || !data.ok || !data.article) {
+        if (res.status === 409 && typeof data.currentRevision === 'number') {
+          setRevision(data.currentRevision);
+        }
         setMessage({ kind: 'error', text: data.error || 'Failed to save article.' });
         return;
       }
 
+      setRevision(data.article.revision);
+      setScheduledAtIso(data.article.scheduledAt);
+      if (data.editorial) {
+        setPublishedSnapshot(data.editorial.publishedSnapshot);
+        setScheduledSnapshot(data.editorial.scheduledSnapshot);
+      }
+
       setMessage({
         kind: 'ok',
-        text: `Saved (${data.article.status.toUpperCase()}) — /insights/${data.article.slug}`,
+        text: `Saved (${data.article.status.toUpperCase()}, rev ${data.article.revision}): /insights/${data.article.slug}`,
       });
 
       if (mode === 'create') {
@@ -175,6 +262,106 @@ export function ArticleEditorClient({
       setMessage({ kind: 'error', text: 'Network error while saving.' });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSchedule = async () => {
+    if (!initialArticle || !canPublish || schedulingBusy) return;
+    setMessage(null);
+    const utcIso = wibInputToUtcIso(scheduleInputWib);
+    if (!utcIso) {
+      setMessage({ kind: 'error', text: 'Choose a valid WIB date and time before scheduling.' });
+      return;
+    }
+    setSchedulingBusy(true);
+    try {
+      const res = await fetch(`/api/articles/${initialArticle.id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'schedule',
+          scheduledAt: utcIso,
+          expectedRevision: revision,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        currentRevision?: number;
+        article?: CmsArticle;
+        editorial?: {
+          publishedSnapshot: ArticleSnapshotRecord | null;
+          scheduledSnapshot: ArticleSnapshotRecord | null;
+        };
+      };
+      if (!res.ok || !data.ok || !data.article) {
+        if (res.status === 409 && typeof data.currentRevision === 'number') {
+          setRevision(data.currentRevision);
+        }
+        setMessage({ kind: 'error', text: data.error || 'Could not schedule article.' });
+        return;
+      }
+      setRevision(data.article.revision);
+      setScheduledAtIso(data.article.scheduledAt);
+      if (data.editorial) {
+        setPublishedSnapshot(data.editorial.publishedSnapshot);
+        setScheduledSnapshot(data.editorial.scheduledSnapshot);
+      }
+      setMessage({
+        kind: 'ok',
+        text: `Scheduled snapshot for ${formatWibDateTime(data.article.scheduledAt)}. Further draft edits will not change this snapshot.`,
+      });
+      router.refresh();
+    } catch {
+      setMessage({ kind: 'error', text: 'Network error while scheduling.' });
+    } finally {
+      setSchedulingBusy(false);
+    }
+  };
+
+  const handleCancelSchedule = async () => {
+    if (!initialArticle || !canPublish || schedulingBusy) return;
+    setMessage(null);
+    setSchedulingBusy(true);
+    try {
+      const res = await fetch(`/api/articles/${initialArticle.id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'cancel_schedule',
+          expectedRevision: revision,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        currentRevision?: number;
+        article?: CmsArticle;
+        editorial?: {
+          publishedSnapshot: ArticleSnapshotRecord | null;
+          scheduledSnapshot: ArticleSnapshotRecord | null;
+        };
+      };
+      if (!res.ok || !data.ok || !data.article) {
+        if (res.status === 409 && typeof data.currentRevision === 'number') {
+          setRevision(data.currentRevision);
+        }
+        setMessage({ kind: 'error', text: data.error || 'Could not cancel schedule.' });
+        return;
+      }
+      setRevision(data.article.revision);
+      setScheduledAtIso(null);
+      setScheduleInputWib('');
+      if (data.editorial) {
+        setPublishedSnapshot(data.editorial.publishedSnapshot);
+        setScheduledSnapshot(data.editorial.scheduledSnapshot);
+      }
+      setMessage({ kind: 'ok', text: 'Scheduled publish cancelled. Draft and any live version were preserved.' });
+      router.refresh();
+    } catch {
+      setMessage({ kind: 'error', text: 'Network error while cancelling schedule.' });
+    } finally {
+      setSchedulingBusy(false);
     }
   };
 
@@ -584,6 +771,134 @@ export function ArticleEditorClient({
           </div>
 
           <div className="cc-field">
+            <label htmlFor="ed-series">Editorial Series (Cover Illustration)</label>
+            <select
+              id="ed-series"
+              className="cc-select"
+              value={seriesKey}
+              onChange={(e) => setSeriesKey(e.target.value as EditorialSeriesKey)}
+            >
+              {EDITORIAL_SERIES.map((s) => (
+                <option key={s.key} value={s.key}>
+                  {s.label.en} / {s.label.id}
+                </option>
+              ))}
+            </select>
+            <div
+              style={{
+                marginTop: 6,
+                padding: 10,
+                borderRadius: 'var(--r-sm)',
+                background: 'var(--cloud)',
+                border: '1px solid var(--mist)',
+                display: 'grid',
+                gap: 6,
+              }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`${publicWebOrigin.replace(/\/+$/, '')}${resolveCoverAsset({ seriesKey }).cardWebp.path}`}
+                alt={resolveCoverAsset({ seriesKey }).alt[locale]}
+                width={320}
+                height={180}
+                style={{ width: '100%', height: 'auto', borderRadius: 8, display: 'block', aspectRatio: '16 / 9', objectFit: 'cover' }}
+              />
+              <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--slate)' }}>
+                Cover asset: {resolveCoverAsset({ seriesKey }).coverKey} (tags never change cover)
+              </span>
+            </div>
+          </div>
+
+          <div className="cc-field">
+            <label htmlFor="ed-tags">Tags (optional, comma-separated)</label>
+            <input
+              id="ed-tags"
+              className="cc-input mono"
+              value={tagsInput}
+              onChange={(e) => setTagsInput(e.target.value)}
+              placeholder="ai, nextjs, proof"
+            />
+          </div>
+
+          {mode === 'edit' && initialArticle ? (
+            <div
+              style={{
+                padding: 12,
+                borderRadius: 'var(--r-sm)',
+                background: 'var(--cloud)',
+                border: '1px solid var(--mist)',
+                display: 'grid',
+                gap: 10,
+              }}
+            >
+              <strong style={{ fontSize: '0.8125rem' }}>
+                Scheduled Publishing (WIB · Asia/Jakarta)
+              </strong>
+              <p className="mono" style={{ fontSize: '0.74rem', color: 'var(--slate)', margin: 0 }}>
+                Working rev {revision} · Live:{' '}
+                {publishedSnapshot ? `${publishedSnapshot.slug} (${formatWibDateTime(publishedSnapshot.publishedAt)})` : 'none'}
+              </p>
+              {scheduledAtIso && scheduledSnapshot ? (
+                <p className="mono" style={{ fontSize: '0.74rem', color: 'var(--indigo)', margin: 0 }}>
+                  Scheduled: {formatWibDateTime(scheduledAtIso)} (snapshot rev {scheduledSnapshot.revision}, {scheduledSnapshot.coverKey})
+                </p>
+              ) : null}
+              {canPublish ? (
+                <>
+                  <div className="cc-field">
+                    <label htmlFor="ed-schedule-wib">Publish date &amp; time (WIB)</label>
+                    <input
+                      id="ed-schedule-wib"
+                      type="datetime-local"
+                      className="cc-input mono"
+                      value={scheduleInputWib}
+                      onChange={(e) => setScheduleInputWib(e.target.value)}
+                    />
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    <button
+                      type="button"
+                      className="cc-btn cc-btn--navy cc-btn--sm"
+                      disabled={schedulingBusy || !scheduleInputWib}
+                      onClick={handleSchedule}
+                    >
+                      {schedulingBusy ? 'Working...' : scheduledAtIso ? 'Reschedule (WIB)' : 'Schedule Publish'}
+                    </button>
+                    {scheduledAtIso ? (
+                      <button
+                        type="button"
+                        className="cc-btn cc-btn--ghost cc-btn--sm"
+                        disabled={schedulingBusy}
+                        onClick={handleCancelSchedule}
+                      >
+                        Cancel Schedule
+                      </button>
+                    ) : null}
+                  </div>
+                </>
+              ) : (
+                <p style={{ fontSize: '0.78rem', color: 'var(--slate)', margin: 0 }}>
+                  Scheduling requires <span className="mono">insights:publish</span> permission.
+                </p>
+              )}
+              <div style={{ paddingTop: 6, borderTop: '1px solid var(--mist)', display: 'grid', gap: 4 }}>
+                <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--slate)' }}>
+                  Public RSS feed (published only, separate from private preview):
+                </span>
+                <a
+                  href={`${publicWebOrigin.replace(/\/+$/, '')}${getRssFeedPath(locale)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mono"
+                  style={{ fontSize: '0.74rem', color: 'var(--indigo)' }}
+                >
+                  {getRssFeedPath(locale)} ↗
+                </a>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="cc-field">
             <label htmlFor="ed-author">Author</label>
             <select
               id="ed-author"
@@ -629,7 +944,8 @@ export function ArticleEditorClient({
                   href={`/articles/${pairedTranslation.id}`}
                   className="cc-btn cc-btn--ghost cc-btn--sm"
                 >
-                  Open {pairedTranslation.locale.toUpperCase()} ({pairedTranslation.status}) →
+                  Open {pairedTranslation.locale.toUpperCase()} ({pairedTranslation.status}
+                  {pairedTranslation.scheduledAt ? ` · sched ${formatWibDateTime(pairedTranslation.scheduledAt)}` : ''}) →
                 </Link>
               ) : (
                 <Link

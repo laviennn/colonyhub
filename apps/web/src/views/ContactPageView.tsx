@@ -1,11 +1,8 @@
 import type { Metadata } from 'next';
 import {
   COLONY_UNITS,
-  CONTACT_EMAIL,
-  CONTACT_INSTAGRAM_HANDLE,
-  CONTACT_INSTAGRAM_URL,
-  CONTACT_WHATSAPP_DIGITS,
-  CONTACT_WHATSAPP_DISPLAY,
+  buildMailtoHref,
+  buildWhatsappHref,
   alternateUrls,
   buildWebPageJsonLd,
   canonicalUrl,
@@ -19,18 +16,19 @@ import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { CopyEmailButton } from '@/components/CopyEmailButton';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
+import { getPublicSettings } from '@/lib/public-settings';
 
 export type ContactSearchParams = {
   service?: string;
   package?: string;
 };
 
-export function buildContactMetadata(locale: Locale): Metadata {
-  const pages = getPublicPagesContent(locale);
+export async function buildContactMetadata(locale: Locale): Promise<Metadata> {
+  const seo = (await getPublicSettings()).seo[locale]['contact'];
   const canonical = canonicalUrl(locale, '/contact');
   return {
-    title: pages.contactPage.seoTitle,
-    description: pages.contactPage.seoDescription,
+    title: seo.title,
+    description: seo.description,
     alternates: { canonical, languages: alternateUrls('/contact') },
     openGraph: {
       type: 'website',
@@ -38,16 +36,16 @@ export function buildContactMetadata(locale: Locale): Metadata {
       locale: locale === 'id' ? 'id_ID' : 'en_US',
       alternateLocale: locale === 'id' ? ['en_US'] : ['id_ID'],
       url: canonical,
-      title: pages.contactPage.seoTitle,
-      description: pages.contactPage.seoDescription,
+      title: seo.ogTitle,
+      description: seo.ogDescription,
       images: [
-        { url: '/opengraph-image', width: 1200, height: 630, alt: pages.contactPage.seoTitle },
+        { url: '/opengraph-image', width: 1200, height: 630, alt: seo.title },
       ],
     },
     twitter: {
       card: 'summary_large_image',
-      title: pages.contactPage.seoTitle,
-      description: pages.contactPage.seoDescription,
+      title: seo.ogTitle,
+      description: seo.ogDescription,
       images: ['/twitter-image'],
     },
   };
@@ -99,7 +97,7 @@ function buildContextMessage(locale: Locale, searchParams: ContactSearchParams):
   };
 }
 
-export function ContactPageView({
+export async function ContactPageView({
   locale,
   searchParams,
 }: {
@@ -111,15 +109,19 @@ export function ContactPageView({
   const c = pages.contactPage;
   const ctx = buildContextMessage(locale, searchParams);
 
-  const whatsappHref = `https://wa.me/${CONTACT_WHATSAPP_DIGITS}?text=${encodeURIComponent(ctx.whatsappText)}`;
-  const emailHref = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(ctx.emailSubject)}`;
+  // Contextual service/package messages are kept; the number and email follow Site Settings.
+  const settings = await getPublicSettings();
+  const { contact } = settings;
+  const instagram = settings.social.instagram;
+  const whatsappHref = buildWhatsappHref(contact.whatsappDigits, ctx.whatsappText);
+  const emailHref = buildMailtoHref(contact.email, undefined, ctx.emailSubject);
 
   const contactJsonLd = serializeJsonLd(
     buildWebPageJsonLd({
       type: 'ContactPage',
       canonical: canonicalUrl(locale, '/contact'),
-      name: c.seoTitle,
-      description: c.seoDescription,
+      name: settings.seo[locale].contact.title,
+      description: settings.seo[locale].contact.description,
       inLanguage: locale,
     }),
   );
@@ -215,7 +217,7 @@ export function ContactPageView({
             <article className="contact-channel-card contact-channel-card--primary">
               <span className="contact-channel-tag mono">{copy.waTag}</span>
               <h2>{copy.waTitle}</h2>
-              <p className="contact-channel-value mono">{CONTACT_WHATSAPP_DISPLAY}</p>
+              <p className="contact-channel-value mono">{contact.whatsappDisplay}</p>
               <p className="contact-channel-body">{copy.waBody}</p>
               <div className="contact-channel-actions">
                 <a
@@ -244,7 +246,7 @@ export function ContactPageView({
             <article className="contact-channel-card">
               <span className="contact-channel-tag mono">{copy.emailTag}</span>
               <h2>{copy.emailTitle}</h2>
-              <p className="contact-channel-value mono">{CONTACT_EMAIL}</p>
+              <p className="contact-channel-value mono">{contact.email}</p>
               <p className="contact-channel-body">{copy.emailBody}</p>
               <div className="contact-channel-actions">
                 <a
@@ -259,14 +261,15 @@ export function ContactPageView({
               </div>
             </article>
 
+            {instagram.enabled ? (
             <article className="contact-channel-card">
               <span className="contact-channel-tag mono">{copy.igTag}</span>
               <h2>{copy.igTitle}</h2>
-              <p className="contact-channel-value mono">{CONTACT_INSTAGRAM_HANDLE}</p>
+              <p className="contact-channel-value mono">{instagram.handle}</p>
               <p className="contact-channel-body">{copy.igBody}</p>
               <div className="contact-channel-actions">
                 <a
-                  href={CONTACT_INSTAGRAM_URL}
+                  href={instagram.url}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn btn--navy btn--lg"
@@ -287,6 +290,7 @@ export function ContactPageView({
                 </a>
               </div>
             </article>
+            ) : null}
 
             <aside className="contact-prep-card">
               <h2 style={{ fontSize: '1.15rem' }}>{copy.prepTitle}</h2>

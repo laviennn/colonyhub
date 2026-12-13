@@ -8,9 +8,12 @@ import {
   estimateReadingTimeMinutes,
   getCategoryName,
   getDictionary,
+  getEditorialSeriesLabel,
   getPublicPagesContent,
+  getRssFeedPath,
   isInsightCategory,
   localePath,
+  resolveCoverAsset,
   serializeJsonLd,
   type Locale,
 } from '@colonyhub/content';
@@ -18,17 +21,18 @@ import { listPublicArticles } from '@/lib/cms';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
+import { getPublicSettings } from '@/lib/public-settings';
 
 export type InsightsSearchParams = {
   category?: string;
   page?: string;
 };
 
-export function buildInsightsMetadata(
+export async function buildInsightsMetadata(
   locale: Locale,
   searchParams: InsightsSearchParams,
-): Metadata {
-  const pages = getPublicPagesContent(locale);
+): Promise<Metadata> {
+  const seo = (await getPublicSettings()).seo[locale]['insights'];
   const category =
     searchParams.category && isInsightCategory(searchParams.category)
       ? searchParams.category
@@ -41,8 +45,8 @@ export function buildInsightsMetadata(
     !category && pageNum > 1 ? `${baseCanonical}?page=${pageNum}` : baseCanonical;
 
   return {
-    title: pages.insightsPage.seoTitle,
-    description: pages.insightsPage.seoDescription,
+    title: seo.title,
+    description: seo.description,
     alternates: category
       ? { canonical }
       : { canonical, languages: alternateUrls('/insights') },
@@ -53,16 +57,16 @@ export function buildInsightsMetadata(
       locale: locale === 'id' ? 'id_ID' : 'en_US',
       alternateLocale: locale === 'id' ? ['en_US'] : ['id_ID'],
       url: canonical,
-      title: pages.insightsPage.seoTitle,
-      description: pages.insightsPage.seoDescription,
+      title: seo.ogTitle,
+      description: seo.ogDescription,
       images: [
-        { url: '/opengraph-image', width: 1200, height: 630, alt: pages.insightsPage.seoTitle },
+        { url: '/opengraph-image', width: 1200, height: 630, alt: seo.title },
       ],
     },
     twitter: {
       card: 'summary_large_image',
-      title: pages.insightsPage.seoTitle,
-      description: pages.insightsPage.seoDescription,
+      title: seo.ogTitle,
+      description: seo.ogDescription,
       images: ['/twitter-image'],
     },
   };
@@ -83,6 +87,7 @@ export async function InsightsPageView({
   locale: Locale;
   searchParams: InsightsSearchParams;
 }) {
+  const settings = await getPublicSettings();
   const dict = getDictionary(locale);
   const pages = getPublicPagesContent(locale);
   const copy = pages.insightsPage;
@@ -113,8 +118,8 @@ export async function InsightsPageView({
     buildWebPageJsonLd({
       type: 'CollectionPage',
       canonical: canonicalUrl(locale, '/insights'),
-      name: copy.seoTitle,
-      description: copy.seoDescription,
+      name: settings.seo[locale].insights.title,
+      description: settings.seo[locale].insights.description,
       inLanguage: locale,
     }),
   );
@@ -168,6 +173,9 @@ export async function InsightsPageView({
                   {cat.name[locale]}
                 </Link>
               ))}
+              <a className="filter-pill mono" href={getRssFeedPath(locale)}>
+                RSS
+              </a>
             </nav>
 
             {items.length === 0 ? (
@@ -185,6 +193,11 @@ export async function InsightsPageView({
                     const isFeatured =
                       idx === 0 && page === 1 && !activeCategory && article.featured;
                     const readMin = estimateReadingTimeMinutes(article.blocks);
+                    const cover = resolveCoverAsset({
+                      coverKey: article.coverKey,
+                      seriesKey: article.seriesKey,
+                    });
+                    const showSeriesBadge = article.seriesKey && article.seriesKey !== 'insights-default';
                     return (
                       <Link
                         key={article.id}
@@ -194,12 +207,30 @@ export async function InsightsPageView({
                         href={localePath(locale, `/insights/${article.slug}`)}
                       >
                         <div style={{ display: 'grid', gap: 12 }}>
+                          {!isFeatured ? (
+                            <span className="article-card-thumb" aria-hidden="true">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={cover.cardWebp.path}
+                                alt=""
+                                width={cover.cardWebp.width}
+                                height={cover.cardWebp.height}
+                                loading="lazy"
+                                style={{ objectPosition: cover.focalPoint.cssPosition }}
+                              />
+                            </span>
+                          ) : null}
                           <div className="article-card-meta">
                             {isFeatured ? (
                               <span className="badge-lime">{copy.featuredBadge}</span>
                             ) : null}
                             {article.isPreviewFixture ? (
                               <span className="ph">{copy.previewBadge}</span>
+                            ) : null}
+                            {showSeriesBadge ? (
+                              <span className="article-series-pill">
+                                {getEditorialSeriesLabel(article.seriesKey, locale)}
+                              </span>
                             ) : null}
                             <span>{getCategoryName(article.categorySlug, locale)}</span>
                           </div>
@@ -215,10 +246,17 @@ export async function InsightsPageView({
                           </div>
                         </div>
                         {isFeatured ? (
-                          <div
-                            className={`article-card-art ins-art--${article.artVariant}`}
-                            aria-hidden="true"
-                          />
+                          <span className="article-card-art" aria-hidden="true">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={cover.cardWebp.path}
+                              alt=""
+                              width={cover.cardWebp.width}
+                              height={cover.cardWebp.height}
+                              loading="lazy"
+                              style={{ objectPosition: cover.focalPoint.cssPosition }}
+                            />
+                          </span>
                         ) : null}
                       </Link>
                     );

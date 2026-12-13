@@ -13,20 +13,23 @@ import {
   localePath,
   serializeJsonLd,
   type Locale,
+  servicePageKey,
 } from '@colonyhub/content';
 import { TrackPageEvent } from '@/components/AnalyticsBridge';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
+import { getPublicSettings } from '@/lib/public-settings';
 
-export function buildServiceDetailMetadata(locale: Locale, slug: string): Metadata {
+export async function buildServiceDetailMetadata(locale: Locale, slug: string): Promise<Metadata> {
   const detail = getServiceDetailBySlug(slug);
   if (!detail) return {};
+  const seo = (await getPublicSettings()).seo[locale][servicePageKey(slug)!];
   const path = `/services/${slug}`;
   const canonical = canonicalUrl(locale, path);
   return {
-    title: detail.seoTitle[locale],
-    description: detail.seoDescription[locale],
+    title: seo.title,
+    description: seo.description,
     alternates: { canonical, languages: alternateUrls(path) },
     openGraph: {
       type: 'website',
@@ -34,22 +37,22 @@ export function buildServiceDetailMetadata(locale: Locale, slug: string): Metada
       locale: locale === 'id' ? 'id_ID' : 'en_US',
       alternateLocale: locale === 'id' ? ['en_US'] : ['id_ID'],
       url: canonical,
-      title: detail.seoTitle[locale],
-      description: detail.seoDescription[locale],
+      title: seo.ogTitle,
+      description: seo.ogDescription,
       images: [
-        { url: '/opengraph-image', width: 1200, height: 630, alt: detail.seoTitle[locale] },
+        { url: '/opengraph-image', width: 1200, height: 630, alt: seo.title },
       ],
     },
     twitter: {
       card: 'summary_large_image',
-      title: detail.seoTitle[locale],
-      description: detail.seoDescription[locale],
+      title: seo.ogTitle,
+      description: seo.ogDescription,
       images: ['/twitter-image'],
     },
   };
 }
 
-export function ServiceDetailPageView({ locale, slug }: { locale: Locale; slug: string }) {
+export async function ServiceDetailPageView({ locale, slug }: { locale: Locale; slug: string }) {
   const unit = COLONY_UNITS.find((u) => u.slug === slug);
   const detail = getServiceDetailBySlug(slug);
   if (!unit || !detail) {
@@ -67,7 +70,7 @@ export function ServiceDetailPageView({ locale, slug }: { locale: Locale; slug: 
       canonical,
       name: unit.officialName,
       serviceType: unit.sub[locale],
-      description: detail.seoDescription[locale],
+      description: (await getPublicSettings()).seo[locale][servicePageKey(unit.slug)!].description,
       inLanguage: locale,
     }),
   );

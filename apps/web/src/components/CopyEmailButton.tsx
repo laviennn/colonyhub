@@ -1,11 +1,13 @@
 'use client';
 
 import { useState } from 'react';
-import { CONTACT_EMAIL, type Locale } from '@colonyhub/content';
+import type { Locale } from '@colonyhub/content';
+import { usePublicSettings } from '@/components/PublicSettingsProvider';
 import { trackEvent } from '@/lib/analytics';
 
 export function CopyEmailButton({ locale }: { locale: Locale }) {
   const [copied, setCopied] = useState(false);
+  const { email } = usePublicSettings(locale);
 
   const handleCopy = async () => {
     trackEvent('email_click', {
@@ -19,7 +21,7 @@ export function CopyEmailButton({ locale }: { locale: Locale }) {
       location: 'contact_page',
     });
     try {
-      await navigator.clipboard.writeText(CONTACT_EMAIL);
+      await navigator.clipboard.writeText(email);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2400);
     } catch {

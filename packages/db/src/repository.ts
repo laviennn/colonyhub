@@ -1,11 +1,27 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { and, desc, eq, gt } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, lte, max, ne, sql } from 'drizzle-orm';
 import {
+  DEFAULT_COVER_KEY,
+  DEFAULT_EDITORIAL_SERIES_KEY,
   INSIGHT_CATEGORIES,
+  applySettingsPatch,
+  diffResolvedSettings,
+  isEditorialCoverKey,
+  isEditorialSeriesKey,
+  localePath,
+  normalizeArticleTags,
+  parseStoredOverrides,
+  publicSettingsOverridesSchema,
+  resolveCoverKeyForSeries,
+  resolvePublicSettings,
+  type EditorialCoverKey,
+  type EditorialSeriesKey,
   type InsightCategorySlug,
   type Locale,
+  type PublicSettingsOverrides,
+  type PublicSettingsPatch,
   type RichTextBlock,
 } from '@colonyhub/content';
 import { hashPassword, hashToken, verifyPassword, type UserRole } from './auth';
@@ -17,7 +33,10 @@ import {
   type MenuPermissionFlags,
 } from './menus';
 import {
+  articleRevalidationQueue,
+  articleScheduleJobs,
   articleSlugRedirects,
+  articleSnapshots,
   articles,
   authors,
   categories,
@@ -26,6 +45,8 @@ import {
   roles,
   sessions,
   siteSettings,
+  siteSettingsAudit,
+  siteSettingsVersions,
   users,
 } from './schema';
 
@@ -81,6 +102,13 @@ export type CmsArticle = {
   dek: string;
   status: PublishStatus;
   categorySlug: InsightCategorySlug;
+  seriesKey: EditorialSeriesKey;
+  coverKey: EditorialCoverKey;
+  tags: string[];
+  revision: number;
+  publishedSnapshotId: string | null;
+  scheduledSnapshotId: string | null;
+  scheduledAt: string | null;
   authorId: string;
   authorName: string;
   authorRole: string;
@@ -94,6 +122,87 @@ export type CmsArticle = {
   updatedAt: string;
   createdAt: string;
 };
+
+export type ArticleSnapshotKind = 'scheduled' | 'published';
+
+export type ArticleSnapshotRecord = {
+  id: string;
+  articleId: string;
+  revision: number;
+  kind: ArticleSnapshotKind;
+  locale: Locale;
+  translationGroupId: string;
+  slug: string;
+  title: string;
+  dek: string;
+  categorySlug: InsightCategorySlug;
+  seriesKey: EditorialSeriesKey;
+  coverKey: EditorialCoverKey;
+  tags: string[];
+  authorId: string;
+  authorName: string;
+  authorRole: string;
+  reviewerId: string | null;
+  blocks: RichTextBlock[];
+  references: { title: string; url: string }[];
+  relatedServices: string[];
+  featured: boolean;
+  seo: { title?: string; description?: string };
+  actorId: string;
+  publishedAt: string | null;
+  createdAt: string;
+};
+
+export type ArticleScheduleJobStatus = 'pending' | 'published' | 'cancelled' | 'superseded' | 'failed';
+
+export type ArticleScheduleJobRecord = {
+  id: string;
+  articleId: string;
+  snapshotId: string;
+  scheduledAt: string;
+  status: ArticleScheduleJobStatus;
+  actorId: string;
+  publishedAt: string | null;
+  attempts: number;
+  lastError: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ArticleRevalidationQueueRecord = {
+  id: string;
+  articleId: string;
+  operationKey: string;
+  paths: string[];
+  status: 'pending' | 'sent' | 'failed';
+  attempts: number;
+  lastError: string | null;
+  createdAt: string;
+  sentAt: string | null;
+};
+
+export type RssArticleProjection = {
+  articleId: string;
+  locale: Locale;
+  slug: string;
+  title: string;
+  dek: string;
+  categorySlug: InsightCategorySlug;
+  seriesKey: EditorialSeriesKey;
+  coverKey: EditorialCoverKey;
+  authorName: string;
+  publishedAt: string;
+};
+
+export class RevisionConflictError extends Error {
+  readonly code = 'REVISION_CONFLICT';
+  readonly currentRevision: number;
+  constructor(currentRevision: number) {
+    super(`Revision conflict: current revision is ${currentRevision}. Reload latest state and retry.`);
+    this.name = 'RevisionConflictError';
+    this.currentRevision = currentRevision;
+  }
+}
 
 export type InquiryRecord = {
   id: string;
@@ -134,11 +243,38 @@ type LocalUserRow = {
 type LocalStoreShape = {
   roles?: RoleRecord[];
   tracking?: TrackingSettings;
+  publicSettings?: PublicSettingsPointer;
+  publicSettingsVersions?: PublicSettingsVersionRecord[];
+  publicSettingsAudit?: SettingsAuditRecord[];
   users: LocalUserRow[];
   sessions: Array<{ id: string; userId: string; tokenHash: string; expiresAt: string }>;
   authors: AuthorRecord[];
   categories: CategoryRecord[];
-  articles: Array<Omit<CmsArticle, 'authorName' | 'authorRole'>>;
+  articles: Array<
+    Omit<
+      CmsArticle,
+      | 'authorName'
+      | 'authorRole'
+      | 'seriesKey'
+      | 'coverKey'
+      | 'tags'
+      | 'revision'
+      | 'publishedSnapshotId'
+      | 'scheduledSnapshotId'
+      | 'scheduledAt'
+    > & {
+      seriesKey?: EditorialSeriesKey;
+      coverKey?: EditorialCoverKey;
+      tags?: string[];
+      revision?: number;
+      publishedSnapshotId?: string | null;
+      scheduledSnapshotId?: string | null;
+      scheduledAt?: string | null;
+    }
+  >;
+  articleSnapshots?: ArticleSnapshotRecord[];
+  articleScheduleJobs?: ArticleScheduleJobRecord[];
+  articleRevalidationQueue?: ArticleRevalidationQueueRecord[];
   slugRedirects: Array<{ id: string; locale: Locale; oldSlug: string; articleId: string }>;
   inquiries: InquiryRecord[];
 };
@@ -365,8 +501,21 @@ function hydrateLocalArticle(
   row: LocalStoreShape['articles'][number],
 ): CmsArticle {
   const author = store.authors.find((a) => a.id === row.authorId);
+  const seriesKey: EditorialSeriesKey = isEditorialSeriesKey(row.seriesKey)
+    ? row.seriesKey
+    : DEFAULT_EDITORIAL_SERIES_KEY;
+  const coverKey: EditorialCoverKey = isEditorialCoverKey(row.coverKey)
+    ? row.coverKey
+    : resolveCoverKeyForSeries(seriesKey);
   return {
     ...row,
+    seriesKey,
+    coverKey,
+    tags: normalizeArticleTags(row.tags),
+    revision: typeof row.revision === 'number' && row.revision >= 1 ? row.revision : 1,
+    publishedSnapshotId: row.publishedSnapshotId ?? null,
+    scheduledSnapshotId: row.scheduledSnapshotId ?? null,
+    scheduledAt: row.scheduledAt ?? null,
     authorName: author?.displayName ?? 'colonyhub Editorial',
     authorRole: author?.role ?? 'Editorial',
   };
@@ -866,6 +1015,10 @@ export type SaveArticleInput = {
   dek: string;
   status: PublishStatus;
   categorySlug: InsightCategorySlug;
+  seriesKey?: EditorialSeriesKey;
+  tags?: string[];
+  expectedRevision?: number;
+  actorId?: string;
   authorId: string;
   reviewerId?: string | null;
   blocks: RichTextBlock[];
@@ -874,6 +1027,145 @@ export type SaveArticleInput = {
   featured: boolean;
   seo: { title?: string; description?: string };
 };
+
+function hydratePgArticle(
+  a: typeof articles.$inferSelect,
+  author: typeof authors.$inferSelect | null,
+): CmsArticle {
+  const seriesKey: EditorialSeriesKey = isEditorialSeriesKey(a.seriesKey)
+    ? a.seriesKey
+    : DEFAULT_EDITORIAL_SERIES_KEY;
+  return {
+    id: a.id,
+    locale: a.locale,
+    translationGroupId: a.translationGroupId,
+    slug: a.slug,
+    title: a.title,
+    dek: a.dek,
+    status: a.status,
+    categorySlug: a.categorySlug as InsightCategorySlug,
+    seriesKey,
+    coverKey: resolveCoverKeyForSeries(seriesKey),
+    tags: normalizeArticleTags(a.tagSlugs),
+    revision: a.revision ?? 1,
+    publishedSnapshotId: a.publishedSnapshotId ?? null,
+    scheduledSnapshotId: a.scheduledSnapshotId ?? null,
+    scheduledAt: a.scheduledAt ? a.scheduledAt.toISOString() : null,
+    authorId: a.authorId,
+    authorName: author?.displayName ?? 'colonyhub Editorial',
+    authorRole: author?.role ?? 'Editorial',
+    reviewerId: a.reviewerId ?? null,
+    blocks: (a.contentJson as RichTextBlock[]) ?? [],
+    references: (a.referencesJson as { title: string; url: string }[]) ?? [],
+    relatedServices: a.relatedServices ?? [],
+    featured: a.featured,
+    seo: (a.seoJson as { title?: string; description?: string }) ?? {},
+    publishedAt: a.publishedAt ? a.publishedAt.toISOString() : null,
+    updatedAt: a.updatedAt.toISOString(),
+    createdAt: a.createdAt.toISOString(),
+  };
+}
+
+function hydratePgSnapshot(row: typeof articleSnapshots.$inferSelect): ArticleSnapshotRecord {
+  const seriesKey: EditorialSeriesKey = isEditorialSeriesKey(row.seriesKey)
+    ? row.seriesKey
+    : DEFAULT_EDITORIAL_SERIES_KEY;
+  const coverKey: EditorialCoverKey = isEditorialCoverKey(row.coverKey)
+    ? row.coverKey
+    : resolveCoverKeyForSeries(seriesKey);
+  return {
+    id: row.id,
+    articleId: row.articleId,
+    revision: row.revision,
+    kind: row.kind === 'scheduled' ? 'scheduled' : 'published',
+    locale: row.locale,
+    translationGroupId: row.translationGroupId,
+    slug: row.slug,
+    title: row.title,
+    dek: row.dek,
+    categorySlug: row.categorySlug as InsightCategorySlug,
+    seriesKey,
+    coverKey,
+    tags: normalizeArticleTags(row.tagSlugs),
+    authorId: row.authorId,
+    authorName: row.authorName,
+    authorRole: row.authorRole,
+    reviewerId: row.reviewerId ?? null,
+    blocks: (row.blocksJson as RichTextBlock[]) ?? [],
+    references: (row.referencesJson as { title: string; url: string }[]) ?? [],
+    relatedServices: row.relatedServices ?? [],
+    featured: row.featured,
+    seo: (row.seoJson as { title?: string; description?: string }) ?? {},
+    actorId: row.actorId,
+    publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+function snapshotToCmsArticle(snap: ArticleSnapshotRecord, articleMeta?: {
+  revision: number;
+  scheduledSnapshotId: string | null;
+  scheduledAt: string | null;
+  updatedAt: string;
+  createdAt: string;
+}): CmsArticle {
+  return {
+    id: snap.articleId,
+    locale: snap.locale,
+    translationGroupId: snap.translationGroupId,
+    slug: snap.slug,
+    title: snap.title,
+    dek: snap.dek,
+    status: 'published',
+    categorySlug: snap.categorySlug,
+    seriesKey: snap.seriesKey,
+    coverKey: snap.coverKey,
+    tags: snap.tags,
+    revision: articleMeta?.revision ?? snap.revision,
+    publishedSnapshotId: snap.id,
+    scheduledSnapshotId: articleMeta?.scheduledSnapshotId ?? null,
+    scheduledAt: articleMeta?.scheduledAt ?? null,
+    authorId: snap.authorId,
+    authorName: snap.authorName,
+    authorRole: snap.authorRole,
+    reviewerId: snap.reviewerId,
+    blocks: snap.blocks,
+    references: snap.references,
+    relatedServices: snap.relatedServices,
+    featured: snap.featured,
+    seo: snap.seo,
+    publishedAt: snap.publishedAt ?? snap.createdAt,
+    updatedAt: articleMeta?.updatedAt ?? snap.createdAt,
+    createdAt: articleMeta?.createdAt ?? snap.createdAt,
+  };
+}
+
+export function buildArticleRevalidationPaths(options: {
+  locale: Locale;
+  slug: string;
+  previousSlug?: string;
+  translationPath?: string;
+}): string[] {
+  const paths = new Set<string>([
+    '/',
+    '/id',
+    '/insights',
+    '/id/insights',
+    '/insights/feed.xml',
+    '/id/insights/feed.xml',
+    '/sitemap.xml',
+    '/sitemaps/insights.xml',
+    '/llms.txt',
+    localePath(options.locale, `/insights/${options.slug}`),
+  ]);
+  if (options.previousSlug && options.previousSlug !== options.slug) {
+    paths.add(localePath(options.locale, `/insights/${options.previousSlug}`));
+  }
+  if (options.translationPath) {
+    paths.add(options.translationPath);
+  }
+  return Array.from(paths);
+}
 
 export async function listAllCmsArticles(filter?: {
   locale?: Locale;
@@ -891,28 +1183,7 @@ export async function listAllCmsArticles(filter?: {
       .where(conditions.length > 0 ? and(...conditions) : undefined)
       .orderBy(desc(articles.updatedAt));
 
-    return rows.map(({ article: a, author }) => ({
-      id: a.id,
-      locale: a.locale,
-      translationGroupId: a.translationGroupId,
-      slug: a.slug,
-      title: a.title,
-      dek: a.dek,
-      status: a.status,
-      categorySlug: a.categorySlug as InsightCategorySlug,
-      authorId: a.authorId,
-      authorName: author?.displayName ?? 'colonyhub Editorial',
-      authorRole: author?.role ?? 'Editorial',
-      reviewerId: a.reviewerId ?? null,
-      blocks: (a.contentJson as RichTextBlock[]) ?? [],
-      references: (a.referencesJson as { title: string; url: string }[]) ?? [],
-      relatedServices: a.relatedServices ?? [],
-      featured: a.featured,
-      seo: (a.seoJson as { title?: string; description?: string }) ?? {},
-      publishedAt: a.publishedAt ? a.publishedAt.toISOString() : null,
-      updatedAt: a.updatedAt.toISOString(),
-      createdAt: a.createdAt.toISOString(),
-    }));
+    return rows.map(({ article: a, author }) => hydratePgArticle(a, author));
   }
 
   const store = readLocalStore();
@@ -937,29 +1208,7 @@ export async function getCmsArticleById(id: string): Promise<CmsArticle | null> 
       .limit(1);
     const row = rows[0];
     if (!row) return null;
-    const a = row.article;
-    return {
-      id: a.id,
-      locale: a.locale,
-      translationGroupId: a.translationGroupId,
-      slug: a.slug,
-      title: a.title,
-      dek: a.dek,
-      status: a.status,
-      categorySlug: a.categorySlug as InsightCategorySlug,
-      authorId: a.authorId,
-      authorName: row.author?.displayName ?? 'colonyhub Editorial',
-      authorRole: row.author?.role ?? 'Editorial',
-      reviewerId: a.reviewerId ?? null,
-      blocks: (a.contentJson as RichTextBlock[]) ?? [],
-      references: (a.referencesJson as { title: string; url: string }[]) ?? [],
-      relatedServices: a.relatedServices ?? [],
-      featured: a.featured,
-      seo: (a.seoJson as { title?: string; description?: string }) ?? {},
-      publishedAt: a.publishedAt ? a.publishedAt.toISOString() : null,
-      updatedAt: a.updatedAt.toISOString(),
-      createdAt: a.createdAt.toISOString(),
-    };
+    return hydratePgArticle(row.article, row.author);
   }
 
   const store = readLocalStore();
@@ -967,31 +1216,263 @@ export async function getCmsArticleById(id: string): Promise<CmsArticle | null> 
   return found ? hydrateLocalArticle(store, found) : null;
 }
 
+function isMissingSchemaError(err: unknown): boolean {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code)
+      : typeof err === 'object' && err !== null && 'cause' in err && typeof (err as { cause?: { code?: unknown } }).cause?.code === 'string'
+        ? String((err as { cause?: { code?: unknown } }).cause?.code)
+        : '';
+  return code === '42P01' || code === '42703';
+}
+
+/**
+ * Public read model: reads ONLY immutable published snapshots (or legacy published rows before migration 0004).
+ * Draft edits made after publication or scheduling never leak here.
+ */
+export async function listPublishedArticleSnapshots(filter?: {
+  locale?: Locale;
+  category?: InsightCategorySlug;
+}): Promise<CmsArticle[]> {
+  if (hasDatabaseUrl()) {
+    const db = getPostgresDb();
+    try {
+      const conditions = [isNotNull(articles.publishedSnapshotId)];
+      if (filter?.locale) conditions.push(eq(articles.locale, filter.locale));
+      const rows = await db
+        .select({ article: articles, snap: articleSnapshots })
+        .from(articles)
+        .innerJoin(articleSnapshots, eq(articles.publishedSnapshotId, articleSnapshots.id))
+        .where(and(...conditions))
+        .orderBy(desc(articleSnapshots.publishedAt), desc(articles.id));
+
+      return rows
+        .map(({ article, snap }) =>
+          snapshotToCmsArticle(hydratePgSnapshot(snap), {
+            revision: article.revision,
+            scheduledSnapshotId: article.scheduledSnapshotId ?? null,
+            scheduledAt: article.scheduledAt ? article.scheduledAt.toISOString() : null,
+            updatedAt: article.updatedAt.toISOString(),
+            createdAt: article.createdAt.toISOString(),
+          }),
+        )
+        .filter((a) => (!filter?.category ? true : a.categorySlug === filter.category));
+    } catch (err) {
+      if (!isMissingSchemaError(err)) throw err;
+      // Pre-0004 zero-downtime fallback: query legacy published rows using only pre-0004 columns.
+      const conditions = [eq(articles.status, 'published')];
+      if (filter?.locale) conditions.push(eq(articles.locale, filter.locale));
+      const rows = await db
+        .select({
+          id: articles.id,
+          locale: articles.locale,
+          translationGroupId: articles.translationGroupId,
+          slug: articles.slug,
+          title: articles.title,
+          dek: articles.dek,
+          status: articles.status,
+          categorySlug: articles.categorySlug,
+          tagSlugs: articles.tagSlugs,
+          authorId: articles.authorId,
+          reviewerId: articles.reviewerId,
+          contentJson: articles.contentJson,
+          referencesJson: articles.referencesJson,
+          relatedServices: articles.relatedServices,
+          featured: articles.featured,
+          seoJson: articles.seoJson,
+          publishedAt: articles.publishedAt,
+          updatedAt: articles.updatedAt,
+          createdAt: articles.createdAt,
+          authorName: authors.displayName,
+          authorRole: authors.role,
+        })
+        .from(articles)
+        .leftJoin(authors, eq(articles.authorId, authors.id))
+        .where(and(...conditions))
+        .orderBy(desc(articles.publishedAt), desc(articles.id));
+
+      return rows
+        .map((r): CmsArticle => ({
+          id: r.id,
+          locale: r.locale,
+          translationGroupId: r.translationGroupId,
+          slug: r.slug,
+          title: r.title,
+          dek: r.dek,
+          status: r.status,
+          categorySlug: r.categorySlug as InsightCategorySlug,
+          seriesKey: DEFAULT_EDITORIAL_SERIES_KEY,
+          coverKey: DEFAULT_COVER_KEY,
+          tags: normalizeArticleTags(r.tagSlugs),
+          revision: 1,
+          publishedSnapshotId: null,
+          scheduledSnapshotId: null,
+          scheduledAt: null,
+          authorId: r.authorId,
+          authorName: r.authorName ?? 'colonyhub Editorial',
+          authorRole: r.authorRole ?? 'Editorial',
+          reviewerId: r.reviewerId ?? null,
+          blocks: (r.contentJson as RichTextBlock[]) ?? [],
+          references: (r.referencesJson as { title: string; url: string }[]) ?? [],
+          relatedServices: r.relatedServices ?? [],
+          featured: r.featured,
+          seo: (r.seoJson as { title?: string; description?: string }) ?? {},
+          publishedAt: r.publishedAt ? r.publishedAt.toISOString() : null,
+          updatedAt: r.updatedAt.toISOString(),
+          createdAt: r.createdAt.toISOString(),
+        }))
+        .filter((a) => (!filter?.category ? true : a.categorySlug === filter.category));
+    }
+  }
+
+  const store = readLocalStore();
+  const snaps = store.articleSnapshots ?? [];
+  const results: CmsArticle[] = [];
+  for (const row of store.articles) {
+    if (filter?.locale && row.locale !== filter.locale) continue;
+    if (row.publishedSnapshotId) {
+      const snap = snaps.find((s) => s.id === row.publishedSnapshotId);
+      if (snap) {
+        const hydrated = snapshotToCmsArticle(snap, {
+          revision: row.revision ?? 1,
+          scheduledSnapshotId: row.scheduledSnapshotId ?? null,
+          scheduledAt: row.scheduledAt ?? null,
+          updatedAt: row.updatedAt,
+          createdAt: row.createdAt,
+        });
+        if (!filter?.category || hydrated.categorySlug === filter.category) results.push(hydrated);
+      }
+      continue;
+    }
+    // Legacy compatibility: published local row created before Track 06 snapshots existed.
+    if (row.status === 'published') {
+      const hydrated = hydrateLocalArticle(store, row);
+      if (!filter?.category || hydrated.categorySlug === filter.category) results.push(hydrated);
+    }
+  }
+  return results.sort((a, b) => {
+    const dt = Date.parse(b.publishedAt ?? b.createdAt) - Date.parse(a.publishedAt ?? a.createdAt);
+    return dt !== 0 ? dt : b.id.localeCompare(a.id);
+  });
+}
+
+/**
+ * Dedicated RSS feed query: projects only header/metadata fields (no body blocks),
+ * ordered strictly by publishedAt DESC, articleId DESC, capped at `limit` (default 20).
+ */
+export async function listRssFeedArticles(
+  locale: Locale,
+  limit = 20,
+): Promise<RssArticleProjection[]> {
+  const safeLimit = Math.max(1, Math.min(50, limit));
+  if (hasDatabaseUrl()) {
+    const db = getPostgresDb();
+    try {
+      const rows = await db
+        .select({
+          articleId: articles.id,
+          locale: articleSnapshots.locale,
+          slug: articleSnapshots.slug,
+          title: articleSnapshots.title,
+          dek: articleSnapshots.dek,
+          categorySlug: articleSnapshots.categorySlug,
+          seriesKey: articleSnapshots.seriesKey,
+          coverKey: articleSnapshots.coverKey,
+          authorName: articleSnapshots.authorName,
+          publishedAt: sql<Date>`COALESCE(${articleSnapshots.publishedAt}, ${articles.publishedAt}, ${articleSnapshots.createdAt})`,
+        })
+        .from(articles)
+        .innerJoin(articleSnapshots, eq(articles.publishedSnapshotId, articleSnapshots.id))
+        .where(and(eq(articles.locale, locale), isNotNull(articles.publishedSnapshotId)))
+        .orderBy(
+          desc(sql`COALESCE(${articleSnapshots.publishedAt}, ${articles.publishedAt}, ${articleSnapshots.createdAt})`),
+          desc(articles.id),
+        )
+        .limit(safeLimit);
+
+      return rows.map((r) => {
+        const seriesKey: EditorialSeriesKey = isEditorialSeriesKey(r.seriesKey)
+          ? r.seriesKey
+          : DEFAULT_EDITORIAL_SERIES_KEY;
+        const coverKey: EditorialCoverKey = isEditorialCoverKey(r.coverKey)
+          ? r.coverKey
+          : resolveCoverKeyForSeries(seriesKey);
+        return {
+          articleId: r.articleId,
+          locale: r.locale,
+          slug: r.slug,
+          title: r.title,
+          dek: r.dek,
+          categorySlug: r.categorySlug as InsightCategorySlug,
+          seriesKey,
+          coverKey,
+          authorName: r.authorName,
+          publishedAt:
+            r.publishedAt instanceof Date ? r.publishedAt.toISOString() : new Date(r.publishedAt).toISOString(),
+        };
+      });
+    } catch (err) {
+      if (!isMissingSchemaError(err)) throw err;
+      const legacy = await listPublishedArticleSnapshots({ locale });
+      return legacy.slice(0, safeLimit).map((a) => ({
+        articleId: a.id,
+        locale: a.locale,
+        slug: a.slug,
+        title: a.title,
+        dek: a.dek,
+        categorySlug: a.categorySlug,
+        seriesKey: a.seriesKey,
+        coverKey: a.coverKey,
+        authorName: a.authorName,
+        publishedAt: a.publishedAt ?? a.createdAt,
+      }));
+    }
+  }
+
+  const published = await listPublishedArticleSnapshots({ locale });
+  return published.slice(0, safeLimit).map((a) => ({
+    articleId: a.id,
+    locale: a.locale,
+    slug: a.slug,
+    title: a.title,
+    dek: a.dek,
+    categorySlug: a.categorySlug,
+    seriesKey: a.seriesKey,
+    coverKey: a.coverKey,
+    authorName: a.authorName,
+    publishedAt: a.publishedAt ?? a.createdAt,
+  }));
+}
+
 export async function getCmsArticleByLocaleSlug(
   locale: Locale,
   slug: string,
   options?: { includeDrafts?: boolean },
 ): Promise<{ article: CmsArticle | null; redirectToSlug?: string }> {
-  const all = await listAllCmsArticles({ locale });
-  const direct = all.find(
-    (a) => a.slug === slug && (options?.includeDrafts || a.status === 'published'),
-  );
-  if (direct) return { article: direct };
+  if (options?.includeDrafts) {
+    const all = await listAllCmsArticles({ locale });
+    const direct = all.find((a) => a.slug === slug);
+    if (direct) return { article: direct };
+  }
 
-  // Check historical slug redirects (SEO.md §3.5)
+  const published = await listPublishedArticleSnapshots({ locale });
+  const liveDirect = published.find((a) => a.slug === slug);
+  if (liveDirect) return { article: liveDirect };
+
+  // Check historical slug redirects (SEO.md §3.5) — only redirect to currently published snapshots.
   if (hasDatabaseUrl()) {
     const db = getPostgresDb();
     const redir = await db
-      .select({ target: articles })
+      .select({ articleId: articleSlugRedirects.articleId })
       .from(articleSlugRedirects)
-      .innerJoin(articles, eq(articleSlugRedirects.articleId, articles.id))
-      .where(
-        and(eq(articleSlugRedirects.locale, locale), eq(articleSlugRedirects.oldSlug, slug)),
-      )
+      .where(and(eq(articleSlugRedirects.locale, locale), eq(articleSlugRedirects.oldSlug, slug)))
       .limit(1);
-    const target = redir[0]?.target;
-    if (target && target.status === 'published' && target.slug !== slug) {
-      return { article: null, redirectToSlug: target.slug };
+    const targetId = redir[0]?.articleId;
+    if (targetId) {
+      const liveTarget = published.find((a) => a.id === targetId);
+      if (liveTarget && liveTarget.slug !== slug) {
+        return { article: null, redirectToSlug: liveTarget.slug };
+      }
     }
     return { article: null };
   }
@@ -999,9 +1480,9 @@ export async function getCmsArticleByLocaleSlug(
   const store = readLocalStore();
   const redir = store.slugRedirects.find((r) => r.locale === locale && r.oldSlug === slug);
   if (redir) {
-    const target = store.articles.find((a) => a.id === redir.articleId);
-    if (target && target.status === 'published' && target.slug !== slug) {
-      return { article: null, redirectToSlug: target.slug };
+    const liveTarget = published.find((a) => a.id === redir.articleId);
+    if (liveTarget && liveTarget.slug !== slug) {
+      return { article: null, redirectToSlug: liveTarget.slug };
     }
   }
   return { article: null };
@@ -1012,19 +1493,108 @@ export async function getCmsArticleTranslation(
   targetLocale: Locale,
   options?: { includeDrafts?: boolean },
 ): Promise<CmsArticle | null> {
-  const all = await listAllCmsArticles({ locale: targetLocale });
-  return (
-    all.find(
-      (a) =>
-        a.translationGroupId === translationGroupId &&
-        (options?.includeDrafts || a.status === 'published'),
-    ) ?? null
-  );
+  if (options?.includeDrafts) {
+    const all = await listAllCmsArticles({ locale: targetLocale });
+    return all.find((a) => a.translationGroupId === translationGroupId) ?? null;
+  }
+  const published = await listPublishedArticleSnapshots({ locale: targetLocale });
+  return published.find((a) => a.translationGroupId === translationGroupId) ?? null;
+}
+
+export async function getArticleEditorialState(articleId: string): Promise<{
+  article: CmsArticle;
+  publishedSnapshot: ArticleSnapshotRecord | null;
+  scheduledSnapshot: ArticleSnapshotRecord | null;
+  activeJob: ArticleScheduleJobRecord | null;
+  recentJobs: ArticleScheduleJobRecord[];
+  revalidationQueue: ArticleRevalidationQueueRecord[];
+} | null> {
+  const article = await getCmsArticleById(articleId);
+  if (!article) return null;
+
+  if (hasDatabaseUrl()) {
+    const db = getPostgresDb();
+    const [snapRows, jobRows, queueRows] = await Promise.all([
+      db.select().from(articleSnapshots).where(eq(articleSnapshots.articleId, articleId)),
+      db
+        .select()
+        .from(articleScheduleJobs)
+        .where(eq(articleScheduleJobs.articleId, articleId))
+        .orderBy(desc(articleScheduleJobs.createdAt))
+        .limit(10),
+      db
+        .select()
+        .from(articleRevalidationQueue)
+        .where(eq(articleRevalidationQueue.articleId, articleId))
+        .orderBy(desc(articleRevalidationQueue.createdAt))
+        .limit(10),
+    ]);
+    const snaps = snapRows.map(hydratePgSnapshot);
+    const recentJobs: ArticleScheduleJobRecord[] = jobRows.map((j) => ({
+      id: j.id,
+      articleId: j.articleId,
+      snapshotId: j.snapshotId,
+      scheduledAt: j.scheduledAt.toISOString(),
+      status: j.status as ArticleScheduleJobStatus,
+      actorId: j.actorId,
+      publishedAt: j.publishedAt ? j.publishedAt.toISOString() : null,
+      attempts: j.attempts,
+      lastError: j.lastError ?? null,
+      createdAt: j.createdAt.toISOString(),
+      updatedAt: j.updatedAt.toISOString(),
+    }));
+    const revalidationQueue: ArticleRevalidationQueueRecord[] = queueRows.map((q) => ({
+      id: q.id,
+      articleId: q.articleId,
+      operationKey: q.operationKey,
+      paths: q.pathsJson ?? [],
+      status: q.status as ArticleRevalidationQueueRecord['status'],
+      attempts: q.attempts,
+      lastError: q.lastError ?? null,
+      createdAt: q.createdAt.toISOString(),
+      sentAt: q.sentAt ? q.sentAt.toISOString() : null,
+    }));
+    return {
+      article,
+      publishedSnapshot: article.publishedSnapshotId
+        ? (snaps.find((s) => s.id === article.publishedSnapshotId) ?? null)
+        : null,
+      scheduledSnapshot: article.scheduledSnapshotId
+        ? (snaps.find((s) => s.id === article.scheduledSnapshotId) ?? null)
+        : null,
+      activeJob: recentJobs.find((j) => j.status === 'pending') ?? null,
+      recentJobs,
+      revalidationQueue,
+    };
+  }
+
+  const store = readLocalStore();
+  const snaps = (store.articleSnapshots ?? []).filter((s) => s.articleId === articleId);
+  const recentJobs = (store.articleScheduleJobs ?? [])
+    .filter((j) => j.articleId === articleId)
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    .slice(0, 10);
+  const revalidationQueue = (store.articleRevalidationQueue ?? [])
+    .filter((q) => q.articleId === articleId)
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    .slice(0, 10);
+  return {
+    article,
+    publishedSnapshot: article.publishedSnapshotId
+      ? (snaps.find((s) => s.id === article.publishedSnapshotId) ?? null)
+      : null,
+    scheduledSnapshot: article.scheduledSnapshotId
+      ? (snaps.find((s) => s.id === article.scheduledSnapshotId) ?? null)
+      : null,
+    activeJob: recentJobs.find((j) => j.status === 'pending') ?? null,
+    recentJobs,
+    revalidationQueue,
+  };
 }
 
 export async function saveCmsArticle(
   input: SaveArticleInput,
-): Promise<{ article: CmsArticle; previousSlug?: string }> {
+): Promise<{ article: CmsArticle; previousSlug?: string; revalidationPaths?: string[] }> {
   const now = new Date();
   const cleanSlug = input.slug
     .trim()
@@ -1036,32 +1606,205 @@ export async function saveCmsArticle(
     throw new Error('Invalid slug');
   }
 
+  const seriesKey: EditorialSeriesKey = isEditorialSeriesKey(input.seriesKey)
+    ? input.seriesKey
+    : DEFAULT_EDITORIAL_SERIES_KEY;
+  const coverKey: EditorialCoverKey = resolveCoverKeyForSeries(seriesKey);
+  const tags = normalizeArticleTags(input.tags);
+  const actorId = input.actorId?.trim() || 'editor';
+
   if (hasDatabaseUrl()) {
     const db = getPostgresDb();
-    if (input.id) {
-      const existing = await getCmsArticleById(input.id);
-      if (!existing) throw new Error('Article not found');
-      const previousSlug = existing.slug !== cleanSlug ? existing.slug : undefined;
+    return db.transaction(async (tx) => {
+      if (input.id) {
+        const lockedRows = await tx
+          .select()
+          .from(articles)
+          .where(eq(articles.id, input.id))
+          .for('update');
+        const existing = lockedRows[0];
+        if (!existing) throw new Error('Article not found');
+        if (input.expectedRevision !== undefined && existing.revision !== input.expectedRevision) {
+          throw new RevisionConflictError(existing.revision);
+        }
 
-      const publishedAt =
-        input.status === 'published'
-          ? existing.publishedAt
-            ? new Date(existing.publishedAt)
-            : now
-          : existing.publishedAt
-            ? new Date(existing.publishedAt)
-            : null;
+        const [authorRow] = await tx
+          .select()
+          .from(authors)
+          .where(eq(authors.id, input.authorId))
+          .limit(1);
+        const authorName = authorRow?.displayName ?? 'colonyhub Editorial';
+        const authorRole = authorRow?.role ?? 'Editorial';
 
-      await db
-        .update(articles)
-        .set({
+        const prevSnap = existing.publishedSnapshotId
+          ? (
+              await tx
+                .select()
+                .from(articleSnapshots)
+                .where(eq(articleSnapshots.id, existing.publishedSnapshotId))
+                .limit(1)
+            )[0]
+          : undefined;
+        const prevPublishedSlug = prevSnap?.slug ?? (existing.status === 'published' ? existing.slug : undefined);
+        const nextRevision = (existing.revision ?? 1) + 1;
+
+        let nextPublishedSnapshotId = existing.publishedSnapshotId ?? null;
+        let nextScheduledSnapshotId = existing.scheduledSnapshotId ?? null;
+        let nextScheduledAt = existing.scheduledAt ?? null;
+        let nextPublishedAt = existing.publishedAt ?? null;
+        let previousSlug: string | undefined;
+        let revalidationPaths: string[] | undefined;
+
+        if (input.status === 'published') {
+          // Publish now: freeze reviewed snapshot, supersede any pending schedule, record redirect if live slug changed.
+          const pubDate = existing.publishedAt ?? now;
+          const [snap] = await tx
+            .insert(articleSnapshots)
+            .values({
+              articleId: existing.id,
+              revision: nextRevision,
+              kind: 'published',
+              locale: input.locale,
+              translationGroupId: input.translationGroupId ?? existing.translationGroupId,
+              slug: cleanSlug,
+              title: input.title.trim(),
+              dek: input.dek.trim(),
+              categorySlug: input.categorySlug,
+              seriesKey,
+              coverKey,
+              tagSlugs: tags,
+              authorId: input.authorId,
+              authorName,
+              authorRole,
+              reviewerId: input.reviewerId ?? null,
+              blocksJson: input.blocks,
+              referencesJson: input.references,
+              relatedServices: input.relatedServices,
+              featured: input.featured,
+              seoJson: input.seo,
+              actorId,
+              publishedAt: pubDate,
+            })
+            .returning();
+
+          if (prevPublishedSlug && prevPublishedSlug !== cleanSlug) {
+            previousSlug = prevPublishedSlug;
+            await tx
+              .insert(articleSlugRedirects)
+              .values({ locale: input.locale, oldSlug: prevPublishedSlug, articleId: existing.id })
+              .onConflictDoNothing();
+          }
+
+          await tx
+            .update(articleScheduleJobs)
+            .set({ status: 'superseded', updatedAt: now })
+            .where(and(eq(articleScheduleJobs.articleId, existing.id), eq(articleScheduleJobs.status, 'pending')));
+
+          nextPublishedSnapshotId = snap!.id;
+          nextScheduledSnapshotId = null;
+          nextScheduledAt = null;
+          nextPublishedAt = pubDate;
+          revalidationPaths = buildArticleRevalidationPaths({
+            locale: input.locale,
+            slug: cleanSlug,
+            previousSlug,
+          });
+          await tx
+            .insert(articleRevalidationQueue)
+            .values({
+              articleId: existing.id,
+              operationKey: `publish:${snap!.id}`,
+              pathsJson: revalidationPaths,
+              status: 'pending',
+            })
+            .onConflictDoNothing();
+        } else if (input.status === 'archived') {
+          // Archive: revoke published snapshot and cancel any active schedule in the same transaction.
+          await tx
+            .update(articleScheduleJobs)
+            .set({ status: 'cancelled', updatedAt: now })
+            .where(and(eq(articleScheduleJobs.articleId, existing.id), eq(articleScheduleJobs.status, 'pending')));
+
+          nextPublishedSnapshotId = null;
+          nextScheduledSnapshotId = null;
+          nextScheduledAt = null;
+          revalidationPaths = buildArticleRevalidationPaths({
+            locale: input.locale,
+            slug: prevPublishedSlug ?? cleanSlug,
+          });
+          await tx
+            .insert(articleRevalidationQueue)
+            .values({
+              articleId: existing.id,
+              operationKey: `archive:${existing.id}:${nextRevision}`,
+              pathsJson: revalidationPaths,
+              status: 'pending',
+            })
+            .onConflictDoNothing();
+        }
+        // For draft/review saves: working copy updates, publishedSnapshotId and scheduledSnapshotId stay intact.
+
+        const [updatedRow] = await tx
+          .update(articles)
+          .set({
+            locale: input.locale,
+            translationGroupId: input.translationGroupId ?? existing.translationGroupId,
+            slug: cleanSlug,
+            title: input.title.trim(),
+            dek: input.dek.trim(),
+            status: input.status,
+            categorySlug: input.categorySlug,
+            seriesKey,
+            tagSlugs: tags,
+            revision: nextRevision,
+            publishedSnapshotId: nextPublishedSnapshotId,
+            scheduledSnapshotId: nextScheduledSnapshotId,
+            scheduledAt: nextScheduledAt,
+            authorId: input.authorId,
+            reviewerId: input.reviewerId ?? null,
+            contentJson: input.blocks,
+            referencesJson: input.references,
+            relatedServices: input.relatedServices,
+            featured: input.featured,
+            seoJson: input.seo,
+            publishedAt: nextPublishedAt,
+            updatedAt: now,
+          })
+          .where(eq(articles.id, existing.id))
+          .returning();
+
+        return {
+          article: hydratePgArticle(updatedRow!, authorRow ?? null),
+          previousSlug,
+          revalidationPaths,
+        };
+      }
+
+      // Create new article
+      const id = crypto.randomUUID();
+      const translationGroupId = input.translationGroupId ?? crypto.randomUUID();
+      const [authorRow] = await tx
+        .select()
+        .from(authors)
+        .where(eq(authors.id, input.authorId))
+        .limit(1);
+      const authorName = authorRow?.displayName ?? 'colonyhub Editorial';
+      const authorRole = authorRow?.role ?? 'Editorial';
+
+      const [inserted] = await tx
+        .insert(articles)
+        .values({
+          id,
           locale: input.locale,
-          translationGroupId: input.translationGroupId ?? existing.translationGroupId,
+          translationGroupId,
           slug: cleanSlug,
           title: input.title.trim(),
           dek: input.dek.trim(),
           status: input.status,
           categorySlug: input.categorySlug,
+          seriesKey,
+          tagSlugs: tags,
+          revision: 1,
           authorId: input.authorId,
           reviewerId: input.reviewerId ?? null,
           contentJson: input.blocks,
@@ -1069,61 +1812,210 @@ export async function saveCmsArticle(
           relatedServices: input.relatedServices,
           featured: input.featured,
           seoJson: input.seo,
-          publishedAt,
+          publishedAt: input.status === 'published' ? now : null,
           updatedAt: now,
+          createdAt: now,
         })
-        .where(eq(articles.id, input.id));
+        .returning();
 
-      if (previousSlug && (existing.status === 'published' || input.status === 'published')) {
-        await db
-          .insert(articleSlugRedirects)
-          .values({ locale: input.locale, oldSlug: previousSlug, articleId: input.id })
+      let finalRow = inserted!;
+      let revalidationPaths: string[] | undefined;
+      if (input.status === 'published') {
+        const [snap] = await tx
+          .insert(articleSnapshots)
+          .values({
+            articleId: id,
+            revision: 1,
+            kind: 'published',
+            locale: input.locale,
+            translationGroupId,
+            slug: cleanSlug,
+            title: input.title.trim(),
+            dek: input.dek.trim(),
+            categorySlug: input.categorySlug,
+            seriesKey,
+            coverKey,
+            tagSlugs: tags,
+            authorId: input.authorId,
+            authorName,
+            authorRole,
+            reviewerId: input.reviewerId ?? null,
+            blocksJson: input.blocks,
+            referencesJson: input.references,
+            relatedServices: input.relatedServices,
+            featured: input.featured,
+            seoJson: input.seo,
+            actorId,
+            publishedAt: now,
+          })
+          .returning();
+
+        const [linked] = await tx
+          .update(articles)
+          .set({ publishedSnapshotId: snap!.id })
+          .where(eq(articles.id, id))
+          .returning();
+        finalRow = linked!;
+
+        revalidationPaths = buildArticleRevalidationPaths({ locale: input.locale, slug: cleanSlug });
+        await tx
+          .insert(articleRevalidationQueue)
+          .values({
+            articleId: id,
+            operationKey: `publish:${snap!.id}`,
+            pathsJson: revalidationPaths,
+            status: 'pending',
+          })
           .onConflictDoNothing();
       }
-      const saved = await getCmsArticleById(input.id);
-      return { article: saved!, previousSlug };
-    }
 
-    const id = crypto.randomUUID();
-    const translationGroupId = input.translationGroupId ?? crypto.randomUUID();
-    await db.insert(articles).values({
-      id,
-      locale: input.locale,
-      translationGroupId,
-      slug: cleanSlug,
-      title: input.title.trim(),
-      dek: input.dek.trim(),
-      status: input.status,
-      categorySlug: input.categorySlug,
-      authorId: input.authorId,
-      reviewerId: input.reviewerId ?? null,
-      contentJson: input.blocks,
-      referencesJson: input.references,
-      relatedServices: input.relatedServices,
-      featured: input.featured,
-      seoJson: input.seo,
-      publishedAt: input.status === 'published' ? now : null,
-      updatedAt: now,
-      createdAt: now,
+      return { article: hydratePgArticle(finalRow, authorRow ?? null), revalidationPaths };
     });
-    const saved = await getCmsArticleById(id);
-    return { article: saved! };
   }
 
-  // Local shared store mode
+  // Local shared JSON store mode (exact parity with Postgres transaction semantics)
   const store = readLocalStore();
-  const conflict = store.articles.find(
+  store.articleSnapshots = store.articleSnapshots ?? [];
+  store.articleScheduleJobs = store.articleScheduleJobs ?? [];
+  store.articleRevalidationQueue = store.articleRevalidationQueue ?? [];
+
+  const slugConflict = store.articles.find(
     (a) => a.locale === input.locale && a.slug === cleanSlug && a.id !== input.id,
   );
-  if (conflict) {
+  if (slugConflict) {
     throw new Error(`Slug "${cleanSlug}" already exists for locale "${input.locale}"`);
   }
+  const liveSlugConflict = store.articles.find((a) => {
+    if (a.id === input.id || a.locale !== input.locale || !a.publishedSnapshotId) return false;
+    const snap = store.articleSnapshots?.find((s) => s.id === a.publishedSnapshotId);
+    return snap?.slug === cleanSlug;
+  });
+  if (liveSlugConflict) {
+    throw new Error(`Published slug "${cleanSlug}" is already in use for locale "${input.locale}"`);
+  }
+
+  const author = store.authors.find((a) => a.id === input.authorId);
+  const authorName = author?.displayName ?? 'colonyhub Editorial';
+  const authorRole = author?.role ?? 'Editorial';
 
   if (input.id) {
     const idx = store.articles.findIndex((a) => a.id === input.id);
     if (idx < 0) throw new Error('Article not found');
     const existing = store.articles[idx]!;
-    const previousSlug = existing.slug !== cleanSlug ? existing.slug : undefined;
+    const currentRevision = existing.revision ?? 1;
+    if (input.expectedRevision !== undefined && currentRevision !== input.expectedRevision) {
+      throw new RevisionConflictError(currentRevision);
+    }
+
+    const nextRevision = currentRevision + 1;
+    const prevSnap = existing.publishedSnapshotId
+      ? store.articleSnapshots.find((s) => s.id === existing.publishedSnapshotId)
+      : undefined;
+    const prevPublishedSlug = prevSnap?.slug ?? (existing.status === 'published' ? existing.slug : undefined);
+
+    let nextPublishedSnapshotId = existing.publishedSnapshotId ?? null;
+    let nextScheduledSnapshotId = existing.scheduledSnapshotId ?? null;
+    let nextScheduledAt = existing.scheduledAt ?? null;
+    let nextPublishedAt = existing.publishedAt ?? null;
+    let previousSlug: string | undefined;
+    let revalidationPaths: string[] | undefined;
+
+    if (input.status === 'published') {
+      const pubIso = existing.publishedAt ?? now.toISOString();
+      const snap: ArticleSnapshotRecord = {
+        id: crypto.randomUUID(),
+        articleId: existing.id,
+        revision: nextRevision,
+        kind: 'published',
+        locale: input.locale,
+        translationGroupId: input.translationGroupId ?? existing.translationGroupId,
+        slug: cleanSlug,
+        title: input.title.trim(),
+        dek: input.dek.trim(),
+        categorySlug: input.categorySlug,
+        seriesKey,
+        coverKey,
+        tags,
+        authorId: input.authorId,
+        authorName,
+        authorRole,
+        reviewerId: input.reviewerId ?? null,
+        blocks: input.blocks,
+        references: input.references,
+        relatedServices: input.relatedServices,
+        featured: input.featured,
+        seo: input.seo,
+        actorId,
+        publishedAt: pubIso,
+        createdAt: now.toISOString(),
+      };
+      store.articleSnapshots.push(snap);
+
+      if (prevPublishedSlug && prevPublishedSlug !== cleanSlug) {
+        previousSlug = prevPublishedSlug;
+        if (!store.slugRedirects.some((r) => r.locale === input.locale && r.oldSlug === prevPublishedSlug)) {
+          store.slugRedirects.push({
+            id: crypto.randomUUID(),
+            locale: input.locale,
+            oldSlug: prevPublishedSlug,
+            articleId: existing.id,
+          });
+        }
+      }
+
+      for (const job of store.articleScheduleJobs) {
+        if (job.articleId === existing.id && job.status === 'pending') {
+          job.status = 'superseded';
+          job.updatedAt = now.toISOString();
+        }
+      }
+
+      nextPublishedSnapshotId = snap.id;
+      nextScheduledSnapshotId = null;
+      nextScheduledAt = null;
+      nextPublishedAt = pubIso;
+      revalidationPaths = buildArticleRevalidationPaths({
+        locale: input.locale,
+        slug: cleanSlug,
+        previousSlug,
+      });
+      store.articleRevalidationQueue.push({
+        id: crypto.randomUUID(),
+        articleId: existing.id,
+        operationKey: `publish:${snap.id}`,
+        paths: revalidationPaths,
+        status: 'pending',
+        attempts: 0,
+        lastError: null,
+        createdAt: now.toISOString(),
+        sentAt: null,
+      });
+    } else if (input.status === 'archived') {
+      for (const job of store.articleScheduleJobs) {
+        if (job.articleId === existing.id && job.status === 'pending') {
+          job.status = 'cancelled';
+          job.updatedAt = now.toISOString();
+        }
+      }
+      nextPublishedSnapshotId = null;
+      nextScheduledSnapshotId = null;
+      nextScheduledAt = null;
+      revalidationPaths = buildArticleRevalidationPaths({
+        locale: input.locale,
+        slug: prevPublishedSlug ?? cleanSlug,
+      });
+      store.articleRevalidationQueue.push({
+        id: crypto.randomUUID(),
+        articleId: existing.id,
+        operationKey: `archive:${existing.id}:${nextRevision}`,
+        paths: revalidationPaths,
+        status: 'pending',
+        attempts: 0,
+        lastError: null,
+        createdAt: now.toISOString(),
+        sentAt: null,
+      });
+    }
 
     const updated: LocalStoreShape['articles'][number] = {
       ...existing,
@@ -1134,6 +2026,13 @@ export async function saveCmsArticle(
       dek: input.dek.trim(),
       status: input.status,
       categorySlug: input.categorySlug,
+      seriesKey,
+      coverKey,
+      tags,
+      revision: nextRevision,
+      publishedSnapshotId: nextPublishedSnapshotId,
+      scheduledSnapshotId: nextScheduledSnapshotId,
+      scheduledAt: nextScheduledAt,
       authorId: input.authorId,
       reviewerId: input.reviewerId ?? null,
       blocks: input.blocks,
@@ -1141,40 +2040,79 @@ export async function saveCmsArticle(
       relatedServices: input.relatedServices,
       featured: input.featured,
       seo: input.seo,
-      publishedAt:
-        input.status === 'published'
-          ? (existing.publishedAt ?? now.toISOString())
-          : existing.publishedAt,
+      publishedAt: nextPublishedAt,
       updatedAt: now.toISOString(),
     };
     store.articles[idx] = updated;
-
-    if (previousSlug && (existing.status === 'published' || input.status === 'published')) {
-      const already = store.slugRedirects.find(
-        (r) => r.locale === input.locale && r.oldSlug === previousSlug,
-      );
-      if (!already) {
-        store.slugRedirects.push({
-          id: crypto.randomUUID(),
-          locale: input.locale,
-          oldSlug: previousSlug,
-          articleId: input.id,
-        });
-      }
-    }
     writeLocalStore(store);
-    return { article: hydrateLocalArticle(store, updated), previousSlug };
+    return { article: hydrateLocalArticle(store, updated), previousSlug, revalidationPaths };
+  }
+
+  const id = crypto.randomUUID();
+  const translationGroupId = input.translationGroupId ?? crypto.randomUUID();
+  let publishedSnapshotId: string | null = null;
+  let revalidationPaths: string[] | undefined;
+
+  if (input.status === 'published') {
+    const snap: ArticleSnapshotRecord = {
+      id: crypto.randomUUID(),
+      articleId: id,
+      revision: 1,
+      kind: 'published',
+      locale: input.locale,
+      translationGroupId,
+      slug: cleanSlug,
+      title: input.title.trim(),
+      dek: input.dek.trim(),
+      categorySlug: input.categorySlug,
+      seriesKey,
+      coverKey,
+      tags,
+      authorId: input.authorId,
+      authorName,
+      authorRole,
+      reviewerId: input.reviewerId ?? null,
+      blocks: input.blocks,
+      references: input.references,
+      relatedServices: input.relatedServices,
+      featured: input.featured,
+      seo: input.seo,
+      actorId,
+      publishedAt: now.toISOString(),
+      createdAt: now.toISOString(),
+    };
+    store.articleSnapshots.push(snap);
+    publishedSnapshotId = snap.id;
+    revalidationPaths = buildArticleRevalidationPaths({ locale: input.locale, slug: cleanSlug });
+    store.articleRevalidationQueue.push({
+      id: crypto.randomUUID(),
+      articleId: id,
+      operationKey: `publish:${snap.id}`,
+      paths: revalidationPaths,
+      status: 'pending',
+      attempts: 0,
+      lastError: null,
+      createdAt: now.toISOString(),
+      sentAt: null,
+    });
   }
 
   const created: LocalStoreShape['articles'][number] = {
-    id: crypto.randomUUID(),
+    id,
     locale: input.locale,
-    translationGroupId: input.translationGroupId ?? crypto.randomUUID(),
+    translationGroupId,
     slug: cleanSlug,
     title: input.title.trim(),
     dek: input.dek.trim(),
     status: input.status,
     categorySlug: input.categorySlug,
+    seriesKey,
+    coverKey,
+    tags,
+    revision: 1,
+    publishedSnapshotId,
+    scheduledSnapshotId: null,
+    scheduledAt: null,
     authorId: input.authorId,
     reviewerId: input.reviewerId ?? null,
     blocks: input.blocks,
@@ -1188,7 +2126,732 @@ export async function saveCmsArticle(
   };
   store.articles.push(created);
   writeLocalStore(store);
-  return { article: hydrateLocalArticle(store, created) };
+  return { article: hydrateLocalArticle(store, created), revalidationPaths };
+}
+
+export type ScheduleArticleResult =
+  | { ok: true; article: CmsArticle; snapshot: ArticleSnapshotRecord; job: ArticleScheduleJobRecord }
+  | { ok: false; reason: 'not_found' | 'invalid_time' | 'conflict'; currentRevision?: number; error: string };
+
+/**
+ * Freezes the current working revision into an immutable scheduled snapshot and creates one active
+ * pending schedule job. Previous published snapshot (if any) stays live until the job executes.
+ */
+export async function scheduleCmsArticle(input: {
+  articleId: string;
+  scheduledAt: string;
+  expectedRevision: number;
+  actorId: string;
+  reviewerId?: string | null;
+}): Promise<ScheduleArticleResult> {
+  const scheduledDate = new Date(input.scheduledAt);
+  if (Number.isNaN(scheduledDate.getTime())) {
+    return { ok: false, reason: 'invalid_time', error: 'Invalid scheduledAt timestamp.' };
+  }
+  const now = new Date();
+
+  if (hasDatabaseUrl()) {
+    const db = getPostgresDb();
+    return db.transaction(async (tx) => {
+      const rows = await tx.select().from(articles).where(eq(articles.id, input.articleId)).for('update');
+      const existing = rows[0];
+      if (!existing) return { ok: false, reason: 'not_found', error: 'Article not found.' };
+      if (existing.revision !== input.expectedRevision) {
+        return {
+          ok: false,
+          reason: 'conflict',
+          currentRevision: existing.revision,
+          error: 'Article changed since you loaded it. Reload latest draft before scheduling.',
+        };
+      }
+      const [authorRow] = await tx.select().from(authors).where(eq(authors.id, existing.authorId)).limit(1);
+      const seriesKey: EditorialSeriesKey = isEditorialSeriesKey(existing.seriesKey)
+        ? existing.seriesKey
+        : DEFAULT_EDITORIAL_SERIES_KEY;
+      const coverKey = resolveCoverKeyForSeries(seriesKey);
+      const nextRevision = existing.revision + 1;
+
+      const [snapRow] = await tx
+        .insert(articleSnapshots)
+        .values({
+          articleId: existing.id,
+          revision: nextRevision,
+          kind: 'scheduled',
+          locale: existing.locale,
+          translationGroupId: existing.translationGroupId,
+          slug: existing.slug,
+          title: existing.title,
+          dek: existing.dek,
+          categorySlug: existing.categorySlug,
+          seriesKey,
+          coverKey,
+          tagSlugs: existing.tagSlugs ?? [],
+          authorId: existing.authorId,
+          authorName: authorRow?.displayName ?? 'colonyhub Editorial',
+          authorRole: authorRow?.role ?? 'Editorial',
+          reviewerId: input.reviewerId ?? existing.reviewerId ?? null,
+          blocksJson: existing.contentJson,
+          referencesJson: existing.referencesJson,
+          relatedServices: existing.relatedServices ?? [],
+          featured: existing.featured,
+          seoJson: existing.seoJson,
+          actorId: input.actorId,
+          publishedAt: null,
+        })
+        .returning();
+
+      await tx
+        .update(articleScheduleJobs)
+        .set({ status: 'superseded', updatedAt: now })
+        .where(and(eq(articleScheduleJobs.articleId, existing.id), eq(articleScheduleJobs.status, 'pending')));
+
+      const [jobRow] = await tx
+        .insert(articleScheduleJobs)
+        .values({
+          articleId: existing.id,
+          snapshotId: snapRow!.id,
+          scheduledAt: scheduledDate,
+          status: 'pending',
+          actorId: input.actorId,
+          updatedAt: now,
+        })
+        .returning();
+
+      const [updatedArticle] = await tx
+        .update(articles)
+        .set({
+          revision: nextRevision,
+          scheduledSnapshotId: snapRow!.id,
+          scheduledAt: scheduledDate,
+          reviewerId: input.reviewerId ?? existing.reviewerId ?? null,
+          updatedAt: now,
+        })
+        .where(eq(articles.id, existing.id))
+        .returning();
+
+      return {
+        ok: true,
+        article: hydratePgArticle(updatedArticle!, authorRow ?? null),
+        snapshot: hydratePgSnapshot(snapRow!),
+        job: {
+          id: jobRow!.id,
+          articleId: jobRow!.articleId,
+          snapshotId: jobRow!.snapshotId,
+          scheduledAt: jobRow!.scheduledAt.toISOString(),
+          status: 'pending',
+          actorId: jobRow!.actorId,
+          publishedAt: null,
+          attempts: jobRow!.attempts,
+          lastError: null,
+          createdAt: jobRow!.createdAt.toISOString(),
+          updatedAt: jobRow!.updatedAt.toISOString(),
+        },
+      };
+    });
+  }
+
+  const store = readLocalStore();
+  store.articleSnapshots = store.articleSnapshots ?? [];
+  store.articleScheduleJobs = store.articleScheduleJobs ?? [];
+
+  const idx = store.articles.findIndex((a) => a.id === input.articleId);
+  if (idx < 0) return { ok: false, reason: 'not_found', error: 'Article not found.' };
+  const existing = store.articles[idx]!;
+  const currentRevision = existing.revision ?? 1;
+  if (currentRevision !== input.expectedRevision) {
+    return {
+      ok: false,
+      reason: 'conflict',
+      currentRevision,
+      error: 'Article changed since you loaded it. Reload latest draft before scheduling.',
+    };
+  }
+
+  const hydrated = hydrateLocalArticle(store, existing);
+  const nextRevision = currentRevision + 1;
+  const coverKey = resolveCoverKeyForSeries(hydrated.seriesKey);
+  const snap: ArticleSnapshotRecord = {
+    id: crypto.randomUUID(),
+    articleId: existing.id,
+    revision: nextRevision,
+    kind: 'scheduled',
+    locale: hydrated.locale,
+    translationGroupId: hydrated.translationGroupId,
+    slug: hydrated.slug,
+    title: hydrated.title,
+    dek: hydrated.dek,
+    categorySlug: hydrated.categorySlug,
+    seriesKey: hydrated.seriesKey,
+    coverKey,
+    tags: hydrated.tags,
+    authorId: hydrated.authorId,
+    authorName: hydrated.authorName,
+    authorRole: hydrated.authorRole,
+    reviewerId: input.reviewerId ?? hydrated.reviewerId ?? null,
+    blocks: hydrated.blocks,
+    references: hydrated.references,
+    relatedServices: hydrated.relatedServices,
+    featured: hydrated.featured,
+    seo: hydrated.seo,
+    actorId: input.actorId,
+    publishedAt: null,
+    createdAt: now.toISOString(),
+  };
+  store.articleSnapshots.push(snap);
+
+  for (const j of store.articleScheduleJobs) {
+    if (j.articleId === existing.id && j.status === 'pending') {
+      j.status = 'superseded';
+      j.updatedAt = now.toISOString();
+    }
+  }
+
+  const job: ArticleScheduleJobRecord = {
+    id: crypto.randomUUID(),
+    articleId: existing.id,
+    snapshotId: snap.id,
+    scheduledAt: scheduledDate.toISOString(),
+    status: 'pending',
+    actorId: input.actorId,
+    publishedAt: null,
+    attempts: 0,
+    lastError: null,
+    createdAt: now.toISOString(),
+    updatedAt: now.toISOString(),
+  };
+  store.articleScheduleJobs.push(job);
+
+  const updated: LocalStoreShape['articles'][number] = {
+    ...existing,
+    revision: nextRevision,
+    scheduledSnapshotId: snap.id,
+    scheduledAt: scheduledDate.toISOString(),
+    reviewerId: input.reviewerId ?? existing.reviewerId ?? null,
+    updatedAt: now.toISOString(),
+  };
+  store.articles[idx] = updated;
+  writeLocalStore(store);
+
+  return { ok: true, article: hydrateLocalArticle(store, updated), snapshot: snap, job };
+}
+
+export type CancelScheduleResult =
+  | { ok: true; article: CmsArticle; cancelledJobId: string | null }
+  | { ok: false; reason: 'not_found' | 'conflict'; currentRevision?: number; error: string };
+
+export async function cancelArticleSchedule(input: {
+  articleId: string;
+  expectedRevision: number;
+  actorId: string;
+}): Promise<CancelScheduleResult> {
+  const now = new Date();
+
+  if (hasDatabaseUrl()) {
+    const db = getPostgresDb();
+    return db.transaction(async (tx) => {
+      const rows = await tx.select().from(articles).where(eq(articles.id, input.articleId)).for('update');
+      const existing = rows[0];
+      if (!existing) return { ok: false, reason: 'not_found', error: 'Article not found.' };
+      if (existing.revision !== input.expectedRevision) {
+        return {
+          ok: false,
+          reason: 'conflict',
+          currentRevision: existing.revision,
+          error: 'Article changed before cancel. Reload latest state.',
+        };
+      }
+
+      const cancelled = await tx
+        .update(articleScheduleJobs)
+        .set({ status: 'cancelled', updatedAt: now })
+        .where(and(eq(articleScheduleJobs.articleId, existing.id), eq(articleScheduleJobs.status, 'pending')))
+        .returning({ id: articleScheduleJobs.id });
+
+      const [updated] = await tx
+        .update(articles)
+        .set({
+          revision: existing.revision + 1,
+          scheduledSnapshotId: null,
+          scheduledAt: null,
+          updatedAt: now,
+        })
+        .where(eq(articles.id, existing.id))
+        .returning();
+
+      const [authorRow] = await tx.select().from(authors).where(eq(authors.id, existing.authorId)).limit(1);
+      return {
+        ok: true,
+        article: hydratePgArticle(updated!, authorRow ?? null),
+        cancelledJobId: cancelled[0]?.id ?? null,
+      };
+    });
+  }
+
+  const store = readLocalStore();
+  store.articleScheduleJobs = store.articleScheduleJobs ?? [];
+  const idx = store.articles.findIndex((a) => a.id === input.articleId);
+  if (idx < 0) return { ok: false, reason: 'not_found', error: 'Article not found.' };
+  const existing = store.articles[idx]!;
+  const currentRevision = existing.revision ?? 1;
+  if (currentRevision !== input.expectedRevision) {
+    return {
+      ok: false,
+      reason: 'conflict',
+      currentRevision,
+      error: 'Article changed before cancel. Reload latest state.',
+    };
+  }
+
+  let cancelledJobId: string | null = null;
+  for (const job of store.articleScheduleJobs) {
+    if (job.articleId === existing.id && job.status === 'pending') {
+      job.status = 'cancelled';
+      job.updatedAt = now.toISOString();
+      cancelledJobId = job.id;
+    }
+  }
+
+  const updated: LocalStoreShape['articles'][number] = {
+    ...existing,
+    revision: currentRevision + 1,
+    scheduledSnapshotId: null,
+    scheduledAt: null,
+    updatedAt: now.toISOString(),
+  };
+  store.articles[idx] = updated;
+  writeLocalStore(store);
+  return { ok: true, article: hydrateLocalArticle(store, updated), cancelledJobId };
+}
+
+export type WorkerRunResult = {
+  published: Array<{
+    jobId: string;
+    articleId: string;
+    publishedSnapshotId: string;
+    locale: Locale;
+    slug: string;
+    previousSlug?: string;
+    publishedAt: string;
+    queueId: string;
+  }>;
+  failed: Array<{ jobId: string; articleId: string; error: string }>;
+  skipped: number;
+};
+
+/**
+ * Publishes all due scheduled article snapshots using server clock (`now`), row locking with
+ * SKIP LOCKED in PostgreSQL, atomic state transition, and persistent post-commit revalidation queue.
+ * Never makes HTTP calls inside the DB transaction.
+ */
+export async function runDueArticleSchedules(options?: {
+  now?: Date;
+  workerId?: string;
+  _simulateCrashBeforeCommit?: boolean;
+}): Promise<WorkerRunResult> {
+  const now = options?.now ?? new Date();
+  const published: WorkerRunResult['published'] = [];
+  const failed: WorkerRunResult['failed'] = [];
+  let skipped = 0;
+
+  if (hasDatabaseUrl()) {
+    const db = getPostgresDb();
+    const dueCandidates = await db
+      .select({ id: articleScheduleJobs.id, articleId: articleScheduleJobs.articleId })
+      .from(articleScheduleJobs)
+      .where(and(eq(articleScheduleJobs.status, 'pending'), lte(articleScheduleJobs.scheduledAt, now)))
+      .orderBy(asc(articleScheduleJobs.scheduledAt), asc(articleScheduleJobs.id))
+      .limit(50);
+
+    for (const candidate of dueCandidates) {
+      await db.transaction(async (tx) => {
+        // Lock articles row first with SKIP LOCKED (matches mutation lock order to prevent deadlocks).
+        const lockedArticles = await tx
+          .select()
+          .from(articles)
+          .where(eq(articles.id, candidate.articleId))
+          .for('update', { skipLocked: true });
+        const article = lockedArticles[0];
+        if (!article) {
+          skipped += 1;
+          return;
+        }
+
+        const lockedJobs = await tx
+          .select()
+          .from(articleScheduleJobs)
+          .where(eq(articleScheduleJobs.id, candidate.id))
+          .for('update', { skipLocked: true });
+        const job = lockedJobs[0];
+        if (!job || job.status !== 'pending' || job.scheduledAt > now || article.scheduledSnapshotId !== job.snapshotId) {
+          skipped += 1;
+          return;
+        }
+
+        const snapRows = await tx
+          .select()
+          .from(articleSnapshots)
+          .where(eq(articleSnapshots.id, job.snapshotId))
+          .limit(1);
+        const scheduledSnap = snapRows[0];
+        if (!scheduledSnap) {
+          await tx
+            .update(articleScheduleJobs)
+            .set({ status: 'failed', attempts: job.attempts + 1, lastError: 'Snapshot missing', updatedAt: now })
+            .where(eq(articleScheduleJobs.id, job.id));
+          failed.push({ jobId: job.id, articleId: article.id, error: 'Snapshot missing' });
+          return;
+        }
+
+        // Check slug collision against other currently published snapshots for this locale
+        const colliding = await tx
+          .select({ id: articles.id })
+          .from(articles)
+          .innerJoin(articleSnapshots, eq(articles.publishedSnapshotId, articleSnapshots.id))
+          .where(
+            and(
+              ne(articles.id, article.id),
+              eq(articles.locale, scheduledSnap.locale),
+              eq(articleSnapshots.slug, scheduledSnap.slug),
+            ),
+          )
+          .limit(1);
+
+        if (colliding.length > 0) {
+          const msg = `Published slug "${scheduledSnap.slug}" is already used by another article.`;
+          await tx
+            .update(articleScheduleJobs)
+            .set({ status: 'failed', attempts: job.attempts + 1, lastError: msg, updatedAt: now })
+            .where(eq(articleScheduleJobs.id, job.id));
+          failed.push({ jobId: job.id, articleId: article.id, error: msg });
+          return;
+        }
+
+        const prevSnap = article.publishedSnapshotId
+          ? (
+              await tx
+                .select()
+                .from(articleSnapshots)
+                .where(eq(articleSnapshots.id, article.publishedSnapshotId))
+                .limit(1)
+            )[0]
+          : undefined;
+        const previousSlug = prevSnap && prevSnap.slug !== scheduledSnap.slug ? prevSnap.slug : undefined;
+
+        const nextRevision = article.revision + 1;
+        const [publishedSnap] = await tx
+          .insert(articleSnapshots)
+          .values({
+            articleId: article.id,
+            revision: nextRevision,
+            kind: 'published',
+            locale: scheduledSnap.locale,
+            translationGroupId: scheduledSnap.translationGroupId,
+            slug: scheduledSnap.slug,
+            title: scheduledSnap.title,
+            dek: scheduledSnap.dek,
+            categorySlug: scheduledSnap.categorySlug,
+            seriesKey: scheduledSnap.seriesKey,
+            coverKey: scheduledSnap.coverKey,
+            tagSlugs: scheduledSnap.tagSlugs,
+            authorId: scheduledSnap.authorId,
+            authorName: scheduledSnap.authorName,
+            authorRole: scheduledSnap.authorRole,
+            reviewerId: scheduledSnap.reviewerId,
+            blocksJson: scheduledSnap.blocksJson,
+            referencesJson: scheduledSnap.referencesJson,
+            relatedServices: scheduledSnap.relatedServices,
+            featured: scheduledSnap.featured,
+            seoJson: scheduledSnap.seoJson,
+            actorId: options?.workerId ?? `scheduler:${job.actorId}`,
+            publishedAt: now,
+          })
+          .returning();
+
+        if (previousSlug) {
+          await tx
+            .insert(articleSlugRedirects)
+            .values({ locale: scheduledSnap.locale, oldSlug: previousSlug, articleId: article.id })
+            .onConflictDoNothing();
+        }
+
+        // Only update article.status to 'published' if working draft was not modified after scheduling.
+        const draftEditedAfterSchedule = article.revision > scheduledSnap.revision;
+        await tx
+          .update(articles)
+          .set({
+            publishedSnapshotId: publishedSnap!.id,
+            scheduledSnapshotId: null,
+            scheduledAt: null,
+            publishedAt: now,
+            status: draftEditedAfterSchedule ? article.status : 'published',
+            revision: nextRevision,
+            updatedAt: now,
+          })
+          .where(eq(articles.id, article.id));
+
+        await tx
+          .update(articleScheduleJobs)
+          .set({ status: 'published', publishedAt: now, attempts: job.attempts + 1, lastError: null, updatedAt: now })
+          .where(eq(articleScheduleJobs.id, job.id));
+
+        const paths = buildArticleRevalidationPaths({
+          locale: scheduledSnap.locale,
+          slug: scheduledSnap.slug,
+          previousSlug,
+        });
+        const [queueRow] = await tx
+          .insert(articleRevalidationQueue)
+          .values({
+            articleId: article.id,
+            operationKey: `schedule:${job.id}`,
+            pathsJson: paths,
+            status: 'pending',
+          })
+          .returning();
+
+        if (options?._simulateCrashBeforeCommit) {
+          throw new Error('SIMULATED_WORKER_CRASH_BEFORE_COMMIT');
+        }
+
+        published.push({
+          jobId: job.id,
+          articleId: article.id,
+          publishedSnapshotId: publishedSnap!.id,
+          locale: scheduledSnap.locale,
+          slug: scheduledSnap.slug,
+          previousSlug,
+          publishedAt: now.toISOString(),
+          queueId: queueRow!.id,
+        });
+      });
+    }
+
+    return { published, failed, skipped };
+  }
+
+  // Local shared JSON store worker (atomic snapshot commit + rollback on simulated crash)
+  const store = readLocalStore();
+  store.articleSnapshots = store.articleSnapshots ?? [];
+  store.articleScheduleJobs = store.articleScheduleJobs ?? [];
+  store.articleRevalidationQueue = store.articleRevalidationQueue ?? [];
+
+  const dueJobs = store.articleScheduleJobs
+    .filter((j) => j.status === 'pending' && Date.parse(j.scheduledAt) <= now.getTime())
+    .sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt));
+
+  for (const job of dueJobs) {
+    const idx = store.articles.findIndex((a) => a.id === job.articleId);
+    if (idx < 0) {
+      skipped += 1;
+      continue;
+    }
+    const article = store.articles[idx]!;
+    if (article.scheduledSnapshotId !== job.snapshotId) {
+      skipped += 1;
+      continue;
+    }
+    const scheduledSnap = store.articleSnapshots.find((s) => s.id === job.snapshotId);
+    if (!scheduledSnap) {
+      job.status = 'failed';
+      job.attempts += 1;
+      job.lastError = 'Snapshot missing';
+      job.updatedAt = now.toISOString();
+      failed.push({ jobId: job.id, articleId: article.id, error: 'Snapshot missing' });
+      continue;
+    }
+
+    const colliding = store.articles.find((other) => {
+      if (other.id === article.id || other.locale !== scheduledSnap.locale || !other.publishedSnapshotId) return false;
+      const otherSnap = store.articleSnapshots?.find((s) => s.id === other.publishedSnapshotId);
+      return otherSnap?.slug === scheduledSnap.slug;
+    });
+    if (colliding) {
+      const msg = `Published slug "${scheduledSnap.slug}" is already used by another article.`;
+      job.status = 'failed';
+      job.attempts += 1;
+      job.lastError = msg;
+      job.updatedAt = now.toISOString();
+      failed.push({ jobId: job.id, articleId: article.id, error: msg });
+      continue;
+    }
+
+    if (options?._simulateCrashBeforeCommit) {
+      throw new Error('SIMULATED_WORKER_CRASH_BEFORE_COMMIT');
+    }
+
+    const prevSnap = article.publishedSnapshotId
+      ? store.articleSnapshots.find((s) => s.id === article.publishedSnapshotId)
+      : undefined;
+    const previousSlug = prevSnap && prevSnap.slug !== scheduledSnap.slug ? prevSnap.slug : undefined;
+
+    const currentRevision = article.revision ?? 1;
+    const nextRevision = currentRevision + 1;
+    const publishedSnap: ArticleSnapshotRecord = {
+      ...scheduledSnap,
+      id: crypto.randomUUID(),
+      revision: nextRevision,
+      kind: 'published',
+      actorId: options?.workerId ?? `scheduler:${job.actorId}`,
+      publishedAt: now.toISOString(),
+      createdAt: now.toISOString(),
+    };
+    store.articleSnapshots.push(publishedSnap);
+
+    if (previousSlug && !store.slugRedirects.some((r) => r.locale === scheduledSnap.locale && r.oldSlug === previousSlug)) {
+      store.slugRedirects.push({
+        id: crypto.randomUUID(),
+        locale: scheduledSnap.locale,
+        oldSlug: previousSlug,
+        articleId: article.id,
+      });
+    }
+
+    const draftEditedAfterSchedule = currentRevision > scheduledSnap.revision;
+    store.articles[idx] = {
+      ...article,
+      publishedSnapshotId: publishedSnap.id,
+      scheduledSnapshotId: null,
+      scheduledAt: null,
+      publishedAt: now.toISOString(),
+      status: draftEditedAfterSchedule ? article.status : 'published',
+      revision: nextRevision,
+      updatedAt: now.toISOString(),
+    };
+
+    job.status = 'published';
+    job.publishedAt = now.toISOString();
+    job.attempts += 1;
+    job.lastError = null;
+    job.updatedAt = now.toISOString();
+
+    const opKey = `schedule:${job.id}`;
+    let q = store.articleRevalidationQueue.find((x) => x.operationKey === opKey);
+    if (!q) {
+      q = {
+        id: crypto.randomUUID(),
+        articleId: article.id,
+        operationKey: opKey,
+        paths: buildArticleRevalidationPaths({
+          locale: scheduledSnap.locale,
+          slug: scheduledSnap.slug,
+          previousSlug,
+        }),
+        status: 'pending',
+        attempts: 0,
+        lastError: null,
+        createdAt: now.toISOString(),
+        sentAt: null,
+      };
+      store.articleRevalidationQueue.push(q);
+    }
+
+    published.push({
+      jobId: job.id,
+      articleId: article.id,
+      publishedSnapshotId: publishedSnap.id,
+      locale: scheduledSnap.locale,
+      slug: scheduledSnap.slug,
+      previousSlug,
+      publishedAt: now.toISOString(),
+      queueId: q.id,
+    });
+  }
+
+  writeLocalStore(store);
+  return { published, failed, skipped };
+}
+
+export async function listArticleRevalidationQueue(
+  status?: ArticleRevalidationQueueRecord['status'],
+): Promise<ArticleRevalidationQueueRecord[]> {
+  if (hasDatabaseUrl()) {
+    const db = getPostgresDb();
+    const rows = await db
+      .select()
+      .from(articleRevalidationQueue)
+      .where(status ? eq(articleRevalidationQueue.status, status) : undefined)
+      .orderBy(asc(articleRevalidationQueue.createdAt))
+      .limit(100);
+    return rows.map((q) => ({
+      id: q.id,
+      articleId: q.articleId,
+      operationKey: q.operationKey,
+      paths: q.pathsJson ?? [],
+      status: q.status as ArticleRevalidationQueueRecord['status'],
+      attempts: q.attempts,
+      lastError: q.lastError ?? null,
+      createdAt: q.createdAt.toISOString(),
+      sentAt: q.sentAt ? q.sentAt.toISOString() : null,
+    }));
+  }
+
+  const store = readLocalStore();
+  return (store.articleRevalidationQueue ?? []).filter((q) => (!status ? true : q.status === status));
+}
+
+/**
+ * Post-commit revalidation dispatcher: reads pending/failed rows from the persistent outbox and
+ * retries HTTP invalidation idempotently without ever re-publishing or altering `publishedAt`.
+ */
+export async function flushArticleRevalidationQueue(
+  revalidateFn: (paths: string[]) => Promise<{ ok: boolean; error?: string }>,
+): Promise<{ sent: number; failed: number }> {
+  const now = new Date();
+  let sent = 0;
+  let failed = 0;
+
+  if (hasDatabaseUrl()) {
+    const db = getPostgresDb();
+    const pending = await db
+      .select()
+      .from(articleRevalidationQueue)
+      .where(inArray(articleRevalidationQueue.status, ['pending', 'failed']))
+      .orderBy(asc(articleRevalidationQueue.createdAt))
+      .limit(50);
+
+    for (const item of pending) {
+      const outcome = await revalidateFn(item.pathsJson ?? []);
+      if (outcome.ok) {
+        await db
+          .update(articleRevalidationQueue)
+          .set({ status: 'sent', attempts: item.attempts + 1, lastError: null, sentAt: now })
+          .where(eq(articleRevalidationQueue.id, item.id));
+        sent += 1;
+      } else {
+        await db
+          .update(articleRevalidationQueue)
+          .set({
+            status: 'failed',
+            attempts: item.attempts + 1,
+            lastError: (outcome.error ?? 'Revalidation failed').slice(0, 400),
+          })
+          .where(eq(articleRevalidationQueue.id, item.id));
+        failed += 1;
+      }
+    }
+    return { sent, failed };
+  }
+
+  const store = readLocalStore();
+  const queue = store.articleRevalidationQueue ?? [];
+  const pending = queue.filter((q) => q.status === 'pending' || q.status === 'failed');
+
+  for (const item of pending) {
+    const outcome = await revalidateFn(item.paths);
+    item.attempts += 1;
+    if (outcome.ok) {
+      item.status = 'sent';
+      item.lastError = null;
+      item.sentAt = now.toISOString();
+      sent += 1;
+    } else {
+      item.status = 'failed';
+      item.lastError = (outcome.error ?? 'Revalidation failed').slice(0, 400);
+      failed += 1;
+    }
+  }
+  writeLocalStore(store);
+  return { sent, failed };
 }
 
 export async function createInquiryRecord(input: {
@@ -1472,4 +3135,505 @@ export async function saveTrackingSettings(
   store.tracking = validated;
   writeLocalStore(store);
   return validated;
+}
+
+/* ===========================================================================================
+ * Public site settings (implementation plan 05, phase 02)
+ * Draft + revision + published pointer in `site_settings` ('public-site:v1'), immutable snapshots
+ * in `site_settings_versions`, audit in `site_settings_audit`. The public site reads only the
+ * published snapshot. Writes use compare-and-swap on the revision and an idempotent operationId.
+ * ========================================================================================= */
+
+export const PUBLIC_SETTINGS_NAMESPACE = 'public-site:v1';
+
+export type SettingsSyncStatus = 'pending' | 'synced' | 'failed';
+
+export type PublicSettingsVersionRecord = {
+  id: string;
+  versionNo: number;
+  overrides: PublicSettingsOverrides;
+  kind: 'publish' | 'restore';
+  restoredFrom: string | null;
+  actorId: string;
+  operationId: string;
+  syncStatus: SettingsSyncStatus;
+  syncAttempts: number;
+  lastSyncError: string | null;
+  syncedAt: string | null;
+  createdAt: string;
+};
+
+export type PublicSettingsPointer = {
+  draft: unknown;
+  revision: number;
+  publishedVersionId: string | null;
+  updatedAt: string | null;
+  updatedBy: string | null;
+};
+
+export type PublicSettingsDraft = {
+  overrides: PublicSettingsOverrides;
+  revision: number;
+  publishedVersionId: string | null;
+  updatedAt: string | null;
+  updatedBy: string | null;
+};
+
+export type PublishedPublicSettings = {
+  overrides: PublicSettingsOverrides;
+  version: PublicSettingsVersionRecord | null;
+};
+
+export type SettingsAuditAction = 'save_draft' | 'publish' | 'restore' | 'sync' | 'sync_alert' | 'denied';
+export type SettingsAuditResult = 'ok' | 'conflict' | 'error' | 'denied' | 'replayed';
+
+export type SettingsAuditRecord = {
+  id: string;
+  actorId: string;
+  action: SettingsAuditAction;
+  result: SettingsAuditResult;
+  fields: string[];
+  versionId: string | null;
+  revision: number | null;
+  correlationId: string | null;
+  createdAt: string;
+};
+
+export type SettingsMutation<T> =
+  | { ok: true; value: T; replayed?: boolean }
+  | { ok: false; reason: 'conflict'; currentRevision: number }
+  | { ok: false; reason: 'not_found' };
+
+type MutationContext = { actorId: string; correlationId?: string };
+
+const EMPTY_POINTER: PublicSettingsPointer = {
+  draft: {},
+  revision: 0,
+  publishedVersionId: null,
+  updatedAt: null,
+  updatedBy: null,
+};
+
+function toPointer(value: unknown): PublicSettingsPointer {
+  if (!value || typeof value !== 'object') return { ...EMPTY_POINTER };
+  const v = value as Partial<PublicSettingsPointer>;
+  return {
+    draft: v.draft ?? {},
+    revision: typeof v.revision === 'number' && Number.isInteger(v.revision) ? v.revision : 0,
+    publishedVersionId: typeof v.publishedVersionId === 'string' ? v.publishedVersionId : null,
+    updatedAt: typeof v.updatedAt === 'string' ? v.updatedAt : null,
+    updatedBy: typeof v.updatedBy === 'string' ? v.updatedBy : null,
+  };
+}
+
+function toDraft(pointer: PublicSettingsPointer): PublicSettingsDraft {
+  return {
+    overrides: parseStoredOverrides(pointer.draft),
+    revision: pointer.revision,
+    publishedVersionId: pointer.publishedVersionId,
+    updatedAt: pointer.updatedAt,
+    updatedBy: pointer.updatedBy,
+  };
+}
+
+function changedFields(before: PublicSettingsOverrides, after: PublicSettingsOverrides): string[] {
+  return diffResolvedSettings(resolvePublicSettings(before), resolvePublicSettings(after)).map((d) => d.field);
+}
+
+function versionFromRow(row: typeof siteSettingsVersions.$inferSelect): PublicSettingsVersionRecord {
+  return {
+    id: row.id,
+    versionNo: row.versionNo,
+    overrides: parseStoredOverrides(row.overridesJson),
+    kind: row.kind === 'restore' ? 'restore' : 'publish',
+    restoredFrom: row.restoredFrom,
+    actorId: row.actorId,
+    operationId: row.operationId,
+    syncStatus: (row.syncStatus as SettingsSyncStatus) ?? 'pending',
+    syncAttempts: row.syncAttempts,
+    lastSyncError: row.lastSyncError,
+    syncedAt: row.syncedAt ? row.syncedAt.toISOString() : null,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+function auditFromRow(row: typeof siteSettingsAudit.$inferSelect): SettingsAuditRecord {
+  return {
+    id: row.id,
+    actorId: row.actorId,
+    action: row.action as SettingsAuditAction,
+    result: row.result as SettingsAuditResult,
+    fields: row.fieldsJson ?? [],
+    versionId: row.versionId,
+    revision: row.revision,
+    correlationId: row.correlationId,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+function localAudit(
+  store: LocalStoreShape,
+  entry: Omit<SettingsAuditRecord, 'id' | 'createdAt'>,
+): void {
+  store.publicSettingsAudit = store.publicSettingsAudit ?? [];
+  store.publicSettingsAudit.unshift({ ...entry, id: crypto.randomUUID(), createdAt: new Date().toISOString() });
+  // Local development store only: keep it bounded.
+  store.publicSettingsAudit = store.publicSettingsAudit.slice(0, 500);
+}
+
+type PgTx = Parameters<Parameters<ReturnType<typeof getPostgresDb>['transaction']>[0]>[0];
+
+async function lockPointer(tx: PgTx): Promise<PublicSettingsPointer> {
+  await tx
+    .insert(siteSettings)
+    .values({ key: PUBLIC_SETTINGS_NAMESPACE, valueJson: EMPTY_POINTER })
+    .onConflictDoNothing();
+  const rows = await tx
+    .select()
+    .from(siteSettings)
+    .where(eq(siteSettings.key, PUBLIC_SETTINGS_NAMESPACE))
+    .for('update');
+  return toPointer(rows[0]?.valueJson);
+}
+
+async function writePointer(tx: PgTx, pointer: PublicSettingsPointer, actorId: string): Promise<void> {
+  await tx
+    .update(siteSettings)
+    .set({ valueJson: pointer, updatedBy: actorId, updatedAt: new Date() })
+    .where(eq(siteSettings.key, PUBLIC_SETTINGS_NAMESPACE));
+}
+
+async function pgAudit(tx: PgTx | ReturnType<typeof getPostgresDb>, entry: Omit<SettingsAuditRecord, 'id' | 'createdAt'>) {
+  await tx.insert(siteSettingsAudit).values({
+    namespace: PUBLIC_SETTINGS_NAMESPACE,
+    actorId: entry.actorId,
+    action: entry.action,
+    result: entry.result,
+    fieldsJson: entry.fields,
+    versionId: entry.versionId,
+    revision: entry.revision,
+    correlationId: entry.correlationId,
+  });
+}
+
+/** Published snapshot for the public site. No row or no published version means defaults. */
+export async function readPublishedSettings(): Promise<PublishedPublicSettings> {
+  if (hasDatabaseUrl()) {
+    const db = getPostgresDb();
+    const rows = await db.select().from(siteSettings).where(eq(siteSettings.key, PUBLIC_SETTINGS_NAMESPACE)).limit(1);
+    const pointer = toPointer(rows[0]?.valueJson);
+    if (!pointer.publishedVersionId) return { overrides: {}, version: null };
+    const v = await db.select().from(siteSettingsVersions).where(eq(siteSettingsVersions.id, pointer.publishedVersionId)).limit(1);
+    if (!v[0]) return { overrides: {}, version: null };
+    const version = versionFromRow(v[0]);
+    return { overrides: version.overrides, version };
+  }
+  const store = readLocalStore();
+  const pointer = toPointer(store.publicSettings);
+  const version = store.publicSettingsVersions?.find((v) => v.id === pointer.publishedVersionId) ?? null;
+  return version
+    ? { overrides: parseStoredOverrides(version.overrides), version }
+    : { overrides: {}, version: null };
+}
+
+export async function readSettingsDraft(): Promise<PublicSettingsDraft> {
+  if (hasDatabaseUrl()) {
+    const db = getPostgresDb();
+    const rows = await db.select().from(siteSettings).where(eq(siteSettings.key, PUBLIC_SETTINGS_NAMESPACE)).limit(1);
+    return toDraft(toPointer(rows[0]?.valueJson));
+  }
+  return toDraft(toPointer(readLocalStore().publicSettings));
+}
+
+export async function saveSettingsDraft(
+  patch: PublicSettingsPatch,
+  expectedRevision: number,
+  ctx: MutationContext,
+): Promise<SettingsMutation<PublicSettingsDraft>> {
+  const now = new Date().toISOString();
+
+  if (hasDatabaseUrl()) {
+    const db = getPostgresDb();
+    return db.transaction(async (tx) => {
+      const pointer = await lockPointer(tx);
+      if (pointer.revision !== expectedRevision) {
+        await pgAudit(tx, { actorId: ctx.actorId, action: 'save_draft', result: 'conflict', fields: [], versionId: null, revision: pointer.revision, correlationId: ctx.correlationId ?? null });
+        return { ok: false as const, reason: 'conflict' as const, currentRevision: pointer.revision };
+      }
+      const before = parseStoredOverrides(pointer.draft);
+      const after = applySettingsPatch(before, patch);
+      const next: PublicSettingsPointer = { ...pointer, draft: after, revision: pointer.revision + 1, updatedAt: now, updatedBy: ctx.actorId };
+      await writePointer(tx, next, ctx.actorId);
+      await pgAudit(tx, { actorId: ctx.actorId, action: 'save_draft', result: 'ok', fields: changedFields(before, after), versionId: null, revision: next.revision, correlationId: ctx.correlationId ?? null });
+      return { ok: true as const, value: toDraft(next) };
+    });
+  }
+
+  const store = readLocalStore();
+  const pointer = toPointer(store.publicSettings);
+  if (pointer.revision !== expectedRevision) {
+    localAudit(store, { actorId: ctx.actorId, action: 'save_draft', result: 'conflict', fields: [], versionId: null, revision: pointer.revision, correlationId: ctx.correlationId ?? null });
+    writeLocalStore(store);
+    return { ok: false, reason: 'conflict', currentRevision: pointer.revision };
+  }
+  const before = parseStoredOverrides(pointer.draft);
+  const after = applySettingsPatch(before, patch);
+  const next: PublicSettingsPointer = { ...pointer, draft: after, revision: pointer.revision + 1, updatedAt: now, updatedBy: ctx.actorId };
+  store.publicSettings = next;
+  localAudit(store, { actorId: ctx.actorId, action: 'save_draft', result: 'ok', fields: changedFields(before, after), versionId: null, revision: next.revision, correlationId: ctx.correlationId ?? null });
+  writeLocalStore(store);
+  return { ok: true, value: toDraft(next) };
+}
+
+type SnapshotInput = {
+  kind: 'publish' | 'restore';
+  overrides: PublicSettingsOverrides;
+  restoredFrom: string | null;
+};
+
+/**
+ * Shared publish/restore transaction: validates the snapshot strictly (a corrupt draft aborts
+ * before anything is written), replays an existing operationId, enforces the revision, writes the
+ * immutable version, moves the published pointer and records the audit, all or nothing.
+ */
+async function commitSnapshot(
+  expectedRevision: number,
+  operationId: string,
+  ctx: MutationContext,
+  build: (pointer: PublicSettingsPointer) => SnapshotInput | null,
+): Promise<SettingsMutation<PublicSettingsVersionRecord>> {
+  const now = new Date();
+
+  if (hasDatabaseUrl()) {
+    const db = getPostgresDb();
+    return db.transaction(async (tx) => {
+      const pointer = await lockPointer(tx);
+      const existing = await tx
+        .select()
+        .from(siteSettingsVersions)
+        .where(and(eq(siteSettingsVersions.namespace, PUBLIC_SETTINGS_NAMESPACE), eq(siteSettingsVersions.operationId, operationId)))
+        .limit(1);
+      if (existing[0]) {
+        const version = versionFromRow(existing[0]);
+        await pgAudit(tx, { actorId: ctx.actorId, action: version.kind, result: 'replayed', fields: [], versionId: version.id, revision: pointer.revision, correlationId: ctx.correlationId ?? null });
+        return { ok: true as const, value: version, replayed: true };
+      }
+      if (pointer.revision !== expectedRevision) {
+        return { ok: false as const, reason: 'conflict' as const, currentRevision: pointer.revision };
+      }
+      const input = build(pointer);
+      if (!input) return { ok: false as const, reason: 'not_found' as const };
+      const snapshot = publicSettingsOverridesSchema.parse(input.overrides) as PublicSettingsOverrides;
+      const previous = pointer.publishedVersionId
+        ? (await tx.select().from(siteSettingsVersions).where(eq(siteSettingsVersions.id, pointer.publishedVersionId)).limit(1))[0]
+        : undefined;
+      const [{ value: maxNo } = { value: 0 }] = await tx
+        .select({ value: max(siteSettingsVersions.versionNo) })
+        .from(siteSettingsVersions)
+        .where(eq(siteSettingsVersions.namespace, PUBLIC_SETTINGS_NAMESPACE));
+      const [row] = await tx
+        .insert(siteSettingsVersions)
+        .values({
+          namespace: PUBLIC_SETTINGS_NAMESPACE,
+          versionNo: (maxNo ?? 0) + 1,
+          overridesJson: snapshot,
+          kind: input.kind,
+          restoredFrom: input.restoredFrom,
+          actorId: ctx.actorId,
+          operationId,
+          syncStatus: 'pending',
+          createdAt: now,
+        })
+        .returning();
+      const next: PublicSettingsPointer = {
+        ...pointer,
+        draft: input.kind === 'restore' ? snapshot : pointer.draft,
+        revision: pointer.revision + 1,
+        publishedVersionId: row!.id,
+        updatedAt: now.toISOString(),
+        updatedBy: ctx.actorId,
+      };
+      await writePointer(tx, next, ctx.actorId);
+      const version = versionFromRow(row!);
+      await pgAudit(tx, {
+        actorId: ctx.actorId,
+        action: input.kind,
+        result: 'ok',
+        fields: changedFields(previous ? parseStoredOverrides(previous.overridesJson) : {}, snapshot),
+        versionId: version.id,
+        revision: next.revision,
+        correlationId: ctx.correlationId ?? null,
+      });
+      return { ok: true as const, value: version };
+    });
+  }
+
+  const store = readLocalStore();
+  const pointer = toPointer(store.publicSettings);
+  store.publicSettingsVersions = store.publicSettingsVersions ?? [];
+  const existing = store.publicSettingsVersions.find((v) => v.operationId === operationId);
+  if (existing) {
+    localAudit(store, { actorId: ctx.actorId, action: existing.kind, result: 'replayed', fields: [], versionId: existing.id, revision: pointer.revision, correlationId: ctx.correlationId ?? null });
+    writeLocalStore(store);
+    return { ok: true, value: existing, replayed: true };
+  }
+  if (pointer.revision !== expectedRevision) {
+    return { ok: false, reason: 'conflict', currentRevision: pointer.revision };
+  }
+  const input = build(pointer);
+  if (!input) return { ok: false, reason: 'not_found' };
+  const snapshot = publicSettingsOverridesSchema.parse(input.overrides) as PublicSettingsOverrides;
+  const previous = store.publicSettingsVersions.find((v) => v.id === pointer.publishedVersionId);
+  const versionNo = store.publicSettingsVersions.reduce((m, v) => Math.max(m, v.versionNo), 0) + 1;
+  const version: PublicSettingsVersionRecord = {
+    id: crypto.randomUUID(),
+    versionNo,
+    overrides: snapshot,
+    kind: input.kind,
+    restoredFrom: input.restoredFrom,
+    actorId: ctx.actorId,
+    operationId,
+    syncStatus: 'pending',
+    syncAttempts: 0,
+    lastSyncError: null,
+    syncedAt: null,
+    createdAt: now.toISOString(),
+  };
+  store.publicSettingsVersions.unshift(version);
+  store.publicSettings = {
+    ...pointer,
+    draft: input.kind === 'restore' ? snapshot : pointer.draft,
+    revision: pointer.revision + 1,
+    publishedVersionId: version.id,
+    updatedAt: now.toISOString(),
+    updatedBy: ctx.actorId,
+  };
+  localAudit(store, {
+    actorId: ctx.actorId,
+    action: input.kind,
+    result: 'ok',
+    fields: changedFields(previous ? parseStoredOverrides(previous.overrides) : {}, snapshot),
+    versionId: version.id,
+    revision: pointer.revision + 1,
+    correlationId: ctx.correlationId ?? null,
+  });
+  writeLocalStore(store);
+  return { ok: true, value: version };
+}
+
+/** Publishes the current draft as a new immutable version. Same operationId → same version. */
+export async function publishSettings(
+  expectedRevision: number,
+  operationId: string,
+  ctx: MutationContext,
+): Promise<SettingsMutation<PublicSettingsVersionRecord>> {
+  return commitSnapshot(expectedRevision, operationId, ctx, (pointer) => ({
+    kind: 'publish',
+    overrides: pointer.draft as PublicSettingsOverrides,
+    restoredFrom: null,
+  }));
+}
+
+/**
+ * Restores an earlier version (or the built-in defaults when versionId is 'defaults') by writing it
+ * as a new version and resetting the draft to it. History is never rewritten.
+ */
+export async function restoreSettings(
+  versionId: string,
+  expectedRevision: number,
+  operationId: string,
+  ctx: MutationContext,
+): Promise<SettingsMutation<PublicSettingsVersionRecord>> {
+  let source: PublicSettingsVersionRecord | null = null;
+  if (versionId !== 'defaults') {
+    source = await getSettingsVersion(versionId);
+    if (!source) return { ok: false, reason: 'not_found' };
+  }
+  return commitSnapshot(expectedRevision, operationId, ctx, () => ({
+    kind: 'restore',
+    overrides: source ? source.overrides : {},
+    restoredFrom: source ? source.id : null,
+  }));
+}
+
+export async function getSettingsVersion(versionId: string): Promise<PublicSettingsVersionRecord | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(versionId)) return null;
+  if (hasDatabaseUrl()) {
+    const db = getPostgresDb();
+    const rows = await db.select().from(siteSettingsVersions).where(eq(siteSettingsVersions.id, versionId)).limit(1);
+    return rows[0] ? versionFromRow(rows[0]) : null;
+  }
+  return readLocalStore().publicSettingsVersions?.find((v) => v.id === versionId) ?? null;
+}
+
+export async function listSettingsVersions(limit = 20): Promise<PublicSettingsVersionRecord[]> {
+  if (hasDatabaseUrl()) {
+    const db = getPostgresDb();
+    const rows = await db
+      .select()
+      .from(siteSettingsVersions)
+      .where(eq(siteSettingsVersions.namespace, PUBLIC_SETTINGS_NAMESPACE))
+      .orderBy(desc(siteSettingsVersions.versionNo))
+      .limit(limit);
+    return rows.map(versionFromRow);
+  }
+  return (readLocalStore().publicSettingsVersions ?? []).slice().sort((a, b) => b.versionNo - a.versionNo).slice(0, limit);
+}
+
+/** Records the outcome of a revalidation call for a version; attempts accumulate for retries. */
+export async function markSettingsVersionSync(
+  versionId: string,
+  outcome: { ok: boolean; error?: string },
+  ctx: MutationContext,
+): Promise<PublicSettingsVersionRecord | null> {
+  const status: SettingsSyncStatus = outcome.ok ? 'synced' : 'failed';
+  const error = outcome.ok ? null : (outcome.error ?? 'Revalidation failed').slice(0, 500);
+  if (hasDatabaseUrl()) {
+    const db = getPostgresDb();
+    return db.transaction(async (tx) => {
+      const rows = await tx.select().from(siteSettingsVersions).where(eq(siteSettingsVersions.id, versionId)).for('update');
+      if (!rows[0]) return null;
+      const [row] = await tx
+        .update(siteSettingsVersions)
+        .set({ syncStatus: status, syncAttempts: rows[0].syncAttempts + 1, lastSyncError: error, syncedAt: outcome.ok ? new Date() : rows[0].syncedAt })
+        .where(eq(siteSettingsVersions.id, versionId))
+        .returning();
+      await pgAudit(tx, { actorId: ctx.actorId, action: 'sync', result: outcome.ok ? 'ok' : 'error', fields: [], versionId, revision: null, correlationId: ctx.correlationId ?? null });
+      return versionFromRow(row!);
+    });
+  }
+  const store = readLocalStore();
+  const v = store.publicSettingsVersions?.find((x) => x.id === versionId);
+  if (!v) return null;
+  v.syncStatus = status;
+  v.syncAttempts += 1;
+  v.lastSyncError = error;
+  if (outcome.ok) v.syncedAt = new Date().toISOString();
+  localAudit(store, { actorId: ctx.actorId, action: 'sync', result: outcome.ok ? 'ok' : 'error', fields: [], versionId, revision: null, correlationId: ctx.correlationId ?? null });
+  writeLocalStore(store);
+  return v;
+}
+
+export async function recordSettingsAudit(entry: Omit<SettingsAuditRecord, 'id' | 'createdAt'>): Promise<void> {
+  if (hasDatabaseUrl()) {
+    await pgAudit(getPostgresDb(), entry);
+    return;
+  }
+  const store = readLocalStore();
+  localAudit(store, entry);
+  writeLocalStore(store);
+}
+
+export async function listSettingsAudit(limit = 50): Promise<SettingsAuditRecord[]> {
+  if (hasDatabaseUrl()) {
+    const db = getPostgresDb();
+    const rows = await db
+      .select()
+      .from(siteSettingsAudit)
+      .where(eq(siteSettingsAudit.namespace, PUBLIC_SETTINGS_NAMESPACE))
+      .orderBy(desc(siteSettingsAudit.createdAt))
+      .limit(limit);
+    return rows.map(auditFromRow);
+  }
+  return (readLocalStore().publicSettingsAudit ?? []).slice(0, limit);
 }

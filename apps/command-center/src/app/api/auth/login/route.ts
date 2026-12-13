@@ -5,7 +5,12 @@ import { getClientIp, setSessionCookie } from '@/lib/session';
 
 export async function POST(request: Request) {
   const ip = getClientIp(request);
-  const rate = checkLoginRateLimit(`login:${ip}`, { limit: 12, windowMs: 60_000 });
+  const envLimit =
+    process.env.VERCEL_ENV !== 'production'
+      ? Number.parseInt(process.env.LOGIN_RATE_LIMIT ?? '', 10)
+      : Number.NaN;
+  const limit = Number.isFinite(envLimit) && envLimit > 0 ? envLimit : 12;
+  const rate = checkLoginRateLimit(`login:${ip}`, { limit, windowMs: 60_000 });
   if (!rate.allowed) {
     return NextResponse.json(
       { ok: false, error: 'Too many sign-in attempts. Please wait a minute.' },

@@ -16,8 +16,13 @@ export function serializeJsonLd(data: Record<string, unknown>): string {
 
 export function buildOrganizationJsonLd(options?: {
   logoUrl?: string;
+  /** Enabled official profiles from Site Settings. An empty list omits sameAs entirely. */
   sameAs?: readonly string[];
+  email?: string;
+  telephone?: string;
 }): Record<string, unknown> {
+  const email = options?.email ?? CONTACT_EMAIL;
+  const telephone = options?.telephone ?? CONTACT_WHATSAPP_E164;
   const org: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'Organization',
@@ -27,7 +32,7 @@ export function buildOrganizationJsonLd(options?: {
     description:
       'Integrated digital agency in Indonesia uniting strategy, creative, web engineering, SEO/GEO, social media, and data analytics in one connected team.',
     slogan: 'Grow together. Move as one.',
-    email: CONTACT_EMAIL,
+    email,
     areaServed: [
       { '@type': 'Country', name: 'Indonesia' },
       { '@type': 'AdministrativeArea', name: 'Southeast Asia' },
@@ -46,8 +51,8 @@ export function buildOrganizationJsonLd(options?: {
       {
         '@type': 'ContactPoint',
         contactType: 'customer service',
-        email: CONTACT_EMAIL,
-        telephone: CONTACT_WHATSAPP_E164,
+        email,
+        telephone,
         areaServed: 'ID',
         availableLanguage: ['en', 'id'],
       },
@@ -59,11 +64,8 @@ export function buildOrganizationJsonLd(options?: {
       url: options.logoUrl,
     };
   }
-  const sameAs =
-    options?.sameAs && options.sameAs.length > 0
-      ? [...options.sameAs]
-      : [CONTACT_INSTAGRAM_URL];
-  org.sameAs = sameAs;
+  const sameAs = options?.sameAs ?? [CONTACT_INSTAGRAM_URL];
+  if (sameAs.length > 0) org.sameAs = [...sameAs];
   return org;
 }
 

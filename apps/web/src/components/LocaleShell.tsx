@@ -1,10 +1,18 @@
-import { getDictionary, type Locale } from '@colonyhub/content';
+import {
+  PRODUCTION_ORIGIN,
+  getDictionary,
+  getRssFeedPath,
+  getRssFeedTitle,
+  type Locale,
+} from '@colonyhub/content';
 import { getTrackingSettings } from '@colonyhub/db';
 import { HubMarkDefs, PageRules } from '@colonyhub/ui';
 import { AnalyticsBridge } from '@/components/AnalyticsBridge';
 import { CookieConsent } from '@/components/CookieConsent';
+import { PublicSettingsProvider } from '@/components/PublicSettingsProvider';
 import { RouteProgressBar } from '@/components/RouteProgressBar';
 import { TrackingScripts } from '@/components/TrackingScripts';
+import { getPublicSettings, toClientSettings } from '@/lib/public-settings';
 import '@fontsource/sora/400.css';
 import '@fontsource/sora/600.css';
 import '@fontsource/sora/700.css';
@@ -26,10 +34,19 @@ export async function LocaleShell({
   children: React.ReactNode;
 }) {
   const dict = getDictionary(locale);
-  const tracking = await getTrackingSettings();
+  const [tracking, settings] = await Promise.all([getTrackingSettings(), getPublicSettings()]);
 
   return (
     <html lang={locale}>
+      {/* eslint-disable-next-line @next/next/no-head-element */}
+      <head>
+        <link
+          rel="alternate"
+          type="application/rss+xml"
+          title={getRssFeedTitle(locale)}
+          href={`${PRODUCTION_ORIGIN}${getRssFeedPath(locale)}`}
+        />
+      </head>
       <body>
         <HubMarkDefs />
         <RouteProgressBar />
@@ -46,7 +63,7 @@ export async function LocaleShell({
           }}
         />
         <AnalyticsBridge locale={locale} />
-        {children}
+        <PublicSettingsProvider value={toClientSettings(settings, locale)}>{children}</PublicSettingsProvider>
         <CookieConsent locale={locale} />
       </body>
     </html>

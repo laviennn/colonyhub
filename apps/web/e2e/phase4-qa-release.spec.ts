@@ -164,7 +164,8 @@ test.describe('Phase 04 — Release Gate QA (SEO, WCAG, Core Web Vitals, Analyti
 
     // Command Center Light + Dark mode toggle persists across reload and has zero overflow
     await page.goto(`${CC_URL}/login`, { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: 'admin' }).click();
+    await page.getByLabel('Email', { exact: true }).fill('admin@colonyhub.local');
+    await page.getByLabel('Password', { exact: true }).fill('colonyhub-admin-dev');
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     await page.waitForURL(`${CC_URL}/`);
 

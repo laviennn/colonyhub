@@ -6,18 +6,20 @@ import {
   getPublicPagesContent,
   localePath,
   type Locale,
+  fillContactTokens,
 } from '@colonyhub/content';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { ManageConsentButton } from '@/components/ManageConsentButton';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
+import { getPublicSettings } from '@/lib/public-settings';
 
-export function buildPrivacyMetadata(locale: Locale): Metadata {
-  const pages = getPublicPagesContent(locale);
+export async function buildPrivacyMetadata(locale: Locale): Promise<Metadata> {
+  const seo = (await getPublicSettings()).seo[locale]['privacy'];
   const canonical = canonicalUrl(locale, '/privacy');
   return {
-    title: pages.privacyPage.seoTitle,
-    description: pages.privacyPage.seoDescription,
+    title: seo.title,
+    description: seo.description,
     alternates: { canonical, languages: alternateUrls('/privacy') },
     openGraph: {
       type: 'website',
@@ -25,20 +27,23 @@ export function buildPrivacyMetadata(locale: Locale): Metadata {
       locale: locale === 'id' ? 'id_ID' : 'en_US',
       alternateLocale: locale === 'id' ? ['en_US'] : ['id_ID'],
       url: canonical,
-      title: pages.privacyPage.seoTitle,
-      description: pages.privacyPage.seoDescription,
-      images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: pages.privacyPage.seoTitle }],
+      title: seo.ogTitle,
+      description: seo.ogDescription,
+      images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: seo.title }],
     },
     twitter: {
       card: 'summary_large_image',
-      title: pages.privacyPage.seoTitle,
-      description: pages.privacyPage.seoDescription,
+      title: seo.ogTitle,
+      description: seo.ogDescription,
       images: ['/twitter-image'],
     },
   };
 }
 
-export function PrivacyPageView({ locale }: { locale: Locale }) {
+export async function PrivacyPageView({ locale }: { locale: Locale }) {
+  // Contact details inside the policy follow Site Settings ({email}, {whatsapp}, {instagram}).
+  const settings = await getPublicSettings();
+  const fill = (text: string) => fillContactTokens(text, settings);
   const dict = getDictionary(locale);
   const pages = getPublicPagesContent(locale);
   const p = pages.privacyPage;
@@ -62,7 +67,7 @@ export function PrivacyPageView({ locale }: { locale: Locale }) {
             <p className="col-label col-label--dark">{p.label}</p>
             <div className="page-hero-main">
               <h1 id="privacy-h1">{p.title}</h1>
-              <p className="page-hero-lead">{p.lead}</p>
+              <p className="page-hero-lead">{fill(p.lead)}</p>
             </div>
           </div>
         </section>
@@ -71,13 +76,13 @@ export function PrivacyPageView({ locale }: { locale: Locale }) {
           <div className="wrap band-grid">
             <p className="col-label col-label--dark">{p.label}</p>
             <div className="band-main">
-              <p className="notice-box">{p.draftNotice}</p>
+              <p className="notice-box">{fill(p.draftNotice)}</p>
 
               <div className="legal-prose">
                 {p.sections.map((sec) => (
                   <section key={sec.heading}>
                     <h2>{sec.heading}</h2>
-                    <p>{sec.body}</p>
+                    <p>{fill(sec.body)}</p>
                   </section>
                 ))}
 

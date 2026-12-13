@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import {
   alternateUrls,
   buildWebPageJsonLd,
@@ -13,13 +12,15 @@ import {
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
+import { getPublicSettings } from '@/lib/public-settings';
+import { CtaLink } from '@/components/CtaLink';
 
-export function buildAboutMetadata(locale: Locale): Metadata {
-  const pages = getPublicPagesContent(locale);
+export async function buildAboutMetadata(locale: Locale): Promise<Metadata> {
+  const seo = (await getPublicSettings()).seo[locale]['about'];
   const canonical = canonicalUrl(locale, '/about');
   return {
-    title: pages.aboutPage.seoTitle,
-    description: pages.aboutPage.seoDescription,
+    title: seo.title,
+    description: seo.description,
     alternates: { canonical, languages: alternateUrls('/about') },
     openGraph: {
       type: 'website',
@@ -27,22 +28,23 @@ export function buildAboutMetadata(locale: Locale): Metadata {
       locale: locale === 'id' ? 'id_ID' : 'en_US',
       alternateLocale: locale === 'id' ? ['en_US'] : ['id_ID'],
       url: canonical,
-      title: pages.aboutPage.seoTitle,
-      description: pages.aboutPage.seoDescription,
+      title: seo.ogTitle,
+      description: seo.ogDescription,
       images: [
-        { url: '/opengraph-image', width: 1200, height: 630, alt: pages.aboutPage.seoTitle },
+        { url: '/opengraph-image', width: 1200, height: 630, alt: seo.title },
       ],
     },
     twitter: {
       card: 'summary_large_image',
-      title: pages.aboutPage.seoTitle,
-      description: pages.aboutPage.seoDescription,
+      title: seo.ogTitle,
+      description: seo.ogDescription,
       images: ['/twitter-image'],
     },
   };
 }
 
-export function AboutPageView({ locale }: { locale: Locale }) {
+export async function AboutPageView({ locale }: { locale: Locale }) {
+  const settings = await getPublicSettings();
   const dict = getDictionary(locale);
   const pages = getPublicPagesContent(locale);
   const a = pages.aboutPage;
@@ -50,8 +52,8 @@ export function AboutPageView({ locale }: { locale: Locale }) {
     buildWebPageJsonLd({
       type: 'AboutPage',
       canonical: canonicalUrl(locale, '/about'),
-      name: a.seoTitle,
-      description: a.seoDescription,
+      name: settings.seo[locale].about.title,
+      description: settings.seo[locale].about.description,
       inLanguage: locale,
     }),
   );
@@ -159,14 +161,14 @@ export function AboutPageView({ locale }: { locale: Locale }) {
               <h2>{a.ctaTitle}</h2>
               <p>{a.ctaLead}</p>
             </div>
-            <Link
-              className="btn btn--lime btn--lg"
-              href={localePath(locale, '/contact')}
-              data-cta-id="about_bottom_cta"
-              data-cta-location="about_cta"
-            >
-              {a.ctaButton}
-            </Link>
+            <CtaLink
+ settings={settings}
+ slot="about_bottom"
+ locale={locale}
+ className="btn btn--lime btn--lg"
+ ctaId="about_bottom_cta"
+ location="about_cta"
+ />
           </div>
         </section>
       </main>

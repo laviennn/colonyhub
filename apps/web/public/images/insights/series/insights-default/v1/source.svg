@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-label="Insights Default editorial cover master v1">
+  <!-- Layer: Background Field (Colony Periwinkle + quiet studio plane) -->
+  <g id="layer-background">
+    <rect width="1280" height="720" fill="#8A94F2" />
+    <path d="M0 546 L1280 546 L1280 720 L0 720 Z" fill="#3F4BB8" />
+    <line x1="0" y1="546" x2="1280" y2="546" stroke="#0B1230" stroke-width="3.5" />
+    <!-- Quiet geometric frame behind subject -->
+    <rect x="240" y="96" width="800" height="450" rx="28" fill="#F6F4EE" opacity="0.14" />
+  </g>
+
+  <!-- Layer: Side-Profile Studio Colleague glancing up from sketchbook -->
+  <g id="layer-character">
+    <!-- Torso in Hub Navy seated calmly on left-center -->
+    <path d="M356 546 C370 390, 428 310, 520 314 C584 316, 624 374, 646 446 L608 546 Z" fill="#0B1230" stroke="#0B1230" stroke-width="4" stroke-linejoin="round" />
+    <!-- Collar highlight -->
+    <path d="M472 316 L546 318 L528 368 L478 358 Z" fill="#F6F4EE" stroke="#0B1230" stroke-width="3.5" stroke-linejoin="round" />
+
+    <!-- Side-Profile Head looking calmly across toward viewer/right -->
+    <g id="character-head">
+      <!-- Neck -->
+      <path d="M478 272 L532 272 L536 332 L474 332 Z" fill="#F6F4EE" stroke="#0B1230" stroke-width="4" />
+      <!-- Distinct side profile silhouette facing right -->
+      <path d="M466 176 C488 134, 558 134, 586 176 L594 214 L608 232 L592 242 L590 272 C586 294, 556 302, 526 296 C484 288, 456 248, 466 176 Z" fill="#F6F4EE" stroke="#0B1230" stroke-width="4" stroke-linejoin="round" />
+      <!-- Hair mass framing side profile -->
+      <path d="M452 250 C436 206, 454 142, 508 128 C550 118, 590 140, 598 176 C566 164, 536 172, 514 196 C496 216, 488 242, 484 268 C468 266, 458 260, 452 250 Z" fill="#0B1230" />
+      <!-- Pencil tucked cleanly behind ear -->
+      <g id="ear-pencil" transform="rotate(-24 494 218)">
+        <rect x="424" y="210" width="128" height="12" rx="3" fill="#3F4BB8" stroke="#0B1230" stroke-width="3" />
+        <polygon points="552,210 572,216 552,222" fill="#F6F4EE" stroke="#0B1230" stroke-width="3" stroke-linejoin="round" />
+        <polygon points="564,213 572,216 564,219" fill="#0B1230" />
+      </g>
+      <!-- Ear overlapping pencil cleanly -->
+      <path d="M498 214 C484 214, 482 242, 500 244 C510 244, 514 236, 512 224" fill="#F6F4EE" stroke="#0B1230" stroke-width="3.5" stroke-linecap="round" />
+      <!-- Eye & eyebrow glancing thoughtfully -->
+      <path d="M554 196 C564 192, 574 194, 580 198" fill="none" stroke="#0B1230" stroke-width="3.5" stroke-linecap="round" />
+      <circle cx="570" cy="212" r="4.5" fill="#0B1230" />
+      <!-- Subtle calm smile -->
+      <path d="M566 262 C574 264, 582 262, 588 258" fill="none" stroke="#0B1230" stroke-width="3.2" stroke-linecap="round" />
+    </g>
+
+    <!-- Foreground arm supporting the open sketchbook -->
+    <path d="M454 396 C492 468, 542 504, 622 506 L622 544 C526 544, 464 504, 424 430 Z" fill="#3F4BB8" stroke="#0B1230" stroke-width="4" stroke-linejoin="round" />
+  </g>
+
+  <!-- Layer: Open Sketchbook (bold geometric V-shape silhouette + finger keeping page) -->
+  <g id="layer-sketchbook">
+    <!-- Dark hardcover base -->
+    <polygon points="578,546 746,568 920,536 908,518 746,548 588,528" fill="#0B1230" />
+    <!-- Left open page -->
+    <path d="M588 378 C638 364, 696 376, 744 412 L744 548 C694 522, 636 516, 588 528 Z" fill="#F6F4EE" stroke="#0B1230" stroke-width="4" stroke-linejoin="round" />
+    <!-- Right open page -->
+    <path d="M744 412 C796 374, 856 364, 908 378 L908 526 C856 514, 798 522, 744 548 Z" fill="#FFFFFF" stroke="#0B1230" stroke-width="4" stroke-linejoin="round" />
+    <!-- Minimal sketch diagram on pages -->
+    <circle cx="662" cy="442" r="24" fill="none" stroke="#3F4BB8" stroke-width="3.2" />
+    <line x1="624" y1="484" x2="704" y2="484" stroke="#5A6178" stroke-width="3" stroke-linecap="round" />
+    <line x1="782" y1="428" x2="872" y2="420" stroke="#0B1230" stroke-width="3.5" stroke-linecap="round" />
+    <line x1="782" y1="454" x2="862" y2="448" stroke="#5A6178" stroke-width="3" stroke-linecap="round" />
+    <line x1="782" y1="478" x2="846" y2="472" stroke="#5A6178" stroke-width="3" stroke-linecap="round" />
+
+    <!-- ONE Solid Signal Lime Accent: Bookmark ribbon tab along spine -->
+    <polygon points="736,544 762,544 762,626 749,610 736,626" fill="#C6F432" stroke="#0B1230" stroke-width="3.8" stroke-linejoin="round" />
+
+    <!-- Hand with one finger keeping the open page at center-bottom -->
+    <g id="character-hand-page">
+      <path d="M620 500 C652 490, 696 492, 738 486 C756 484, 764 498, 750 508 C726 522, 672 536, 620 538 Z" fill="#F6F4EE" stroke="#0B1230" stroke-width="3.8" stroke-linejoin="round" />
+      <!-- Index finger resting squarely along spine keeping the page open -->
+      <path d="M718 494 L754 470 C764 464, 774 476, 764 486 L732 510" fill="#F6F4EE" stroke="#0B1230" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
+  </g>
+</svg>

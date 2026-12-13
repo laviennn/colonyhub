@@ -69,6 +69,7 @@ Clear, warm, confident, to the point. No hype ("#1", "best in Indonesia", "innov
 Agents working in this repository should actively leverage the following global skills installed under `~/.gemini/config/skills/` (and Marketplace plugins). **colonyhub brand rules and the UI/UX baseline always take precedence** over generic skill preferences.
 
 - **`superpowers`** *(Marketplace plugin, with hooks)* — TDD, systematic debugging, implementation planning, code review, and verification before claiming completion.
+- **`brainstorming`** — Clarify requirements, explore alternatives, compare trade-offs, and produce design docs before writing code or creative assets.
 - **`design-taste-frontend`** — Anti-AI-slop art direction and layout craft for marketing pages and internal app screens (honor colonyhub's brand tokens and Inter body font).
 - **`antislop*`** (`antislop`, `antislop-ui`, `antislop-copywriting`, `antislop-code`, `antislop-layoutmobile`, `antislop-human`) — Anti-AI-slop guardrails for UI craft, human copywriting, mobile layout, clean code, and WCAG/contrast checks (colonyhub brand rules take precedence).
 - **`impeccable`** — UI critique, audit, polish, typography (`typeset`), and layout refinement.

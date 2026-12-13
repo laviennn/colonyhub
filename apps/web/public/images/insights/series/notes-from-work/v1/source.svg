@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" role="img" aria-label="Notes From Work editorial cover master v1">
+  <!-- Layer: Background Field (Cloud White + Studio Desk) -->
+  <g id="layer-background">
+    <rect width="1280" height="720" fill="#F6F4EE" />
+    <path d="M0 500 L1280 462 L1280 720 L0 720 Z" fill="#E4E6F0" />
+    <line x1="0" y1="500" x2="1280" y2="462" stroke="#0B1230" stroke-width="3.5" />
+    <!-- Subtle architectural drafting guides in background -->
+    <line x1="140" y1="90" x2="140" y2="495" stroke="#E4E6F0" stroke-width="2" />
+    <line x1="1140" y1="90" x2="1140" y2="466" stroke="#E4E6F0" stroke-width="2" />
+    <circle cx="1030" cy="148" r="44" fill="#8A94F2" opacity="0.22" />
+  </g>
+
+  <!-- Layer: Proof Sheet on Desk (center-right safe zone) -->
+  <g id="layer-proof-sheet">
+    <!-- Sheet shadow -->
+    <polygon points="484,424 912,400 944,580 512,608" fill="#0B1230" opacity="0.12" />
+    <!-- Main proof sheet with folded corner cutout -->
+    <polygon points="472,412 898,388 926,530 854,592 500,596" fill="#FFFFFF" stroke="#0B1230" stroke-width="4" stroke-linejoin="round" />
+    <!-- Abstract editorial layout columns on proof sheet (no gibberish text) -->
+    <rect x="524" y="438" width="150" height="22" rx="4" fill="#0B1230" transform="rotate(-3.2 524 438)" />
+    <rect x="528" y="476" width="196" height="10" rx="3" fill="#5A6178" opacity="0.55" transform="rotate(-3.2 528 476)" />
+    <rect x="530" y="498" width="170" height="10" rx="3" fill="#5A6178" opacity="0.45" transform="rotate(-3.2 530 498)" />
+    <rect x="532" y="520" width="128" height="10" rx="3" fill="#5A6178" opacity="0.35" transform="rotate(-3.2 532 520)" />
+    <!-- Diagram block on right half of proof -->
+    <rect x="742" y="424" width="118" height="82" rx="8" fill="#8A94F2" opacity="0.28" stroke="#3F4BB8" stroke-width="3" transform="rotate(-3.2 742 424)" />
+    <circle cx="776" cy="462" r="10" fill="#3F4BB8" />
+    <circle cx="822" cy="454" r="14" fill="#0B1230" />
+    <line x1="786" y1="460" x2="808" y2="456" stroke="#0B1230" stroke-width="3" />
+    <!-- ONE Solid Signal Lime Accent: Folded revision corner -->
+    <polygon points="854,592 848,530 926,530" fill="#C6F432" stroke="#0B1230" stroke-width="4" stroke-linejoin="round" />
+  </g>
+
+  <!-- Layer: Studio Designer Character (strong diagonal leaning silhouette) -->
+  <g id="layer-character">
+    <!-- Back / torso diagonal leaning forward from left-center -->
+    <path d="M276 520 C304 342, 412 224, 574 226 C648 228, 704 268, 740 326 L688 386 C650 352, 608 336, 560 356 L478 494 Z" fill="#0B1230" stroke="#0B1230" stroke-width="4" stroke-linejoin="round" />
+    <!-- Collar / studio overshirt detail in Periwinkle -->
+    <path d="M554 228 C610 232, 650 258, 676 296 L622 332 C586 300, 548 286, 514 294 Z" fill="#8A94F2" stroke="#0B1230" stroke-width="3.5" stroke-linejoin="round" />
+    <!-- Head leaning downward in focus -->
+    <g id="character-head">
+      <!-- Neck -->
+      <path d="M626 244 L668 202 L706 232 L666 278 Z" fill="#F6F4EE" stroke="#0B1230" stroke-width="4" stroke-linejoin="round" />
+      <!-- Face profile angled toward proof -->
+      <path d="M664 164 C694 128, 756 126, 784 162 C806 190, 796 240, 760 264 C732 282, 694 276, 670 250 C648 226, 646 186, 664 164 Z" fill="#F6F4EE" stroke="#0B1230" stroke-width="4" />
+      <!-- Bold hair silhouette -->
+      <path d="M652 214 C638 176, 660 124, 714 114 C758 106, 798 134, 804 176 C782 160, 752 158, 728 174 C706 188, 692 212, 686 236 C670 232, 658 224, 652 214 Z" fill="#0B1230" />
+      <!-- Focused eye & brow looking down at paper -->
+      <path d="M744 198 C754 194, 766 196, 774 202" fill="none" stroke="#0B1230" stroke-width="3.5" stroke-linecap="round" />
+      <circle cx="760" cy="212" r="4" fill="#0B1230" />
+      <!-- Nose & calm focused mouth -->
+      <path d="M780 212 L788 226 L778 232" fill="none" stroke="#0B1230" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M754 244 C762 246, 770 245, 776 242" fill="none" stroke="#0B1230" stroke-width="3" stroke-linecap="round" />
+      <!-- Ear -->
+      <path d="M686 206 C676 206, 676 226, 688 226" fill="#F6F4EE" stroke="#0B1230" stroke-width="3.2" stroke-linecap="round" />
+    </g>
+
+    <!-- Left Arm & Hand anchoring the proof sheet firmly -->
+    <g id="character-left-arm">
+      <path d="M466 312 C486 382, 514 426, 542 456 L584 440 C562 406, 542 362, 532 308 Z" fill="#3F4BB8" stroke="#0B1230" stroke-width="4" stroke-linejoin="round" />
+      <!-- Left hand resting cleanly on proof sheet -->
+      <path d="M540 452 C550 440, 578 434, 598 446 C612 454, 616 470, 604 476 C590 482, 560 482, 542 474 C534 470, 534 458, 540 452 Z" fill="#F6F4EE" stroke="#0B1230" stroke-width="3.8" stroke-linejoin="round" />
+      <line x1="572" y1="454" x2="600" y2="458" stroke="#0B1230" stroke-width="2.5" stroke-linecap="round" />
+      <line x1="570" y1="464" x2="598" y2="468" stroke="#0B1230" stroke-width="2.5" stroke-linecap="round" />
+    </g>
+
+    <!-- Right Arm & Hand folding the Signal Lime corner + resting pencil nearby -->
+    <g id="character-right-arm">
+      <path d="M696 314 C758 352, 804 424, 836 500 L876 488 C846 402, 796 318, 728 280 Z" fill="#0B1230" stroke="#0B1230" stroke-width="4" stroke-linejoin="round" />
+      <!-- Cuff -->
+      <path d="M824 478 L868 466 L878 494 L834 506 Z" fill="#8A94F2" stroke="#0B1230" stroke-width="3.5" />
+      <!-- Right hand pinching/folding corner -->
+      <path d="M838 504 C852 492, 876 494, 886 510 C892 520, 884 536, 868 538 C850 540, 834 528, 838 504 Z" fill="#F6F4EE" stroke="#0B1230" stroke-width="3.8" stroke-linejoin="round" />
+      <path d="M862 518 L878 530" stroke="#0B1230" stroke-width="2.8" stroke-linecap="round" />
+    </g>
+  </g>
+
+  <!-- Layer: Pencil Prop on Desk -->
+  <g id="layer-pencil" transform="rotate(-14 396 558)">
+    <rect x="330" y="548" width="136" height="16" rx="4" fill="#3F4BB8" stroke="#0B1230" stroke-width="3.5" />
+    <polygon points="466,548 494,556 466,564" fill="#F6F4EE" stroke="#0B1230" stroke-width="3.5" stroke-linejoin="round" />
+    <polygon points="484,553 494,556 484,559" fill="#0B1230" />
+    <rect x="318" y="548" width="16" height="16" rx="3" fill="#8A94F2" stroke="#0B1230" stroke-width="3.5" />
+  </g>
+</svg>

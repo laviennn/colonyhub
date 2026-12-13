@@ -450,7 +450,8 @@ body.menu-open .header-inner :focus-visible { outline-color: var(--lime); }
 .ph { padding: 4px 8px; border-radius: 999px; background: #FFE3DC; color: #9A2E16; }
 .ins-title { grid-column: 4 / span 6; font: 600 clamp(1.375rem, 2.4vw, 2rem)/1.15 var(--f-display); letter-spacing: -0.03em; transition: color var(--t-fast); }
 .ins-row:hover .ins-title { color: var(--indigo); }
-.ins-art { grid-column: 11 / -1; aspect-ratio: 4 / 3; border-radius: 12px; transform: scale(0.92); transition: transform var(--t-base) var(--ease); }
+.ins-art { grid-column: 11 / -1; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; display: block; transform: scale(0.92); transition: transform var(--t-base) var(--ease); }
+.ins-art-img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ins-row:hover .ins-art { transform: scale(1); }
 .ins-art--a { background: radial-gradient(circle at 32% 50%, var(--lime) 0 9px, transparent 10px), radial-gradient(circle at 62% 38%, var(--navy) 0 16px, transparent 17px), linear-gradient(135deg, var(--periwinkle), var(--indigo)); }
 .ins-art--b { background: radial-gradient(rgba(11, 18, 48, 0.28) 1.5px, transparent 2px) 0 0 / 14px 14px, var(--mist); }

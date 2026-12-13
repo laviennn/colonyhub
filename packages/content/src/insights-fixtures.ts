@@ -1,3 +1,4 @@
+import type { EditorialCoverKey, EditorialSeriesKey } from './editorial-series';
 import type { Locale } from './locales';
 
 export type InsightCategorySlug = 'design' | 'engineering' | 'growth' | 'strategy' | 'field-notes';
@@ -25,6 +26,9 @@ export type PublicArticle = {
   title: string;
   dek: string;
   categorySlug: InsightCategorySlug;
+  seriesKey?: EditorialSeriesKey;
+  coverKey?: EditorialCoverKey;
+  tags?: readonly string[];
   authorName: string;
   authorRole: Record<Locale, string>;
   publishedAt: string;

@@ -1,12 +1,16 @@
 import { NextResponse } from 'next/server';
 import {
+  DEFAULT_EDITORIAL_SERIES_KEY,
+  isEditorialSeriesKey,
   isInsightCategory,
-  localePath,
+  normalizeArticleTags,
+  type EditorialSeriesKey,
   type InsightCategorySlug,
   type Locale,
   type RichTextBlock,
 } from '@colonyhub/content';
 import {
+  flushArticleRevalidationQueue,
   hasMenuPermission,
   listAllCmsArticles,
   listAuthors,
@@ -87,6 +91,10 @@ export async function POST(request: Request) {
     typeof body.categorySlug === 'string' && isInsightCategory(body.categorySlug)
       ? body.categorySlug
       : 'strategy';
+  const seriesKey: EditorialSeriesKey = isEditorialSeriesKey(body.seriesKey)
+    ? body.seriesKey
+    : DEFAULT_EDITORIAL_SERIES_KEY;
+  const tags = normalizeArticleTags(body.tags);
 
   const authors = await listAuthors();
   const authorId =
@@ -114,6 +122,9 @@ export async function POST(request: Request) {
       dek,
       status,
       categorySlug,
+      seriesKey,
+      tags,
+      actorId: user.email,
       authorId,
       reviewerId: status === 'published' ? user.id : null,
       blocks,
@@ -130,7 +141,7 @@ export async function POST(request: Request) {
     });
 
     if (article.status === 'published') {
-      await revalidatePublicWeb([localePath(article.locale, `/insights/${article.slug}`)]);
+      await flushArticleRevalidationQueue((paths) => revalidatePublicWeb(paths));
     }
 
     return NextResponse.json({ ok: true, article }, { status: 201 });

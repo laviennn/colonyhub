@@ -10,9 +10,12 @@ import {
   estimateReadingTimeMinutes,
   getCategoryName,
   getDictionary,
+  getEditorialSeriesLabel,
   getPublicPagesContent,
   localePath,
+  resolveCoverAsset,
   serializeJsonLd,
+  toAbsoluteAssetUrl,
   type Locale,
   type RichTextBlock,
 } from '@colonyhub/content';
@@ -26,6 +29,8 @@ import {
   getPublicRelatedArticles,
   resolvePublicArticle,
 } from '@/lib/cms';
+import { CtaLink } from '@/components/CtaLink';
+import { getPublicSettings } from '@/lib/public-settings';
 
 function resolveRepresentativeArticleImage(blocks: readonly RichTextBlock[]): string | undefined {
   const firstFigure = blocks.find(
@@ -64,6 +69,8 @@ export async function buildArticleMetadata(locale: Locale, slug: string): Promis
   const description = article.seo?.description ?? article.dek;
   const isDraftPreview = Boolean(article.isDraftPreview);
   const isFixture = Boolean(article.isPreviewFixture);
+  const cover = resolveCoverAsset({ coverKey: article.coverKey, seriesKey: article.seriesKey });
+  const coverSocialUrl = toAbsoluteAssetUrl(cover.socialJpeg.path);
 
   return {
     title,
@@ -86,10 +93,10 @@ export async function buildArticleMetadata(locale: Locale, slug: string): Promis
       ...(article.updatedAt ? { modifiedTime: article.updatedAt } : {}),
       images: [
         {
-          url: '/opengraph-image',
-          width: 1200,
-          height: 630,
-          alt: article.title,
+          url: coverSocialUrl,
+          width: cover.socialJpeg.width,
+          height: cover.socialJpeg.height,
+          alt: cover.alt[locale],
         },
       ],
     },
@@ -97,7 +104,7 @@ export async function buildArticleMetadata(locale: Locale, slug: string): Promis
       card: 'summary_large_image',
       title,
       description,
-      images: ['/twitter-image'],
+      images: [coverSocialUrl],
     },
   };
 }
@@ -111,6 +118,7 @@ function formatDate(iso: string, locale: Locale): string {
 }
 
 export async function ArticleDetailPageView({ locale, slug }: { locale: Locale; slug: string }) {
+  const settings = await getPublicSettings();
   const draft = await draftMode();
   const resolved = await resolvePublicArticle(locale, slug, { includeDraft: draft.isEnabled });
 
@@ -136,7 +144,10 @@ export async function ArticleDetailPageView({ locale, slug }: { locale: Locale; 
   const path = `/insights/${article.slug}`;
   const canonical = canonicalUrl(locale, path);
   const readMin = estimateReadingTimeMinutes(article.blocks);
-  const articleImageUrl = resolveRepresentativeArticleImage(article.blocks);
+  const cover = resolveCoverAsset({ coverKey: article.coverKey, seriesKey: article.seriesKey });
+  const coverSocialUrl = toAbsoluteAssetUrl(cover.socialJpeg.path);
+  const articleImageUrl = resolveRepresentativeArticleImage(article.blocks) ?? coverSocialUrl;
+  const showSeriesBadge = article.seriesKey && article.seriesKey !== 'insights-default';
 
   const blogJsonLd = serializeJsonLd(
     buildBlogPostingJsonLd({
@@ -239,6 +250,11 @@ export async function ArticleDetailPageView({ locale, slug }: { locale: Locale; 
                 {article.isPreviewFixture ? (
                   <span className="ph">{insightsCopy.previewBadge}</span>
                 ) : null}
+                {showSeriesBadge ? (
+                  <span className="article-series-pill">
+                    {getEditorialSeriesLabel(article.seriesKey, locale)}
+                  </span>
+                ) : null}
                 <span>{getCategoryName(article.categorySlug, locale)}</span>
                 <span>
                   {readMin} {insightsCopy.minRead}
@@ -261,6 +277,25 @@ export async function ArticleDetailPageView({ locale, slug }: { locale: Locale; 
                   </span>
                 ) : null}
               </div>
+              {article.tags && article.tags.length > 0 ? (
+                <div className="article-tags" aria-label="Tags">
+                  {article.tags.map((tag) => (
+                    <span key={tag} className="article-tag-chip">
+                      #{tag}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+              <figure className="article-cover">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={cover.heroWebp.path}
+                  alt={cover.alt[locale]}
+                  width={cover.heroWebp.width}
+                  height={cover.heroWebp.height}
+                  style={{ objectPosition: cover.focalPoint.cssPosition }}
+                />
+              </figure>
               {article.isPreviewFixture ? (
                 <p className="notice-box">{copy.previewNotice}</p>
               ) : null}
@@ -345,14 +380,14 @@ export async function ArticleDetailPageView({ locale, slug }: { locale: Locale; 
               <h2>{copy.ctaTitle}</h2>
               <p>{copy.ctaLead}</p>
             </div>
-            <Link
-              className="btn btn--lime btn--lg"
-              href={localePath(locale, '/contact')}
-              data-cta-id="article_bottom_cta"
-              data-cta-location="article_cta"
-            >
-              {copy.ctaButton}
-            </Link>
+            <CtaLink
+ settings={settings}
+ slot="article_bottom"
+ locale={locale}
+ className="btn btn--lime btn--lg"
+ ctaId="article_bottom_cta"
+ location="article_cta"
+ />
           </div>
         </section>
       </main>

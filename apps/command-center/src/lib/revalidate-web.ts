@@ -12,7 +12,13 @@ export async function revalidatePublicWeb(
   revalidated?: string[];
 }> {
   const webUrl = getPublicWebUrl();
-  const secret = process.env.REVALIDATION_SECRET || DEFAULT_DEV_REVALIDATE_SECRET;
+  const configured = process.env.REVALIDATION_SECRET?.trim();
+  // Never send the public dev default from a production deployment (OWASP A02).
+  if (process.env.VERCEL_ENV === 'production' && (!configured || configured === DEFAULT_DEV_REVALIDATE_SECRET)) {
+    console.error('[revalidate-web] REVALIDATION_SECRET is not configured for production');
+    return { ok: false };
+  }
+  const secret = configured || DEFAULT_DEV_REVALIDATE_SECRET;
 
   try {
     const res = await fetch(`${webUrl}/api/revalidate`, {
@@ -23,6 +29,7 @@ export async function revalidatePublicWeb(
       },
       body: JSON.stringify({ paths, layout: Boolean(options?.layout) }),
       cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) {
       return { ok: false };

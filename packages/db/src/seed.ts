@@ -17,39 +17,66 @@ async function seed() {
   const roleBySlug = new Map(syncedRoles.map((r) => [r.slug, r.id]));
   console.log(`Roles synced: ${syncedRoles.map((r) => r.slug).join(', ')}`);
 
-  // 2. Seed initial Command Center accounts (idempotent)
+  // 2. Seed initial Command Center accounts (idempotent, never insert .local dev accounts in production)
   const existingUsers = await db.select({ id: users.id }).from(users).limit(1);
   if (existingUsers.length === 0) {
-    await db
-      .insert(users)
-      .values([
-        {
-          email: 'admin@colonyhub.local',
+    const initialEmail = process.env.INITIAL_ADMIN_EMAIL?.trim().toLowerCase();
+    const initialPassword = process.env.INITIAL_ADMIN_PASSWORD?.trim();
+    const isProduction = process.env.VERCEL_ENV === 'production' || process.env.NODE_ENV === 'production';
+
+    if (initialEmail && initialPassword) {
+      if (initialPassword.length < 12) {
+        console.error('INITIAL_ADMIN_PASSWORD must be at least 12 characters.');
+        process.exit(1);
+      }
+      await db
+        .insert(users)
+        .values({
+          email: initialEmail,
           displayName: 'Colony Super Admin',
           role: 'admin',
           roleId: roleBySlug.get('superadmin') ?? null,
-          passwordHash: hashPassword('colonyhub-admin-dev'),
+          passwordHash: hashPassword(initialPassword),
           mfaEnabled: false,
-        },
-        {
-          email: 'reviewer@colonyhub.local',
-          displayName: 'Colony Reviewer',
-          role: 'reviewer',
-          roleId: roleBySlug.get('reviewer') ?? null,
-          passwordHash: hashPassword('colonyhub-reviewer-dev'),
-          mfaEnabled: false,
-        },
-        {
-          email: 'editor@colonyhub.local',
-          displayName: 'Colony Editor',
-          role: 'editor',
-          roleId: roleBySlug.get('editor') ?? null,
-          passwordHash: hashPassword('colonyhub-editor-dev'),
-          mfaEnabled: false,
-        },
-      ])
-      .onConflictDoNothing();
-    console.log('Seeded initial accounts (admin, reviewer, editor).');
+        })
+        .onConflictDoNothing();
+      console.log(`Seeded initial superadmin account (${initialEmail}).`);
+    } else if (isProduction) {
+      console.warn(
+        'Production environment detected with empty users table. Skipping default .local dev accounts; set INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD (min 12 chars) to bootstrap a superadmin.',
+      );
+    } else {
+      await db
+        .insert(users)
+        .values([
+          {
+            email: 'admin@colonyhub.local',
+            displayName: 'Colony Super Admin',
+            role: 'admin',
+            roleId: roleBySlug.get('superadmin') ?? null,
+            passwordHash: hashPassword('colonyhub-admin-dev'),
+            mfaEnabled: false,
+          },
+          {
+            email: 'reviewer@colonyhub.local',
+            displayName: 'Colony Reviewer',
+            role: 'reviewer',
+            roleId: roleBySlug.get('reviewer') ?? null,
+            passwordHash: hashPassword('colonyhub-reviewer-dev'),
+            mfaEnabled: false,
+          },
+          {
+            email: 'editor@colonyhub.local',
+            displayName: 'Colony Editor',
+            role: 'editor',
+            roleId: roleBySlug.get('editor') ?? null,
+            passwordHash: hashPassword('colonyhub-editor-dev'),
+            mfaEnabled: false,
+          },
+        ])
+        .onConflictDoNothing();
+      console.log('Seeded local development accounts (admin, reviewer, editor).');
+    }
   } else {
     console.log('Users table already populated; skipping user seed.');
   }

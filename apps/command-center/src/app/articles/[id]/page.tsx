@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import {
-  getCmsArticleById,
+  getArticleEditorialState,
   hasMenuPermission,
   listAllCmsArticles,
   listAuthors,
@@ -8,6 +8,7 @@ import {
 } from '@colonyhub/db';
 import { AppShell } from '@/components/AppShell';
 import { ArticleEditorClient } from '@/components/ArticleEditorClient';
+import { getPublicWebUrl } from '@/lib/revalidate-web';
 import { requireUser } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -34,16 +35,17 @@ export default async function EditArticlePage({
 
   const { id } = await params;
 
-  const [article, authors, categories, allArticles] = await Promise.all([
-    getCmsArticleById(id),
+  const [editorial, authors, categories, allArticles] = await Promise.all([
+    getArticleEditorialState(id),
     listAuthors(),
     listCategories(),
     listAllCmsArticles(),
   ]);
 
-  if (!article) {
+  if (!editorial) {
     notFound();
   }
+  const { article } = editorial;
 
   const otherLocale = article.locale === 'en' ? 'id' : 'en';
   const paired = allArticles.find(
@@ -58,6 +60,9 @@ export default async function EditArticlePage({
         authors={authors}
         categories={categories}
         initialArticle={article}
+        initialPublishedSnapshot={editorial.publishedSnapshot}
+        initialScheduledSnapshot={editorial.scheduledSnapshot}
+        publicWebOrigin={getPublicWebUrl()}
         pairedTranslation={
           paired
             ? {
@@ -65,6 +70,7 @@ export default async function EditArticlePage({
                 locale: paired.locale,
                 slug: paired.slug,
                 status: paired.status,
+                scheduledAt: paired.scheduledAt,
               }
             : null
         }

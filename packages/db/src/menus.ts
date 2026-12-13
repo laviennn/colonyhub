@@ -49,6 +49,14 @@ export const ADMIN_MENUS: readonly AdminMenuDefinition[] = [
     actions: ['view', 'edit'],
   },
   {
+    key: 'site-settings',
+    label: 'Site Settings',
+    shortLabel: 'Site',
+    href: '/site-settings',
+    description: 'SEO titles and descriptions, CTA buttons, WhatsApp, email and social profiles for colonyhub.id.',
+    actions: ['view', 'edit', 'publish'],
+  },
+  {
     key: 'changelog',
     label: 'Changelog',
     shortLabel: 'Log',

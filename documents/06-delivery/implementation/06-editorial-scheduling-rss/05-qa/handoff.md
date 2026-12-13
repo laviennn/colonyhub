@@ -1,0 +1,18 @@
+# Handoff 5 — QA dan serah terima rilis
+
+Status: LOKAL PASS · STAGING & PRODUKSI MENUNGGU OTORISASI (14 Desember 2026). [Checkpoint](checkpoint.md) · [Rencana](../implementation-plan.md)
+
+**Bukti khusus fase ini.** Matriks QA/RBAC, log job tersanitasi, runbook rilis & rollback, status 10 kategori OWASP Top 10:2025, lokasi master/manifest aset, dan pemisahan status lokal/staging/produksi tercatat lengkap di [Checkpoint 5](checkpoint.md).
+
+**Lampiran penerimaan.**
+- **Matriks revisi A/B & pemulihan worker (terverifikasi lokal):** `Schedule A → Save Draft B → Worker` (A tayang, B tetap draft), `Publish now` & `Archive` membatalkan jadwal aktif secara transaksional, `RevisionConflictError` (`409`) pada perintah kedaluwarsa, crash pra-commit rollback penuh, retry outbox pasca-commit idempoten (`packages/db/src/__tests__/editorial-scheduling-rss.test.ts` + `apps/web/e2e/editorial-scheduling-rss.spec.ts`).
+- **Crop 4:3, 16:9, 1.91:1 & 160 px grayscale:** diinspeksi pada contact sheet & tangkapan layar live SSR `375px` / `1440px` (`scratch/track06-contact-sheet.png`, `scratch/track06-shots/{home-insights-375,insights-list-375,article-detail-1440}.png`).
+- **Byline & batas query feed 20/21:** terverifikasi 20 item maks pada timestamp identik dengan urutan deterministik (`publishedAt DESC, articleId DESC`), proyeksi tanpa `blocks_json`, dan kecocokan 1:1 `dc:creator` EN/ID dengan byline halaman artikel.
+
+| Catatan untuk penerima | Hasil aktual |
+|---|---|
+| Pemilik, tanggal, penerima dan revisi | Pelaksana Track 06 · 14 Desember 2026 · penerima: pemilik produk / operator rilis (user) · branch `feat/public-site-settings` (di atas `312ec85`, uncommitted sesuai `AGENTS.md`). |
+| File, aset, kontrak atau keputusan yang diserahkan | Seluruh deliverables Fase 1–5: `packages/content/src/{editorial-series,rss}.ts`, 4 SVG master + 9 raster WebP/JPEG + `manifest.json` di `apps/web/public/images/insights/series/`, migrasi `packages/db/drizzle/0004_editorial_scheduling_rss.sql`, `packages/db/src/{schema,repository}.ts`, endpoint & UI admin (`apps/command-center/src/app/api/cron/publish-scheduled/route.ts`, `ArticleEditorClient.tsx`), integrasi web & RSS (`apps/web/src/app/(en)/insights/feed.xml/route.ts`, `apps/web/src/app/(id)/id/insights/feed.xml/route.ts`, `LocaleShell.tsx`, views), serta uji unit & E2E (`editorial-scheduling-rss.test.ts`, `editorial-scheduling-rss.spec.ts`). |
+| Bukti review atau pengujian beserta cara mengulang | `pnpm typecheck` (5/5 PASS), `pnpm lint` (2/2 PASS, 0 warning), `pnpm test` (`@colonyhub/content` 39/39, `@colonyhub/db` 27/27 PASS), `COLONYHUB_LOCAL_DB_PATH=/tmp/colonyhub-e2e-build-empty.json DATABASE_URL="" NEXT_DIST_DIR=.next-e2e pnpm build` (PASS, 0 secret di bundle klien), `DATABASE_URL="" NEXT_DIST_DIR=.next-e2e pnpm test:e2e` (35/35 PASS dalam 53,8 dtk). |
+| Penyimpangan dari brief dan risiko tersisa | (1) Master v1 diproduksi langsung sebagai layered SVG + 9 ekspor raster yang patuh token baseline & bebas dependensi baru; dapat diganti ilustrator ke versi `v2` kapan saja tanpa merusak artikel `v1`. (2) Pengujian PostgreSQL staging & pemicu scheduler eksternal belum dijalankan karena menunggu otorisasi rilis. (3) Workspace branch saat ini memuat Track 05 (finalized) + Track 06 secara bersamaan belum di-commit. |
+| Status checkpoint, blocker dan tindakan pertama penerima | **LOKAL PASS · STAGING & PRODUKSI MENUNGGU OTORISASI.** Blocker ke produksi: (1) review visual ilustrasi & keputusan commit/branch, (2) otorisasi & eksekusi migrasi `0003` + `0004` di PostgreSQL staging, (3) verifikasi pemicu `POST /api/cron/publish-scheduled` + query PostgreSQL staging, lalu otorisasi rilis produksi. |

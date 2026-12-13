@@ -1,23 +1,24 @@
 import Link from 'next/link';
 import {
   COLONY_UNITS,
-  CONTACT_EMAIL,
-  CONTACT_INSTAGRAM_HANDLE,
-  CONTACT_INSTAGRAM_URL,
-  CONTACT_WHATSAPP_DIGITS,
+  buildMailtoHref,
   localePath,
+  resolveCtaHref,
   type Dictionary,
   type Locale,
 } from '@colonyhub/content';
 import { ManageConsentButton } from '@/components/ManageConsentButton';
+import { getPublicSettings } from '@/lib/public-settings';
 
 type SiteFooterProps = {
   locale: Locale;
   dict: Dictionary;
 };
 
-export function SiteFooter({ locale, dict }: SiteFooterProps) {
-  const waHref = `https://wa.me/${CONTACT_WHATSAPP_DIGITS}?text=${encodeURIComponent(dict.chat.defaultMessage)}`;
+export async function SiteFooter({ locale, dict }: SiteFooterProps) {
+  const settings = await getPublicSettings();
+  const waHref = resolveCtaHref(settings, 'footer_whatsapp', locale);
+  const instagram = settings.social.instagram;
 
   return (
     <footer className="site-footer">
@@ -57,29 +58,31 @@ export function SiteFooter({ locale, dict }: SiteFooterProps) {
                 data-cta-id="footer_whatsapp_link"
                 data-cta-location="footer"
               >
-                WhatsApp
+                {settings.cta.footer_whatsapp.locales[locale].label}
               </a>
             </li>
             <li>
               <a
-                href={`mailto:${CONTACT_EMAIL}`}
+                href={buildMailtoHref(settings.contact.email)}
                 data-cta-id="footer_email_link"
                 data-cta-location="footer"
               >
-                {CONTACT_EMAIL}
+                {settings.contact.email}
               </a>
             </li>
+{instagram.enabled ? (
             <li>
               <a
-                href={CONTACT_INSTAGRAM_URL}
+                href={instagram.url}
                 target="_blank"
                 rel="noopener noreferrer"
                 data-cta-id="footer_instagram_link"
                 data-cta-location="footer"
               >
-                Instagram ({CONTACT_INSTAGRAM_HANDLE})
+                Instagram ({instagram.handle})
               </a>
             </li>
+            ) : null}
           </ul>
         </div>
         <div>

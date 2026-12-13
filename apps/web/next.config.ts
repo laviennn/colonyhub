@@ -5,6 +5,10 @@ const nextConfig: NextConfig = {
   transpilePackages: ['@colonyhub/ui', '@colonyhub/content', '@colonyhub/db'],
   trailingSlash: false,
   poweredByHeader: false,
+  experimental: {
+    // Multiple root layouts ((en), (id)): unmatched URLs need a document-level 404.
+    globalNotFound: true,
+  },
   async redirects() {
     return [
       {
