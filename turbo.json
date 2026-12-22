@@ -4,7 +4,9 @@
     "build": {
       "dependsOn": ["^build"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"],
-      "env": ["NEXT_PUBLIC_SITE_URL", "VERCEL_ENV"]
+      "env": ["NEXT_PUBLIC_SITE_URL", "VERCEL_ENV"],
+      "passThroughEnv": ["DATABASE_URL", "COLONYHUB_LOCAL_DB_PATH"],
+      "cache": false
     },
     "dev": {
       "cache": false,
