@@ -1,0 +1,33 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { todayJakarta } from '@colonyhub/content/business';
+import { getClient, isUuid, listPeople } from '@colonyhub/db';
+import { AppShell } from '@/components/AppShell';
+import { ClientDetailView } from '@/components/business/clients/ClientDetailView';
+import { BusinessScreen } from '@/components/business/shared';
+import { businessPage } from '@/lib/business-page';
+
+/** Never the name of the client: titles end up in the history of the browser and in screen shares. */
+export const metadata: Metadata = { title: 'Klien | colonyhub' };
+
+type Props = { params: Promise<{ id: string }> };
+
+export default businessPage<Props>({ menu: 'clients', action: 'view' }, async ({ params }, { user, can }) => {
+  const { id } = await params;
+  if (!isUuid(id)) notFound();
+  const [detail, people] = await Promise.all([getClient(id), listPeople()]);
+  if (!detail) notFound();
+  return (
+    <AppShell user={user}>
+      <BusinessScreen>
+        <ClientDetailView
+          detail={detail}
+          isAnonymized={detail.client.anonymizedAt !== null}
+          people={people}
+          today={todayJakarta()}
+          access={{ create: can('clients', 'create'), edit: can('clients', 'edit'), delete: can('clients', 'delete') }}
+        />
+      </BusinessScreen>
+    </AppShell>
+  );
+});

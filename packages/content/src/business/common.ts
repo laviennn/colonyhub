@@ -72,6 +72,22 @@ export function clampDay(period: Period, day: number): IsoDate {
   return `${period}-${String(Math.min(day, daysInMonth(period))).padStart(2, '0')}`;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A month is the same day of that month, or its last day when the month is shorter. */
+export function shiftDate(date: IsoDate, by: { days: number } | { months: number }): IsoDate {
+  assertIsoDate(date);
+  if ('months' in by) return clampDay(shiftPeriod(periodOf(date), by.months), Number(date.slice(8)));
+  return new Date(Date.parse(date) + by.days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/** Negative when `to` is earlier than `from`. */
+export function daysBetween(from: IsoDate, to: IsoDate): number {
+  assertIsoDate(from);
+  assertIsoDate(to);
+  return (Date.parse(to) - Date.parse(from)) / DAY_MS;
+}
+
 /** The last millisecond of that day in Jakarta. */
 export function endOfDayJakarta(date: IsoDate): Date {
   assertIsoDate(date);

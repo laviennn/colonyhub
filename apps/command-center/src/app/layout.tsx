@@ -9,6 +9,7 @@ import '@fontsource/sora/700.css';
 import '@colonyhub/ui/styles/tokens.css';
 import '@colonyhub/ui/styles/base.css';
 import './command-center.css';
+import './business.css';
 import { isBusinessSuiteEnabled } from '@colonyhub/db';
 import { BusinessSuiteProvider } from '@/components/BusinessSuiteProvider';
 import { NavigationLoadingOverlay } from '@/components/FullLoadingOverlay';

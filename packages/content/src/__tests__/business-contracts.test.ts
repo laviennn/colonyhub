@@ -6,6 +6,7 @@ import {
   UNIT_SLUGS,
   allocateProRata,
   clampDay,
+  daysBetween,
   endOfDayJakarta,
   formatRupiah,
   httpsUrlSchema,
@@ -16,6 +17,7 @@ import {
   periodRange,
   periodSchema,
   rupiahSchema,
+  shiftDate,
   shiftPeriod,
   todayJakarta,
 } from '../business';
@@ -35,6 +37,17 @@ describe('business dates', () => {
     expect(shiftPeriod('2027-05', 0)).toBe('2027-05');
     expect(shiftPeriod('2027-03', -27)).toBe('2024-12');
     expect(shiftPeriod('2027-03', 22)).toBe('2029-01');
+  });
+
+  it('moves a date by days or months, and counts the days between two', () => {
+    expect(shiftDate('2026-12-31', { days: 1 })).toBe('2027-01-01');
+    expect(shiftDate('2028-03-01', { days: -1 })).toBe('2028-02-29');
+    expect(shiftDate('2026-12-23', { months: -12 })).toBe('2025-12-23');
+    expect(shiftDate('2028-02-29', { months: -12 })).toBe('2027-02-28');
+    expect(shiftDate('2027-01-31', { months: 1 })).toBe('2027-02-28');
+    expect(daysBetween('2026-12-23', '2027-01-08')).toBe(16);
+    expect(daysBetween('2026-12-23', '2026-12-21')).toBe(-2);
+    expect(() => shiftDate('2027-02-30', { days: 1 })).toThrow(RangeError);
   });
 
   it('knows how long each month is', () => {

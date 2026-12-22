@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { z } from '@colonyhub/content/business';
+import { operationIdSchema, z } from '@colonyhub/content/business';
 import {
   BusinessStoreUnavailableError,
   consumeRateLimit,
@@ -14,10 +14,12 @@ import {
   type MenuAction,
   type MenuKey,
   type MutationFailure,
+  type MutationResult,
   type UserRecord,
 } from '@colonyhub/db';
 import { FileStoreUnavailableError } from '@/lib/file-store';
 import { isSameOriginMutation, readBodyBytes, readJsonBody } from '@/lib/request-guard';
+import { SEARCH_HEADER } from '@/lib/search-header';
 import { requireApiUser } from '@/lib/session';
 
 const DEFAULT_MAX_BYTES = 64 * 1024;
@@ -31,7 +33,7 @@ type RouteParams = Record<string, string>;
 export type BusinessContext<S extends z.ZodTypeAny> = {
   request: Request;
   params: RouteParams;
-  /** The parsed body, or the parsed query for GET. Undefined when the route has no schema. */
+  /** The parsed body, or the parsed query and search text for GET. Undefined without a schema. */
   input: z.output<S>;
   user: UserRecord;
   /** Pass this to the write functions of packages/db. */
@@ -87,6 +89,21 @@ export function refuse(
   extra: Record<string, unknown> = {},
 ): NextResponse {
   return answer(status, { ok: false, code, error, ...extra });
+}
+
+/** 201 for a mutation that made a new record. A refusal stays as it is. */
+export function created<T>(result: MutationResult<T>): BusinessResult {
+  return result.ok ? { ...result, status: 201 } : result;
+}
+
+/** The body of a request that makes something: `{ operationId, input }`. */
+export function createBody<S extends z.ZodTypeAny>(input: S) {
+  return z.object({ operationId: operationIdSchema, input }).strict();
+}
+
+/** The body of a request that changes a record: `{ operationId, expectedRevision, patch }`. */
+export function changeBody<S extends z.ZodTypeAny>(patch: S) {
+  return z.object({ operationId: operationIdSchema, expectedRevision: z.number().int().positive(), patch }).strict();
 }
 
 /**
@@ -206,13 +223,34 @@ async function readInput<S extends z.ZodTypeAny>(
     }
     value = body.value;
   } else {
-    value = Object.fromEntries(new URL(request.url).searchParams);
+    const query = readQuery(request);
+    if (!query) {
+      const issues = { q: `Kirim teks pencarian lewat header ${SEARCH_HEADER}.` };
+      return refuse(400, 'invalid_input', 'Pencarian ini tidak terbaca.', { issues });
+    }
+    value = query;
   }
   const parsed = await schema.safeParseAsync(value, { errorMap: defaultMessage });
   if (!parsed.success) {
     return refuse(400, 'invalid_input', 'Periksa lagi isian yang ditandai.', { issues: issuesByField(parsed.error) });
   }
   return { request, input: parsed.data };
+}
+
+/**
+ * What people search for is often a name or a number, and addresses end up in access logs. So `q`
+ * travels in a header, percent-encoded, and is refused in the address. Null when it is not usable.
+ */
+function readQuery(request: Request): Record<string, string> | null {
+  const query = Object.fromEntries(new URL(request.url).searchParams);
+  if ('q' in query) return null;
+  const search = request.headers.get(SEARCH_HEADER);
+  if (search === null) return query;
+  try {
+    return { ...query, q: decodeURIComponent(search) };
+  } catch {
+    return null;
+  }
 }
 
 /** For checks whose schema has no message of its own: Zod's are in English, these screens are not. */

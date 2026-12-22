@@ -10,6 +10,7 @@ export * from './business/runtime';
 export * from './business/files';
 export * from './business/worker-runs';
 export { LIST_LIMIT, type LimitedList } from './business/lists';
+export * from './business/people';
 export * from './business/clients';
 export * from './business/leads';
 export * from './business/renewals';

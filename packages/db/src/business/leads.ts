@@ -30,7 +30,7 @@ import {
   storedId,
   type ClientRecord,
 } from './client-lock';
-import type { LeadActivityRecord, LeadRecord } from './clients';
+import type { ClientListItem, LeadActivityRecord, LeadRecord } from './clients';
 import { isUsableFilter, LIST_LIMIT, limitedList, matchesClient, type LimitedList } from './lists';
 import {
   getBusinessDb,
@@ -109,6 +109,40 @@ export async function leadSourceFunnel(range: {
 async function findLead(tx: Pick<BusinessTx, 'select'>, id: string): Promise<LeadRecord | null> {
   const [lead] = await tx.select().from(leads).where(eq(leads.id, id));
   return lead ?? null;
+}
+
+export type LeadDetail = LeadListItem & {
+  contact: ClientListItem['primaryContact'];
+  /** The newest first. */
+  activities: LeadActivityRecord[];
+};
+
+export async function getLead(id: string): Promise<LeadDetail | null> {
+  if (!isUuid(id)) return null;
+  const db = getBusinessDb();
+  const [[found], activities] = await Promise.all([
+    db
+      .select({
+        lead: leads,
+        clientName: clients.name,
+        contact: {
+          id: clientContacts.id,
+          name: clientContacts.name,
+          email: clientContacts.email,
+          whatsappDigits: clientContacts.whatsappDigits,
+        },
+      })
+      .from(leads)
+      .innerJoin(clients, eq(clients.id, leads.clientId))
+      .leftJoin(clientContacts, and(eq(clientContacts.clientId, clients.id), clientContacts.isPrimary))
+      .where(eq(leads.id, id)),
+    db
+      .select()
+      .from(leadActivities)
+      .where(eq(leadActivities.leadId, id))
+      .orderBy(desc(leadActivities.happenedOn), desc(leadActivities.createdAt)),
+  ]);
+  return found ? { ...found.lead, clientName: found.clientName, contact: found.contact, activities } : null;
 }
 
 /** The lead and its client, both locked, the client first. A lead never moves to another client. */

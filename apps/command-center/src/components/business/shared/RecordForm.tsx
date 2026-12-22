@@ -1,0 +1,127 @@
+'use client';
+
+import { useEffect, useRef, type ReactNode } from 'react';
+import type { FormValue, FormValues } from './merge-latest';
+import { RefusalAlert } from './states';
+import type { Fields, RecordForm } from './use-record-form';
+
+/**
+ * The frame of every form: messages above the fields, the buttons below. After a refusal the focus goes
+ * to the first field with a problem, or to the message when no field is to blame.
+ */
+export function RecordFormView<V extends FormValues>({
+  form,
+  label,
+  submitLabel,
+  onCancel,
+  cancelLabel = 'Batal',
+  children,
+}: {
+  form: RecordForm<V>;
+  /** The accessible name of the form. */
+  label: string;
+  submitLabel: string;
+  onCancel?: () => void;
+  cancelLabel?: string;
+  children: ReactNode;
+}) {
+  const element = useRef<HTMLFormElement>(null);
+  const messages = useRef<HTMLDivElement>(null);
+  const { refusal, conflict, failures } = form;
+
+  // A form that takes the place of something else inside an open panel. SidePanel does it for new panels.
+  useEffect(() => {
+    element.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (failures === 0) return;
+    const field = element.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    (field ?? messages.current)?.focus();
+  }, [failures]);
+
+  // Issues of fields this form does not show would otherwise go unseen.
+  const others = Object.entries(form.issues).filter(([name]) => !(name.split('.')[0]! in form.fields));
+  return (
+    <form
+      ref={element}
+      noValidate
+      aria-label={label}
+      aria-busy={form.busy}
+      className="cc-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void form.submit();
+      }}
+    >
+      <div ref={messages} tabIndex={-1} className="cc-form-messages">
+        {conflict ? <ConflictNotice form={form} /> : null}
+        {refusal ? <RefusalAlert refusal={refusal} /> : null}
+        {others.length > 0 ? (
+          <ul className="cc-ss-error">
+            {others.map(([name, message]) => (
+              <li key={name}>{message}</li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+      {children}
+      <div className="cc-actions cc-form-actions">
+        {/* aria-disabled keeps the focus here while the form is on its way. */}
+        <button type="submit" className="cc-btn cc-btn--navy" aria-disabled={form.busy}>
+          {form.busy ? 'Menyimpan…' : submitLabel}
+        </button>
+        {onCancel ? (
+          <button type="button" className="cc-btn cc-btn--ghost" onClick={onCancel}>
+            {cancelLabel}
+          </button>
+        ) : null}
+      </div>
+    </form>
+  );
+}
+
+function showValue<V extends FormValues>(fields: Fields<V>, name: string, value: FormValue): string {
+  const show = fields[name]?.show ?? ((text: string) => text);
+  if (typeof value === 'boolean') return value ? 'Ya' : 'Tidak';
+  const text = Array.isArray(value) ? value.map(show).join(', ') : value && show(value);
+  return text || '(kosong)';
+}
+
+/** What someone else stored next to what the user typed. The form already holds the merged values. */
+export function ConflictNotice<V extends FormValues>({ form }: { form: RecordForm<V> }) {
+  const differences = form.conflict?.differences ?? [];
+  const hasKept = differences.some(({ kept }) => kept !== null);
+  return (
+    <div role="alert" className="cc-alert cc-alert--error cc-conflict">
+      <p>
+        <strong>Data ini baru saja diubah orang lain dan isian Anda belum tersimpan.</strong>{' '}
+        {hasKept
+          ? 'Isian Anda tetap ada di formulir. Simpan lagi untuk memakainya, atau pakai nilai terbaru.'
+          : 'Formulir ini sekarang memuat nilai terbaru. Periksa, lalu simpan lagi.'}
+      </p>
+      {differences.length > 0 ? (
+        <dl className="cc-conflict-list">
+          {differences.map(({ name, latest, kept }) => (
+            <div key={name}>
+              <dt>{form.fields[name]?.label ?? name}</dt>
+              <dd>
+                <span>Tersimpan sekarang:</span> {showValue(form.fields, name, latest)}
+              </dd>
+              {kept !== null ? (
+                <dd>
+                  <span>Isian Anda:</span> {showValue(form.fields, name, kept)}
+                </dd>
+              ) : null}
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      {hasKept ? (
+        <button type="button" className="cc-btn cc-btn--ghost cc-btn--sm" onClick={form.takeLatest}>
+          Pakai nilai terbaru
+        </button>
+      ) : null}
+    </div>
+  );
+}

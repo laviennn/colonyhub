@@ -396,6 +396,25 @@ describe.skipIf(!databaseUrl)('with Postgres', () => {
     expect(Buffer.from(await response.arrayBuffer()).equals(bytes)).toBe(true);
   });
 
+  it('takes the search text of a GET from a header, because addresses end up in access logs', async () => {
+    session.token = (await signInWith({ insights: { view: true } })).token;
+    const list = businessRoute({
+      menu: 'insights',
+      action: 'view',
+      schema: z.object({ q: z.string().max(10).optional(), stage: z.string().optional() }).strict(),
+      handler: async ({ input }) => ({ ok: true, value: input }),
+    });
+    const get = async (query: string, search?: string) => {
+      const headers = search === undefined ? undefined : { 'x-search': search };
+      return (await list(new Request(`${ORIGIN}/api/business/contoh${query}`, { headers }), context())).json();
+    };
+    expect((await get('?stage=baru', encodeURIComponent('Kopi é'))).value).toEqual({ stage: 'baru', q: 'Kopi é' });
+    expect((await get('')).value).toEqual({});
+    expect((await get('', 'x'.repeat(11))).issues).toHaveProperty('q');
+    expect((await get('', '%E0%A4%A')).issues).toHaveProperty('q');
+    expect((await get('?q=Kopi')).issues).toHaveProperty('q');
+  });
+
   it('translates every mutation result to HTTP', async () => {
     session.token = (await signInWith({ insights: { edit: true } })).token;
     const send = async (route: ReturnType<typeof answerWith>) => {

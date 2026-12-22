@@ -9,12 +9,14 @@ import {
   clients,
   createQuickLead,
   getClient,
+  getLead,
   getPostgresDb,
   leadActivities,
   leads,
   leadSourceFunnel,
   LIST_LIMIT,
   listLeads,
+  listPeople,
   saveClient,
   updateLead,
 } from '../../index';
@@ -442,6 +444,45 @@ describe.skipIf(!databaseUrl)('leads', () => {
       'contact.create false',
       'lead.create true',
       'lead.update true',
+    ]);
+  });
+
+  describe('getLead', () => {
+    it('gives one lead with its client, the primary contact and its own activities, the newest first', async () => {
+      const lead = await addLead();
+      await addContact(lead.clientId, { name: 'Sari Contoh', email: 'sari@contoh.test' });
+      const other = await addLead({ clientId: lead.clientId, need: 'Lain' });
+      const record = (leadId: string, happenedOn: string, summary: string) =>
+        done(addLeadActivity(leadId, { happenedOn, channel: 'telepon', summary }, state.actor, op()));
+      await record(lead.id, '2026-11-01', 'Lama');
+      await record(lead.id, '2026-11-05', 'Baru');
+      await record(other.id, '2026-11-09', 'Bukan ini');
+
+      const found = await getLead(lead.id);
+      expect(found).toMatchObject({
+        id: lead.id,
+        title: lead.title,
+        revision: lead.revision,
+        clientName: 'PT Contoh Satu',
+        contact: { name: 'PT Contoh Satu', email: null, whatsappDigits: '6281234567890' },
+      });
+      expect(found!.activities.map(({ summary }) => summary)).toEqual(['Baru', 'Lama']);
+    });
+
+    it('has no contact when the client has none, and is null for an unknown or malformed id', async () => {
+      const client = await addClient();
+      const lead = await addLead({ clientId: client.id });
+      expect(await getLead(lead.id)).toMatchObject({ contact: null, activities: [] });
+      expect(await getLead(crypto.randomUUID())).toBeNull();
+      expect(await getLead('bukan-uuid')).toBeNull();
+    });
+  });
+
+  it('listPeople names everyone who can own a record, and says who no longer can', async () => {
+    expect(await listPeople()).toEqual([
+      { id: state.other.userId, name: 'dua', active: true },
+      { id: state.actor.userId, name: 'satu', active: true },
+      { id: state.disabledId, name: 'tiga', active: false },
     ]);
   });
 });
