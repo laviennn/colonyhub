@@ -2,6 +2,10 @@
 -- mutation log, audit, stored files, worker runs, and row level security on every table.
 -- Additive only: the deployed code keeps working on this schema.
 
+-- Changing a table waits for the queries using it, and every later query waits behind that. Give up
+-- after three seconds instead: the whole file rolls back and can be run again.
+SET LOCAL lock_timeout = '3s';
+
 ALTER TABLE "users"
   ADD COLUMN IF NOT EXISTS "status" text NOT NULL DEFAULT 'active'
     CONSTRAINT "users_status_check" CHECK ("status" IN ('active', 'disabled')),

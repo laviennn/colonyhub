@@ -85,6 +85,19 @@ describe.skipIf(!databaseUrl)('migration 0005', () => {
     ]);
   });
 
+  it('gives up quickly when a table is in use, and can be run again', async () => {
+    await migrateTo0004();
+    await sql.begin(async (tx) => {
+      await tx`SELECT count(*) FROM users`;
+      const started = Date.now();
+      await expect(runMigrations({ databaseUrl, dir: MIGRATIONS_DIR })).rejects.toThrow(/lock timeout/);
+      expect(Date.now() - started).toBeLessThan(5000);
+    });
+    expect((await runMigrations({ databaseUrl, dir: MIGRATIONS_DIR })).applied).toEqual([
+      '0005_business_foundation.sql',
+    ]);
+  }, 15_000);
+
   it('creates every table exactly as schema.ts describes it', async () => {
     await runMigrations({ databaseUrl, dir: MIGRATIONS_DIR });
     const rows = await sql<{ table_name: string; column_name: string; is_nullable: string }[]>`

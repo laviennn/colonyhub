@@ -341,21 +341,39 @@ export async function revokeSession(sessionId: string, ownerUserId: string): Pro
   return true;
 }
 
-/** Returns how many live sessions ended; expired ones are removed without being counted. */
-export async function revokeAllSessions(userId: string, exceptToken?: string): Promise<number> {
+/**
+ * Returns how many live sessions ended; expired ones are removed without being counted. Pass
+ * `actorEmail` when an administrator does this to an account, so it is audited.
+ */
+export async function revokeAllSessions(
+  userId: string,
+  exceptToken?: string,
+  actorEmail?: string,
+): Promise<number> {
   if (hasDatabaseUrl()) {
     if (!isUuid(userId)) return 0;
     const now = new Date();
-    const removed = await getPostgresDb()
-      .delete(sessions)
-      .where(
-        and(
-          eq(sessions.userId, userId),
-          exceptToken ? ne(sessions.tokenHash, hashToken(exceptToken)) : undefined,
-        ),
-      )
-      .returning({ expiresAt: sessions.expiresAt });
-    return removed.filter((s) => s.expiresAt > now).length;
+    return getPostgresDb().transaction(async (tx) => {
+      const removed = await tx
+        .delete(sessions)
+        .where(
+          and(
+            eq(sessions.userId, userId),
+            exceptToken ? ne(sessions.tokenHash, hashToken(exceptToken)) : undefined,
+          ),
+        )
+        .returning({ expiresAt: sessions.expiresAt });
+      const count = removed.filter((s) => s.expiresAt > now).length;
+      if (actorEmail && count > 0) {
+        await writeAccountAudit(tx, {
+          actor: { email: actorEmail },
+          action: 'account.sign_out_everywhere',
+          userId,
+          fields: ['sessions'],
+        });
+      }
+      return count;
+    });
   }
   const store = readLocalStore();
   const count = removeLocalSessions(store, userId, exceptToken);

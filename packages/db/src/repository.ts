@@ -24,7 +24,7 @@ import {
   type PublicSettingsPatch,
   type RichTextBlock,
 } from '@colonyhub/content';
-import { hashPassword, hashToken, verifyPassword, type UserRole } from './auth';
+import { hashPassword, hashToken, type UserRole } from './auth';
 import { getPostgresDb, hasDatabaseUrl } from './client';
 import {
   ADMIN_MENUS,
@@ -948,68 +948,6 @@ export async function assignUserRole(
   user.role = role;
   writeLocalStore(store);
   return hydrateLocalUser(store, user);
-}
-
-// Unknown and disabled accounts are checked against this, so a sign-in takes as long for them.
-let decoyHash: string | undefined;
-
-function passwordMatches(
-  password: string,
-  account: { passwordHash: string; status?: UserStatus } | undefined,
-): boolean {
-  if (account && account.status !== 'disabled') return verifyPassword(password, account.passwordHash);
-  verifyPassword(password, (decoyHash ??= hashPassword(crypto.randomUUID())));
-  return false;
-}
-
-export async function authenticateUser(
-  email: string,
-  password: string,
-): Promise<UserRecord | null> {
-  const normalized = email.trim().toLowerCase();
-  if (hasDatabaseUrl()) {
-    const db = getPostgresDb();
-    const rows = await db.select().from(users).where(eq(users.email, normalized)).limit(1);
-    const u = rows[0];
-    if (!passwordMatches(password, u) || !u) return null;
-    return hydratePostgresUser(u);
-  }
-
-  const store = readLocalStore();
-  const u = store.users.find((x) => x.email.toLowerCase() === normalized);
-  if (!passwordMatches(password, u) || !u) return null;
-  return hydrateLocalUser(store, u);
-}
-
-export async function createSession(
-  userId: string,
-  tokenHash: string,
-  ttlDays = 7,
-  deviceLabel: string | null = null,
-): Promise<void> {
-  const now = new Date();
-  const expiresAt = new Date(now.getTime() + ttlDays * 24 * 60 * 60 * 1000);
-  if (hasDatabaseUrl()) {
-    await getPostgresDb().transaction(async (tx) => {
-      await tx.insert(sessions).values({ userId, tokenHash, expiresAt, deviceLabel, lastSeenAt: now });
-      await tx.update(users).set({ lastLoginAt: now }).where(eq(users.id, userId));
-    });
-    return;
-  }
-  const store = readLocalStore();
-  store.sessions = store.sessions.filter((s) => Date.parse(s.expiresAt) > Date.now());
-  store.sessions.push({
-    id: crypto.randomUUID(),
-    userId,
-    tokenHash,
-    expiresAt: expiresAt.toISOString(),
-    createdAt: now.toISOString(),
-    lastSeenAt: now.toISOString(),
-    deviceLabel,
-  });
-  const user = store.users.find((u) => u.id === userId);
-  if (user) user.lastLoginAt = now.toISOString();
-  writeLocalStore(store);
 }
 
 const LAST_SEEN_INTERVAL_MS = 5 * 60 * 1000;

@@ -10,13 +10,13 @@ import {
   businessAudit,
   changeOwnPassword,
   consumeRateLimit,
-  createSession,
   createUserAccount,
   describeDevice,
   generateSessionToken,
   getPostgresDb,
   getSessionUser,
   hashPassword,
+  hashToken,
   listRoles,
   listSessions,
   listUsers,
@@ -25,11 +25,13 @@ import {
   revokeSession,
   sessions,
   setUserStatus,
+  signIn,
   users,
   type UserRecord,
 } from '../index';
 import { resetBusinessTestDatabase } from '../business/testing';
 import { runSeed } from '../seed';
+import { openSession, verifyCredentials } from '../sign-in';
 
 const ADMIN = { email: 'admin@colonyhub.local', password: 'colonyhub-admin-dev' };
 const EDITOR = { email: 'editor@colonyhub.local', password: 'colonyhub-editor-dev' };
@@ -43,9 +45,17 @@ async function findUser(email: string): Promise<UserRecord> {
   return (await listUsers()).find((user) => user.email === email)!;
 }
 
-async function signIn(userId: string, deviceLabel?: string): Promise<string> {
+async function storedHash(userId: string): Promise<string> {
+  if (!process.env.DATABASE_URL) return readStore().users.find((u) => u.id === userId)!.passwordHash as string;
+  const [row] = await getPostgresDb().select().from(users).where(eq(users.id, userId));
+  return row!.passwordHash;
+}
+
+/** A session for an account whose password the test does not need to know. */
+async function startSession(userId: string, deviceLabel: string | null = null, ttlDays = 7): Promise<string> {
   const { raw, hash } = generateSessionToken();
-  await createSession(userId, hash, 7, deviceLabel);
+  const verified = { userId, passwordHash: await storedHash(userId) };
+  expect(await openSession(verified, { tokenHash: hash, ttlDays, deviceLabel })).not.toBeNull();
   return raw;
 }
 
@@ -105,8 +115,8 @@ function contractSuite(label: string, setup: () => Promise<void>, teardown: () =
 
     it('changing the password keeps the current session and ends the others', async () => {
       const { user, temporaryPassword } = await addAccount('sari');
-      const [current, second, third] = [await signIn(user.id), await signIn(user.id), await signIn(user.id)];
-      const other = await signIn((await findUser(EDITOR.email)).id);
+      const [current, second, third] = [await startSession(user.id), await startSession(user.id), await startSession(user.id)];
+      const other = await startSession((await findUser(EDITOR.email)).id);
 
       expect(
         await changeOwnPassword({
@@ -127,7 +137,7 @@ function contractSuite(label: string, setup: () => Promise<void>, teardown: () =
 
     it('refuses wrong, weak and unchanged passwords without changing anything', async () => {
       const { user, temporaryPassword } = await addAccount('budi.santoso');
-      const token = await signIn(user.id);
+      const token = await startSession(user.id);
       const change = (newPassword: string, currentPassword = temporaryPassword) =>
         changeOwnPassword({ userId: user.id, currentPassword, newPassword, currentToken: token });
 
@@ -149,7 +159,7 @@ function contractSuite(label: string, setup: () => Promise<void>, teardown: () =
 
     it('a reset replaces the password, forces a change and ends every session', async () => {
       const editor = await findUser(EDITOR.email);
-      const token = await signIn(editor.id);
+      const token = await startSession(editor.id);
       const reset = await resetUserPassword(editor.id, ADMIN.email);
       if (!reset.ok) throw new Error(reset.reason);
 
@@ -164,24 +174,86 @@ function contractSuite(label: string, setup: () => Promise<void>, teardown: () =
     it('a disabled account loses its sessions and cannot sign in', async () => {
       const admin = await findUser(ADMIN.email);
       const editor = await findUser(EDITOR.email);
-      const token = await signIn(editor.id);
+      const token = await startSession(editor.id);
 
       const disabled = await setUserStatus(editor.id, 'disabled', admin.id);
       expect(disabled).toMatchObject({ ok: true, user: { status: 'disabled' }, temporaryPassword: null });
       expect(await getSessionUser(token)).toBeNull();
       expect(await authenticateUser(EDITOR.email, EDITOR.password)).toBeNull();
       expect(await resetUserPassword(editor.id, ADMIN.email)).toEqual({ ok: false, reason: 'disabled' });
-      // A session created by a sign-in that was already under way stays unusable, also after re-enabling.
-      const late = await signIn(editor.id);
-      expect(await getSessionUser(late)).toBeNull();
 
       const enabled = await setUserStatus(editor.id, 'active', admin.id);
       if (!enabled.ok || !enabled.temporaryPassword) throw new Error('expected a temporary password');
       expect(enabled.user).toMatchObject({ status: 'active', mustChangePassword: true });
       expect(await getSessionUser(token)).toBeNull();
-      expect(await getSessionUser(late)).toBeNull();
       expect(await authenticateUser(EDITOR.email, EDITOR.password)).toBeNull();
       expect((await authenticateUser(EDITOR.email, enabled.temporaryPassword))?.id).toBe(editor.id);
+    });
+
+    it('signs in with a session, and answers null for every reason to refuse', async () => {
+      const attempt = (email: string, password: string) => {
+        const { raw, hash } = generateSessionToken();
+        return signIn({ email, password, tokenHash: hash, ttlDays: 7, deviceLabel: 'Chrome on macOS' }).then(
+          (user) => ({ user, raw }),
+        );
+      };
+      const { user, raw } = await attempt(' Editor@colonyhub.local', EDITOR.password);
+      expect(user).toMatchObject({ email: EDITOR.email });
+      expect(JSON.stringify(user)).not.toContain('scrypt:');
+      expect((await getSessionUser(raw))?.id).toBe(user!.id);
+      expect(await listSessions(user!.id, raw)).toMatchObject([{ deviceLabel: 'Chrome on macOS', current: true }]);
+
+      const refused = [await attempt(EDITOR.email, 'salah'), await attempt('tidak-ada@contoh.test', 'salah')];
+      await setUserStatus(user!.id, 'disabled', (await findUser(ADMIN.email)).id);
+      refused.push(await attempt(EDITOR.email, EDITOR.password));
+      expect(refused.map((r) => r.user)).toEqual([null, null, null]);
+      expect(await listSessions(user!.id, raw)).toEqual([]);
+    });
+
+    it.each([
+      [
+        'a password change',
+        async (editor: UserRecord) => {
+          const changed = await changeOwnPassword({
+            userId: editor.id,
+            currentPassword: EDITOR.password,
+            newPassword: NEW_PASSWORD,
+            currentToken: '',
+          });
+          expect(changed.ok).toBe(true);
+        },
+      ],
+      [
+        'a reset',
+        async (editor: UserRecord) => {
+          expect((await resetUserPassword(editor.id, ADMIN.email)).ok).toBe(true);
+        },
+      ],
+      [
+        'a disable',
+        async (editor: UserRecord) => {
+          const admin = await findUser(ADMIN.email);
+          expect((await setUserStatus(editor.id, 'disabled', admin.id)).ok).toBe(true);
+        },
+      ],
+      [
+        'a disable followed by an enable',
+        async (editor: UserRecord) => {
+          const admin = await findUser(ADMIN.email);
+          await setUserStatus(editor.id, 'disabled', admin.id);
+          expect((await setUserStatus(editor.id, 'active', admin.id)).ok).toBe(true);
+        },
+      ],
+    ])('a sign-in already under way does not survive %s', async (_name, change) => {
+      const editor = await findUser(EDITOR.email);
+      const verified = await verifyCredentials(EDITOR.email, EDITOR.password);
+      expect(verified?.userId).toBe(editor.id);
+      await change(editor);
+
+      const { raw, hash } = generateSessionToken();
+      expect(await openSession(verified!, { tokenHash: hash, ttlDays: 7, deviceLabel: null })).toBeNull();
+      expect(await getSessionUser(raw)).toBeNull();
+      expect(await listSessions(editor.id, raw)).toEqual([]);
     });
 
     it('setting the status an account already has leaves its password alone', async () => {
@@ -236,10 +308,9 @@ function contractSuite(label: string, setup: () => Promise<void>, teardown: () =
     it('lists only live sessions of the account and revokes them one at a time', async () => {
       const editor = await findUser(EDITOR.email);
       const admin = await findUser(ADMIN.email);
-      const phone = await signIn(editor.id, 'Safari on iPhone');
-      const laptop = await signIn(editor.id, 'Chrome on macOS');
-      const { hash } = generateSessionToken();
-      await createSession(editor.id, hash, -1, 'Expired');
+      const phone = await startSession(editor.id, 'Safari on iPhone');
+      const laptop = await startSession(editor.id, 'Chrome on macOS');
+      const hash = hashToken(await startSession(editor.id, 'Expired', -1));
 
       const list = await listSessions(editor.id, laptop);
       expect(list.map((s) => [s.deviceLabel, s.current])).toEqual([
@@ -261,7 +332,7 @@ function contractSuite(label: string, setup: () => Promise<void>, teardown: () =
 
     it('revokes all sessions, or all but the current one', async () => {
       const editor = await findUser(EDITOR.email);
-      const [a, b] = [await signIn(editor.id), await signIn(editor.id)];
+      const [a, b] = [await startSession(editor.id), await startSession(editor.id)];
       expect(await revokeAllSessions(editor.id, a)).toBe(1);
       expect(await getSessionUser(b)).toBeNull();
       expect(await getSessionUser(a)).not.toBeNull();
@@ -314,7 +385,7 @@ describe('accounts in an older local JSON store', () => {
 
   it('reads missing fields as an active account that keeps its password', async () => {
     const editor = await findUser(EDITOR.email);
-    const token = await signIn(editor.id);
+    const token = await startSession(editor.id);
     const store = readStore();
     for (const user of store.users) {
       for (const key of ['status', 'mustChangePassword', 'passwordChangedAt', 'lastLoginAt']) delete user[key];
@@ -355,7 +426,7 @@ describe.skipIf(!pgUrl)('Postgres', () => {
     it('disabling leaves no usable password hash for a deployment that ignores the status', async () => {
       const editor = await findUser(EDITOR.email);
       const admin = await findUser(ADMIN.email);
-      await signIn(editor.id);
+      await startSession(editor.id);
       await setUserStatus(editor.id, 'disabled', admin.id);
       const [row] = await getPostgresDb().select().from(users).where(eq(users.id, editor.id));
       expect(row!.passwordHash).not.toMatch(/^scrypt:/);
@@ -364,7 +435,7 @@ describe.skipIf(!pgUrl)('Postgres', () => {
 
     it('refreshes last_seen_at at most every five minutes', async () => {
       const editor = await findUser(EDITOR.email);
-      const token = await signIn(editor.id);
+      const token = await startSession(editor.id);
       const lastSeen = async () => (await getPostgresDb().select().from(sessions))[0]!.lastSeenAt!.getTime();
       const setLastSeen = (value: Date) => getPostgresDb().update(sessions).set({ lastSeenAt: value });
 
@@ -381,10 +452,13 @@ describe.skipIf(!pgUrl)('Postgres', () => {
     it('audits account changes without passwords', async () => {
       const admin = await findUser(ADMIN.email);
       const { user, temporaryPassword } = await addAccount('tini');
-      const token = await signIn(user.id);
+      const token = await startSession(user.id);
       await changeOwnPassword({ userId: user.id, currentPassword: temporaryPassword, newPassword: NEW_PASSWORD, currentToken: token });
       await assignUserRole(user.id, await roleId('reviewer'), ADMIN.email);
       await resetUserPassword(user.id, ADMIN.email);
+      await startSession(user.id);
+      expect(await revokeAllSessions(user.id, undefined, ADMIN.email)).toBe(1);
+      expect(await revokeAllSessions(user.id, undefined, ADMIN.email)).toBe(0);
       await setUserStatus(user.id, 'disabled', admin.id);
       await setUserStatus(user.id, 'active', admin.id);
 
@@ -394,6 +468,7 @@ describe.skipIf(!pgUrl)('Postgres', () => {
         ['account.change_password', user.email],
         ['account.change_role', ADMIN.email],
         ['account.reset_password', ADMIN.email],
+        ['account.sign_out_everywhere', ADMIN.email],
         ['account.disable', ADMIN.email],
         ['account.enable', ADMIN.email],
       ]);
@@ -402,6 +477,25 @@ describe.skipIf(!pgUrl)('Postgres', () => {
       const text = JSON.stringify(rows);
       expect(text).not.toContain(temporaryPassword);
       expect(text).not.toContain(NEW_PASSWORD);
+    });
+
+    it('a sign-in waits for a password change that has not committed yet, then is refused', async () => {
+      const editor = await findUser(EDITOR.email);
+      const verified = await verifyCredentials(EDITOR.email, EDITOR.password);
+      let opened: ReturnType<typeof openSession> | undefined;
+      let settled = false;
+      await getPostgresDb().transaction(async (tx) => {
+        await tx.update(users).set({ passwordHash: hashPassword(NEW_PASSWORD) }).where(eq(users.id, editor.id));
+        opened = openSession(verified!, {
+          tokenHash: generateSessionToken().hash,
+          ttlDays: 7,
+          deviceLabel: null,
+        }).finally(() => (settled = true));
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        expect(settled).toBe(false);
+      });
+      expect(await opened).toBeNull();
+      expect(await getPostgresDb().select().from(sessions)).toEqual([]);
     });
 
     it('two superadmins resetting each other at the same moment do not deadlock', async () => {

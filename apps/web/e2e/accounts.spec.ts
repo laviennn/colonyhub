@@ -1,3 +1,8 @@
+import { spawn, type ChildProcess } from 'node:child_process';
+import fs from 'node:fs';
+import { createServer, type AddressInfo } from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 
 const CC_URL = `http://127.0.0.1:${process.env.E2E_CC_PORT || '3101'}`;
@@ -132,5 +137,76 @@ test.describe('Admin accounts, passwords and sessions', () => {
     expect([self.status(), (await self.json()).code]).toEqual([409, 'last_superadmin']);
     await admin.dispose();
     await editor.dispose();
+  });
+});
+
+/** The shared server raises the sign-in limits for the other specs, so this one runs its own. */
+test.describe('Default sign-in limits', () => {
+  const dbPath = path.join(os.tmpdir(), `colonyhub-e2e-limits-${process.pid}.json`);
+  let server: ChildProcess;
+  let url = '';
+
+  test.beforeAll(async ({ playwright }) => {
+    const port = await new Promise<number>((resolve) => {
+      const probe = createServer().listen(0, '127.0.0.1', () => {
+        const free = (probe.address() as AddressInfo).port;
+        probe.close(() => resolve(free));
+      });
+    });
+    url = `http://127.0.0.1:${port}`;
+    const env: NodeJS.ProcessEnv = { ...process.env, DATABASE_URL: '', COLONYHUB_LOCAL_DB_PATH: dbPath };
+    delete env.LOGIN_RATE_LIMIT;
+    // Its own process group, so that stopping it also stops the server that pnpm starts.
+    server = spawn(
+      'pnpm',
+      ['--filter', '@colonyhub/command-center', 'exec', 'next', 'start', '--hostname', '127.0.0.1', '--port', `${port}`],
+      { env, detached: true, stdio: 'ignore' },
+    );
+    const request = await playwright.request.newContext();
+    await expect
+      .poll(() => request.get(`${url}/login`).then((res) => res.status(), () => 0), { timeout: 30_000 })
+      .toBe(200);
+    await request.dispose();
+  });
+
+  test.afterAll(() => {
+    if (server?.pid) process.kill(-server.pid, 'SIGTERM');
+    fs.rmSync(dbPath, { force: true });
+  });
+
+  /** Both windows start on a whole minute; do not let one end halfway through a test. */
+  async function awayFromWindowEnd() {
+    const left = 60_000 - (Date.now() % 60_000);
+    if (left < 15_000) await new Promise((resolve) => setTimeout(resolve, left + 100));
+  }
+  const attempt = (request: APIRequestContext, ip: string, email: string, password = 'salah') =>
+    request.post(`${url}/api/auth/login`, { headers: { 'x-forwarded-for': ip }, data: { email, password } });
+
+  test('12 attempts per minute from one address', async ({ request }) => {
+    await awayFromWindowEnd();
+    for (let i = 1; i <= 12; i++) {
+      expect((await attempt(request, '192.0.2.1', `orang-${i}@contoh.test`)).status(), `attempt ${i}`).toBe(401);
+    }
+    const refused = await attempt(request, '192.0.2.1', 'orang-13@contoh.test');
+    expect(refused.status()).toBe(429);
+    const retryAfter = Number(refused.headers()['retry-after']);
+    expect(retryAfter).toBeGreaterThan(0);
+    expect(retryAfter).toBeLessThanOrEqual(60);
+    expect((await attempt(request, '192.0.2.2', 'orang-13@contoh.test')).status()).toBe(401);
+  });
+
+  test('10 attempts per five minutes for one email, from any address', async ({ request }) => {
+    await awayFromWindowEnd();
+    for (let i = 1; i <= 10; i++) {
+      const email = i % 2 ? EDITOR.email : EDITOR.email.toUpperCase();
+      expect((await attempt(request, `198.51.100.${i}`, email)).status(), `attempt ${i}`).toBe(401);
+    }
+    // Also with the right password: otherwise the answer would tell a guesser it was right.
+    const refused = await attempt(request, '198.51.100.11', EDITOR.email, EDITOR.password);
+    expect(refused.status()).toBe(429);
+    // The window is aligned to five minutes, so what is left of it is known.
+    const left = 300 - (Math.floor(Date.now() / 1000) % 300);
+    expect(Math.abs(Number(refused.headers()['retry-after']) - left)).toBeLessThanOrEqual(2);
+    expect((await attempt(request, '198.51.100.11', ADMIN.email, ADMIN.password)).status()).toBe(200);
   });
 });

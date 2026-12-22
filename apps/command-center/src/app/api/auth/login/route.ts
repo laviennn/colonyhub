@@ -1,11 +1,10 @@
 import { NextResponse } from 'next/server';
 import {
-  authenticateUser,
   consumeRateLimit,
-  createSession,
   describeDevice,
   generateSessionToken,
   hashToken,
+  signIn,
 } from '@colonyhub/db';
 import { readJsonBody } from '@/lib/request-guard';
 import { getClientIp, setSessionCookie } from '@/lib/session';
@@ -50,7 +49,14 @@ export async function POST(request: Request) {
   if (emailRefusal) return emailRefusal;
 
   // One message for an unknown email, a wrong password and a disabled account.
-  const user = await authenticateUser(email, password);
+  const { raw, hash } = generateSessionToken();
+  const user = await signIn({
+    email,
+    password,
+    tokenHash: hash,
+    ttlDays: 7,
+    deviceLabel: describeDevice(request.headers.get('user-agent')),
+  });
   if (!user) {
     return NextResponse.json(
       { ok: false, error: 'Invalid email or password.' },
@@ -58,8 +64,6 @@ export async function POST(request: Request) {
     );
   }
 
-  const { raw, hash } = generateSessionToken();
-  await createSession(user.id, hash, 7, describeDevice(request.headers.get('user-agent')));
   await setSessionCookie(raw, 7);
 
   return NextResponse.json({ ok: true, user });

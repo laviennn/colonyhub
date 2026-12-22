@@ -9,5 +9,6 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   if (!guarded.ok) return guarded.response;
   const { id } = await params;
   const except = id === guarded.user.id ? await getSessionToken() : undefined;
-  return NextResponse.json({ ok: true, revokedSessions: await revokeAllSessions(id, except) });
+  const revokedSessions = await revokeAllSessions(id, except, guarded.user.email);
+  return NextResponse.json({ ok: true, revokedSessions });
 }
