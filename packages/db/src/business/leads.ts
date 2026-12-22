@@ -1,0 +1,316 @@
+import { and, arrayContains, asc, count, desc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import {
+  canMoveLead,
+  isClosedLeadStage,
+  LEAD_SOURCES,
+  parseContact,
+  periodRange,
+  todayJakarta,
+  type LeadActivityInput,
+  type LeadPatch,
+  type LeadSource,
+  type LeadStage,
+  type Period,
+  type QuickLeadInput,
+  type UnitSlug,
+} from '@colonyhub/content/business';
+import { isUuid } from '../repository';
+import {
+  changedFields,
+  conflict,
+  invalid,
+  lockEditableClient,
+  NOT_FOUND,
+  recordClientActivity,
+  refuseOwner,
+  type ClientRecord,
+} from './client-lock';
+import type { LeadActivityRecord, LeadRecord } from './clients';
+import { LIST_LIMIT, limitedList, matchesClient, type LimitedList } from './lists';
+import {
+  getBusinessDb,
+  runMutation,
+  writeAudit,
+  type Actor,
+  type BusinessTx,
+  type MutationFailure,
+  type MutationResult,
+} from './runtime';
+import { clientContacts, clients, leadActivities, leads } from './schema';
+
+export type LeadListItem = LeadRecord & { clientName: string };
+
+const isClosed = inArray(leads.stage, ['menang', 'kalah']);
+
+/** Open leads first, the nearest follow-up on top, then the closed ones from the newest. */
+export async function listLeads(
+  filter: { stage?: LeadStage; source?: LeadSource; unit?: UnitSlug; ownerId?: string; q?: string } = {},
+): Promise<LimitedList<LeadListItem>> {
+  const { stage, source, unit, ownerId, q } = filter;
+  const rows = await getBusinessDb()
+    .select({ lead: leads, clientName: clients.name })
+    .from(leads)
+    .innerJoin(clients, eq(clients.id, leads.clientId))
+    .where(
+      and(
+        isNull(clients.anonymizedAt),
+        stage ? eq(leads.stage, stage) : undefined,
+        source ? eq(leads.source, source) : undefined,
+        unit ? arrayContains(leads.units, [unit]) : undefined,
+        ownerId ? eq(leads.ownerId, ownerId) : undefined,
+        matchesClient(q),
+      ),
+    )
+    .orderBy(isClosed, desc(leads.closedAt), asc(leads.nextActionOn), desc(leads.receivedOn), asc(leads.id))
+    .limit(LIST_LIMIT + 1);
+  return limitedList(rows.map(({ lead, clientName }) => ({ ...lead, clientName })));
+}
+
+/**
+ * How far the leads received in these months came, for every source, also those without leads. A won
+ * lead counts in every step, even when it skipped some. A lost lead counts only as received: how far
+ * it came is not stored, and counting it in a step it may never have reached would be a guess.
+ */
+export async function leadSourceFunnel(range: {
+  from: Period;
+  to: Period;
+}): Promise<{ source: LeadSource; masuk: number; konsultasi: number; proposal: number; menang: number }[]> {
+  const reached = (...stages: LeadStage[]) =>
+    sql<number>`count(*) filter (where ${inArray(leads.stage, stages)})`.mapWith(Number);
+  const rows = await getBusinessDb()
+    .select({
+      source: leads.source,
+      masuk: count(),
+      konsultasi: reached('konsultasi', 'proposal', 'menang'),
+      proposal: reached('proposal', 'menang'),
+      menang: reached('menang'),
+    })
+    .from(leads)
+    .where(
+      and(gte(leads.receivedOn, periodRange(range.from).start), lte(leads.receivedOn, periodRange(range.to).end)),
+    )
+    .groupBy(leads.source);
+  return LEAD_SOURCES.map(
+    (source) =>
+      rows.find((row) => row.source === source) ?? { source, masuk: 0, konsultasi: 0, proposal: 0, menang: 0 },
+  );
+}
+
+async function findLead(tx: Pick<BusinessTx, 'select'>, id: string): Promise<LeadRecord | null> {
+  const [lead] = await tx.select().from(leads).where(eq(leads.id, id));
+  return lead ?? null;
+}
+
+/** The lead and its client, both locked, the client first. A lead never moves to another client. */
+async function lockEditableLead(
+  tx: BusinessTx,
+  id: string,
+): Promise<{ client: ClientRecord; lead: LeadRecord } | MutationFailure> {
+  const found = isUuid(id) ? await findLead(tx, id) : null;
+  if (!found) return NOT_FOUND;
+  const client = await lockEditableClient(tx, found.clientId);
+  if ('ok' in client) return client;
+  const [lead] = await tx.select().from(leads).where(eq(leads.id, id)).for('no key update');
+  return lead ? { client, lead } : NOT_FOUND;
+}
+
+/**
+ * Stores a lead and, without `clientId`, the client and its primary contact. With `clientId` only the
+ * lead is added: `clientName` and `contact` are not stored, whatever they say.
+ */
+export async function createQuickLead(
+  input: QuickLeadInput,
+  actor: Actor,
+  operationId: string,
+): Promise<MutationResult<LeadRecord>> {
+  const { source, sourceDetail, units, need, nextActionOn } = input;
+  return runMutation({
+    actor,
+    operationId,
+    kind: 'lead.create',
+    input,
+    run: async (tx) => {
+      const today = todayJakarta();
+      let clientId = input.clientId;
+      if (clientId !== undefined) {
+        const client = await lockEditableClient(tx, clientId);
+        if ('ok' in client) return client;
+        await recordClientActivity(tx, clientId, today);
+      } else {
+        const contact = parseContact(input.contact);
+        if (!contact) return invalid('invalid_contact', 'Isi satu alamat email atau satu nomor WhatsApp.');
+        const [client] = await tx
+          .insert(clients)
+          .values({
+            name: input.clientName,
+            kind: 'perusahaan',
+            firstSource: source,
+            firstSourceDetail: sourceDetail,
+            lastActivityOn: today,
+          })
+          .returning({ id: clients.id });
+        clientId = client!.id;
+        const [primary] = await tx
+          .insert(clientContacts)
+          .values({ clientId, name: input.clientName, isPrimary: true, ...contact })
+          .returning({ id: clientContacts.id });
+        await writeAudit(tx, { actor, action: 'client.create', entityType: 'client', entityId: clientId });
+        await writeAudit(tx, { actor, action: 'contact.create', entityType: 'contact', entityId: primary!.id });
+      }
+      const [lead] = await tx
+        .insert(leads)
+        .values({ clientId, title: need, source, sourceDetail, units, receivedOn: today, nextActionOn })
+        .returning({ id: leads.id });
+      await writeAudit(tx, { actor, action: 'lead.create', entityType: 'lead', entityId: lead!.id });
+      return { entityId: lead!.id };
+    },
+    load: findLead,
+  });
+}
+
+/**
+ * What keeps someone a client when a won lead is opened again. One true answer is enough. Phase 4 adds
+ * "has a project" and phase 5 "has an issued invoice".
+ */
+const STAYS_CLIENT: readonly ((tx: BusinessTx, clientId: string) => Promise<boolean>)[] = [
+  async (tx, clientId) => {
+    const won = await tx
+      .select({ id: leads.id })
+      .from(leads)
+      .where(and(eq(leads.clientId, clientId), eq(leads.stage, 'menang')))
+      .limit(1);
+    return won.length > 0;
+  },
+];
+
+/** Call it after the lead has moved. A client that someone archived stays archived until it wins again. */
+async function followLeadStage(
+  tx: BusinessTx,
+  client: ClientRecord,
+  move: { from: LeadStage; to: LeadStage },
+  actor: Actor,
+): Promise<void> {
+  await recordClientActivity(tx, client.id, todayJakarta());
+  let stage = client.stage;
+  if (move.to === 'menang') {
+    stage = 'klien';
+  } else if (move.from === 'menang' && stage === 'klien') {
+    let stays = false;
+    for (const check of STAYS_CLIENT) stays ||= await check(tx, client.id);
+    if (!stays) stage = 'prospek';
+  }
+  if (stage === client.stage) return;
+  // The revision moves only here: an open client form would otherwise put the old stage back.
+  await tx.update(clients).set({ stage, revision: client.revision + 1 }).where(eq(clients.id, client.id));
+  await writeAudit(tx, {
+    actor,
+    action: 'client.update',
+    entityType: 'client',
+    entityId: client.id,
+    fields: ['stage'],
+  });
+}
+
+export async function updateLead(
+  id: string,
+  patch: LeadPatch,
+  expectedRevision: number,
+  actor: Actor,
+  operationId: string,
+): Promise<MutationResult<LeadRecord>> {
+  return runMutation({
+    actor,
+    operationId,
+    kind: 'lead.update',
+    input: { id, patch, expectedRevision },
+    run: async (tx) => {
+      const locked = await lockEditableLead(tx, id);
+      if ('ok' in locked) return locked;
+      const { client, lead } = locked;
+      if (lead.revision !== expectedRevision) return conflict(lead.revision);
+
+      const stage = patch.stage ?? lead.stage;
+      const isMoving = stage !== lead.stage;
+      if (isMoving && !canMoveLead(lead.stage, stage)) {
+        return invalid('invalid_stage_move', 'Prospek yang sudah ditutup hanya bisa dibuka lagi ke Dihubungi.');
+      }
+      if (stage !== 'kalah' && patch.lostReason !== undefined) {
+        return invalid('lost_reason_not_allowed', 'Alasan kalah hanya untuk prospek yang kalah.');
+      }
+      const lostReason = stage === 'kalah' ? (patch.lostReason ?? lead.lostReason) : null;
+      if (stage === 'kalah' && !lostReason) {
+        return invalid('lost_reason_required', 'Tulis alasan prospek ini kalah.');
+      }
+      if (patch.ownerId && patch.ownerId !== lead.ownerId) {
+        const refusal = await refuseOwner(tx, patch.ownerId);
+        if (refusal) return refusal;
+      }
+
+      const values = {
+        title: patch.title,
+        source: patch.source,
+        sourceDetail: patch.sourceDetail,
+        units: patch.units,
+        stage,
+        receivedOn: patch.receivedOn,
+        nextAction: patch.nextAction,
+        nextActionOn: patch.nextActionOn,
+        ownerId: patch.ownerId,
+        lostReason,
+      };
+      let { closedAt } = lead;
+      if (isMoving) closedAt = isClosedLeadStage(stage) ? new Date() : null;
+      await tx
+        .update(leads)
+        .set({ ...values, closedAt, revision: lead.revision + 1, updatedAt: new Date() })
+        .where(eq(leads.id, id));
+      await writeAudit(tx, {
+        actor,
+        action: 'lead.update',
+        entityType: 'lead',
+        entityId: id,
+        fields: changedFields(lead, values),
+      });
+      if (isMoving) await followLeadStage(tx, client, { from: lead.stage, to: stage }, actor);
+      return { entityId: id };
+    },
+    load: findLead,
+  });
+}
+
+/** Leaves the revision of the lead alone, so writing down a call never blocks someone's open form. */
+export async function addLeadActivity(
+  leadId: string,
+  input: LeadActivityInput,
+  actor: Actor,
+  operationId: string,
+): Promise<MutationResult<LeadActivityRecord>> {
+  const { happenedOn, channel, summary } = input;
+  const createdBy = actor.userId;
+  if (!createdBy) throw new Error('Only a signed-in user can record an activity.');
+  return runMutation({
+    actor,
+    operationId,
+    kind: 'lead.activity',
+    input: { leadId, ...input },
+    run: async (tx) => {
+      const locked = await lockEditableLead(tx, leadId);
+      if ('ok' in locked) return locked;
+      // A date in the future would also keep the personal data longer than promised.
+      if (happenedOn > todayJakarta()) {
+        return invalid('date_in_future', 'Tanggal aktivitas paling lambat hari ini. Rencana ditulis di tindak lanjut.');
+      }
+      const [activity] = await tx
+        .insert(leadActivities)
+        .values({ leadId, happenedOn, channel, summary, createdBy })
+        .returning({ id: leadActivities.id });
+      await recordClientActivity(tx, locked.client.id, happenedOn);
+      await writeAudit(tx, { actor, action: 'lead.activity', entityType: 'lead', entityId: leadId });
+      return { entityId: activity!.id };
+    },
+    load: async (tx, id) => {
+      const [activity] = await tx.select().from(leadActivities).where(eq(leadActivities.id, id));
+      return activity ?? null;
+    },
+  });
+}
