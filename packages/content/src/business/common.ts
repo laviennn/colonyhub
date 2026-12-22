@@ -1,0 +1,115 @@
+import { z } from 'zod';
+
+/** A business date as `YYYY-MM-DD`, in Jakarta time. */
+export type IsoDate = string;
+/** A calendar month as `YYYY-MM`. */
+export type Period = string;
+
+const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+const ISO_DATE_RE = /^\d{4}-(0[1-9]|1[0-2])-\d{2}$/;
+// Western Indonesia Time has no daylight saving.
+const JAKARTA_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+function daysInMonth(period: Period): number {
+  const [year, month] = period.split('-').map(Number) as [number, number];
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+function isPeriod(value: string): boolean {
+  return PERIOD_RE.test(value);
+}
+
+function isIsoDate(value: string): boolean {
+  if (!ISO_DATE_RE.test(value)) return false;
+  const day = Number(value.slice(8));
+  return day >= 1 && day <= daysInMonth(value.slice(0, 7));
+}
+
+function assertPeriod(period: Period): void {
+  if (!isPeriod(period)) throw new RangeError('Expected a month as YYYY-MM.');
+}
+
+function assertIsoDate(date: IsoDate): void {
+  if (!isIsoDate(date)) throw new RangeError('Expected a date as YYYY-MM-DD.');
+}
+
+export const isoDateSchema: z.ZodType<IsoDate> = z.string().refine(isIsoDate, 'Tanggal tidak valid.');
+export const periodSchema: z.ZodType<Period> = z.string().refine(isPeriod, 'Bulan tidak valid.');
+
+export function todayJakarta(now: Date = new Date()): IsoDate {
+  return new Date(now.getTime() + JAKARTA_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+export function periodOf(date: IsoDate): Period {
+  assertIsoDate(date);
+  return date.slice(0, 7);
+}
+
+export function shiftPeriod(period: Period, months: number): Period {
+  assertPeriod(period);
+  const [year, month] = period.split('-').map(Number) as [number, number];
+  return new Date(Date.UTC(year, month - 1 + months, 1)).toISOString().slice(0, 7);
+}
+
+export function periodRange(period: Period): { start: IsoDate; end: IsoDate } {
+  return { start: clampDay(period, 1), end: clampDay(period, 31) };
+}
+
+/** That day of the month, or the last day when the month is shorter. */
+export function clampDay(period: Period, day: number): IsoDate {
+  assertPeriod(period);
+  const clamped = Math.min(Math.max(day, 1), daysInMonth(period));
+  return `${period}-${String(clamped).padStart(2, '0')}`;
+}
+
+/** The last millisecond of that day in Jakarta. */
+export function endOfDayJakarta(date: IsoDate): Date {
+  assertIsoDate(date);
+  return new Date(`${date}T23:59:59.999+07:00`);
+}
+
+/** The service slugs of the public site. */
+export const UNIT_SLUGS = [
+  'strategy',
+  'creative',
+  'web-development',
+  'growth',
+  'social',
+  'data-analytics',
+] as const;
+export type UnitSlug = (typeof UNIT_SLUGS)[number];
+
+export type Model = 'seed' | 'grow' | 'scale';
+
+/** Which units each model involves, as the public site describes them. */
+export const MODEL_UNITS: Record<Model, readonly UnitSlug[]> = {
+  seed: ['strategy', 'creative', 'web-development'],
+  grow: ['growth', 'social', 'data-analytics'],
+  scale: UNIT_SLUGS,
+};
+
+/** Where a lead came from. WhatsApp and email are channels, recorded on the activity instead. */
+export const LEAD_SOURCES = ['instagram', 'artikel', 'iklan', 'referensi', 'pencarian', 'lainnya'] as const;
+export type LeadSource = (typeof LEAD_SOURCES)[number];
+
+function isPlainHttpsUrl(value: string): boolean {
+  // The URL parser drops line breaks and repairs missing slashes, so check the text itself first.
+  if (!/^https:\/\/[^\s/]/i.test(value) || /[\s\u0000-\u001f\u007f]/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
+export const httpsUrlSchema: z.ZodType<string> = z
+  .string()
+  .trim()
+  .max(2048, 'Tautan paling panjang 2.048 karakter.')
+  .refine(isPlainHttpsUrl, 'Tautan harus diawali https:// dan tidak memuat nama pengguna atau kata sandi.');
+
+/** Made by the client once per intent and sent again on a retry, so a repeat has no second effect. */
+export const operationIdSchema: z.ZodType<string> = z
+  .string()
+  .refine((value) => /^[A-Za-z0-9_-]{8,80}$/.test(value), 'Kode operasi tidak valid.');

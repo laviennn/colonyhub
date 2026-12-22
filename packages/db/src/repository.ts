@@ -25,6 +25,7 @@ import {
   type RichTextBlock,
 } from '@colonyhub/content';
 import { hashPassword, hashToken, type UserRole } from './auth';
+import { writeAudit } from './business/runtime';
 import { getPostgresDb, hasDatabaseUrl } from './client';
 import {
   ADMIN_MENUS,
@@ -39,7 +40,6 @@ import {
   articleSnapshots,
   articles,
   authors,
-  businessAudit,
   categories,
   inquiries,
   roleMenuPermissions,
@@ -889,15 +889,16 @@ export async function writeAccountAudit(
     .select({ id: users.id, email: users.email })
     .from(users)
     .where('id' in actor ? eq(users.id, actor.id) : eq(users.email, actor.email));
-  await tx.insert(businessAudit).values({
-    actorId: row?.id ?? null,
-    actorLabel: row?.email ?? ('email' in actor ? actor.email : actor.id),
+  await writeAudit(tx, {
+    actor: {
+      userId: row?.id ?? null,
+      label: row?.email ?? ('email' in actor ? actor.email : actor.id),
+      correlationId: crypto.randomUUID(),
+    },
     action: entry.action,
     entityType: 'user',
     entityId: entry.userId,
     fields: entry.fields,
-    result: 'ok',
-    correlationId: crypto.randomUUID(),
   });
 }
 

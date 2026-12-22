@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getCmsArticleById, signPreviewToken } from '@colonyhub/db';
+import { getCmsArticleById, hasMenuPermission, signPreviewToken } from '@colonyhub/db';
 import { getPublicWebUrl } from '@/lib/revalidate-web';
 import { requireApiUser } from '@/lib/session';
 
@@ -9,6 +9,9 @@ export async function POST(
 ) {
   const session = await requireApiUser();
   if (!session.ok) return session.response;
+  if (!hasMenuPermission(session.user, 'insights', 'view')) {
+    return NextResponse.json({ ok: false, error: 'Forbidden: missing insights:view permission.' }, { status: 403 });
+  }
 
   const { id } = await params;
   const article = await getCmsArticleById(id);

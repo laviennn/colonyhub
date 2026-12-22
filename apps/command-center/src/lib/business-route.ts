@@ -1,0 +1,261 @@
+import crypto from 'node:crypto';
+import { NextResponse } from 'next/server';
+import { z } from '@colonyhub/content/business';
+import {
+  BusinessStoreUnavailableError,
+  consumeRateLimit,
+  getBusinessDb,
+  hasDatabaseUrl,
+  hasMenuPermission,
+  isBusinessSuiteEnabled,
+  isUuid,
+  writeAudit,
+  type Actor,
+  type MenuAction,
+  type MenuKey,
+  type MutationFailure,
+  type UserRecord,
+} from '@colonyhub/db';
+import { isSameOriginMutation, readBodyBytes, readJsonBody } from '@/lib/request-guard';
+import { requireApiUser } from '@/lib/session';
+
+const DEFAULT_MAX_BYTES = 64 * 1024;
+const MUTATIONS_PER_MINUTE = 60;
+
+export type Access = { menu: MenuKey; action: MenuAction };
+
+type RouteParams = Record<string, string>;
+
+export type BusinessContext<S extends z.ZodTypeAny> = {
+  request: Request;
+  params: RouteParams;
+  /** The parsed body, or the parsed query for GET. Undefined when the route has no schema. */
+  input: z.output<S>;
+  user: UserRecord;
+  /** Pass this to the write functions of packages/db. */
+  actor: Actor;
+  can: (menu: MenuKey, action: MenuAction) => boolean;
+};
+
+/**
+ * What a handler returns: a mutation result as it is, `{ ok: true, value }` for a read, or a Response
+ * for anything that is not JSON.
+ */
+export type BusinessResult =
+  | { ok: true; value: unknown; replayed?: boolean; status?: 200 | 201 }
+  | MutationFailure
+  | Response;
+
+export type BusinessHandler<S extends z.ZodTypeAny> = (context: BusinessContext<S>) => Promise<BusinessResult>;
+
+export type RouteHandler = (request: Request, context: { params: Promise<RouteParams> }) => Promise<Response>;
+
+type BusinessRouteOptions<S extends z.ZodTypeAny> = (
+  | Access
+  | { authorize: (input: { params: RouteParams }) => Promise<Access | null> }
+) & {
+  also?: Access[];
+  schema?: S;
+  maxBytes?: number;
+  handler: BusinessHandler<S>;
+};
+
+/** Business answers may hold client data, so no cache may keep one. */
+function answer(status: number, body: Record<string, unknown>): NextResponse {
+  return NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
+}
+
+export function refuse(
+  status: number,
+  code: string,
+  error: string,
+  extra: Record<string, unknown> = {},
+): NextResponse {
+  return answer(status, { ok: false, code, error, ...extra });
+}
+
+/**
+ * The only way to build a business API route; route-coverage.test.ts fails on any other export. It
+ * refuses in a fixed order, and the handler only runs when every check passed.
+ */
+export function businessRoute<S extends z.ZodTypeAny = z.ZodUndefined>(
+  options: BusinessRouteOptions<S>,
+): RouteHandler {
+  return async (request, context) => {
+    if (!isBusinessSuiteEnabled()) return refuse(404, 'not_found', 'Tidak ditemukan.');
+    const correlationId = crypto.randomUUID();
+    try {
+      return await guardAndHandle(options, request, (await context.params) ?? {}, correlationId);
+    } catch (error) {
+      if (error instanceof BusinessStoreUnavailableError) {
+        return refuse(503, 'database_required', 'Butuh database. Bagian ini belum terhubung ke PostgreSQL.');
+      }
+      logFailure(request, correlationId, error);
+      return refuse(500, 'unexpected', 'Terjadi galat di server. Coba lagi, atau sebutkan kode ini saat melapor.', {
+        correlationId,
+      });
+    }
+  };
+}
+
+async function guardAndHandle<S extends z.ZodTypeAny>(
+  options: BusinessRouteOptions<S>,
+  request: Request,
+  params: RouteParams,
+  correlationId: string,
+): Promise<Response> {
+  const isMutation = request.method !== 'GET' && request.method !== 'HEAD';
+
+  // The temporary password is checked further down, so a missing permission is always audited.
+  const session = await requireApiUser({ allowPasswordChange: true });
+  if (!session.ok) return refuse(401, 'session_required', 'Sesi Anda sudah berakhir. Masuk lagi.');
+  const { user } = session;
+  const actor: Actor = { userId: user.id, label: user.email, correlationId };
+
+  if (isMutation && !isSameOriginMutation(request)) {
+    return refuse(403, 'foreign_origin', 'Permintaan dari situs lain ditolak.');
+  }
+
+  const access = 'authorize' in options ? await options.authorize({ params }) : options;
+  if (!access) return refuse(404, 'not_found', 'Data tidak ditemukan.');
+  const missing = [access, ...(options.also ?? [])].filter(
+    ({ menu, action }) => !hasMenuPermission(user, menu, action),
+  );
+  if (missing.length > 0) {
+    await recordDenied(actor, missing, params);
+    return refuse(403, 'forbidden', 'Peran Anda belum punya izin untuk ini.');
+  }
+
+  if (user.mustChangePassword) {
+    return refuse(403, 'password_change_required', 'Ganti kata sandi sementara Anda di halaman Account dulu.');
+  }
+
+  if (isMutation) {
+    const rate = await consumeRateLimit(`business:${user.id}`, MUTATIONS_PER_MINUTE, 60);
+    if (!rate.allowed) {
+      const response = refuse(429, 'too_many_requests', 'Terlalu banyak perubahan. Tunggu sebentar, lalu coba lagi.');
+      response.headers.set('Retry-After', String(rate.retryAfterSeconds));
+      return response;
+    }
+  }
+
+  const received = await readInput(options, request, isMutation);
+  if (received instanceof Response) return received;
+
+  if (!hasDatabaseUrl()) throw new BusinessStoreUnavailableError();
+  const result = await options.handler({
+    ...received,
+    params,
+    user,
+    actor,
+    can: (menu, action) => hasMenuPermission(user, menu, action),
+  });
+  return toResponse(result);
+}
+
+async function readInput<S extends z.ZodTypeAny>(
+  { schema, maxBytes = DEFAULT_MAX_BYTES }: { schema?: S; maxBytes?: number },
+  request: Request,
+  isMutation: boolean,
+): Promise<Response | { request: Request; input: z.output<S> }> {
+  const tooLarge = () => refuse(413, 'body_too_large', 'Data yang dikirim terlalu besar.');
+
+  if (!schema) {
+    if (!isMutation || !request.body) return { request, input: undefined };
+    const body = await readBodyBytes(request, maxBytes);
+    if (!body) return tooLarge();
+    const { url, method, headers, signal } = request;
+    return { request: new Request(url, { method, headers, signal, body }), input: undefined };
+  }
+
+  let value: unknown;
+  if (isMutation) {
+    const body = await readJsonBody(request, maxBytes);
+    if (!body.ok) {
+      return body.status === 413 ? tooLarge() : refuse(400, 'invalid_json', 'Data yang dikirim tidak terbaca.');
+    }
+    value = body.value;
+  } else {
+    value = Object.fromEntries(new URL(request.url).searchParams);
+  }
+  const parsed = await schema.safeParseAsync(value, { errorMap: defaultMessage });
+  if (!parsed.success) {
+    return refuse(400, 'invalid_input', 'Periksa lagi isian yang ditandai.', { issues: issuesByField(parsed.error) });
+  }
+  return { request, input: parsed.data };
+}
+
+/** For checks whose schema has no message of its own: Zod's are in English, these screens are not. */
+const defaultMessage: z.ZodErrorMap = (issue, context) => {
+  // This map runs last, so a schema's own message arrives here as the default.
+  if (context.defaultError !== z.defaultErrorMap(issue, context).message) return { message: context.defaultError };
+  const isEmpty =
+    (issue.code === 'invalid_type' && (issue.received === 'undefined' || issue.received === 'null')) ||
+    (issue.code === 'too_small' && issue.type !== 'number' && issue.minimum === 1);
+  return { message: isEmpty ? 'Wajib diisi.' : 'Isian ini tidak valid.' };
+};
+
+/** `{ 'lines.0.amount': message }`, with the first message of each field. `_` is the whole form. */
+function issuesByField(error: z.ZodError): Record<string, string> {
+  const issues = new Map<string, string>();
+  const add = (path: (string | number)[], message: string) => {
+    const field = path.join('.') || '_';
+    if (!issues.has(field)) issues.set(field, message);
+  };
+  for (const issue of error.issues) {
+    if (issue.code === 'unrecognized_keys') {
+      for (const key of issue.keys) add([...issue.path, key], 'Isian ini tidak dikenal.');
+    } else {
+      add(issue.path, issue.message);
+    }
+  }
+  return Object.fromEntries(issues);
+}
+
+function toResponse(result: BusinessResult): Response {
+  if (result instanceof Response) return result;
+  if (result.ok) {
+    const { value, replayed, status = 200 } = result;
+    return answer(status, { ok: true, value, ...(replayed === undefined ? {} : { replayed }) });
+  }
+  switch (result.reason) {
+    case 'conflict':
+      return refuse(409, 'conflict', 'Data ini baru saja diubah orang lain.', {
+        currentRevision: result.currentRevision,
+      });
+    case 'not_found':
+      return refuse(404, 'not_found', 'Data tidak ditemukan.');
+    case 'invalid':
+      return refuse(422, result.code, result.message);
+  }
+}
+
+async function recordDenied(actor: Actor, missing: Access[], params: RouteParams): Promise<void> {
+  if (!hasDatabaseUrl()) return;
+  await getBusinessDb().transaction((tx) =>
+    writeAudit(tx, {
+      actor,
+      action: 'access.denied',
+      entityType: missing[0]!.menu,
+      // Any text can stand in the address, so only a real id is kept.
+      entityId: params.id && isUuid(params.id) ? params.id : null,
+      fields: missing.map(({ menu, action }) => `${menu}:${action}`),
+      result: 'denied',
+    }),
+  );
+}
+
+/** Error messages can repeat what someone typed, so the log only gets codes, names and positions. */
+function logFailure(request: Request, correlationId: string, error: unknown): void {
+  const details: Record<string, unknown> = {
+    correlationId,
+    method: request.method,
+    path: new URL(request.url).pathname,
+  };
+  if (error instanceof Error) {
+    const { code, table_name: table, constraint_name: constraint } = error as unknown as Record<string, unknown>;
+    const frames = (error.stack ?? '').split('\n').filter((line) => /^\s+at /.test(line));
+    Object.assign(details, { name: error.name, code, table, constraint, at: frames.slice(0, 8).map((f) => f.trim()) });
+  }
+  console.error(`[business] ${JSON.stringify(details)}`);
+}
