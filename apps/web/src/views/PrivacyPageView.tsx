@@ -82,7 +82,11 @@ export async function PrivacyPageView({ locale }: { locale: Locale }) {
                 {p.sections.map((sec) => (
                   <section key={sec.heading}>
                     <h2>{sec.heading}</h2>
-                    <p>{fill(sec.body)}</p>
+                    {fill(sec.body)
+                      .split('\n\n')
+                      .map((text) => (
+                        <p key={text}>{text}</p>
+                      ))}
                   </section>
                 ))}
 
