@@ -3,7 +3,7 @@ import { z } from '@colonyhub/content/business';
 import { BusinessStoreUnavailableError, businessAudit, getPostgresDb, type MutationResult } from '@colonyhub/db';
 import { resetBusinessTestDatabase } from '@colonyhub/db/business/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { businessRoute, refuse } from '@/lib/business-route';
+import { businessRoute, refuse, type Access } from '@/lib/business-route';
 import { signInWith, openLocalStore } from './accounts-fixture';
 
 const databaseUrl = process.env.BUSINESS_TEST_DATABASE_URL ?? '';
@@ -213,11 +213,11 @@ describe('permissions', () => {
   });
 
   it('lets authorize choose the permission from the record, and null means it does not exist', async () => {
-    const authorize = vi.fn(async ({ params }: { params: Record<string, string> }) =>
+    const authorize = vi.fn(async ({ params }: { params: Record<string, string> }): Promise<Access | null> =>
       params.kind === 'artikel'
-        ? { menu: 'insights', action: 'publish' as const }
+        ? { menu: 'insights', action: 'publish' }
         : params.kind === 'pelacak'
-          ? { menu: 'tracking', action: 'edit' as const }
+          ? { menu: 'tracking', action: 'edit' }
           : null,
     );
     const route = businessRoute({ authorize, handler });
@@ -250,7 +250,7 @@ describe('ids in the address', () => {
   afterAll(() => cleanUp());
 
   const handler = vi.fn(async () => ({ ok: true as const, value: null }));
-  const authorize = vi.fn(async () => ({ menu: 'insights', action: 'view' as const }));
+  const authorize = vi.fn(async (): Promise<Access> => ({ menu: 'insights', action: 'view' }));
   const get = () => request(undefined, { method: 'GET' });
   const id = crypto.randomUUID();
 

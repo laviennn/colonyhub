@@ -9,6 +9,8 @@ import '@fontsource/sora/700.css';
 import '@colonyhub/ui/styles/tokens.css';
 import '@colonyhub/ui/styles/base.css';
 import './command-center.css';
+import { isBusinessSuiteEnabled } from '@colonyhub/db';
+import { BusinessSuiteProvider } from '@/components/BusinessSuiteProvider';
 import { NavigationLoadingOverlay } from '@/components/FullLoadingOverlay';
 
 export const metadata: Metadata = {
@@ -44,7 +46,7 @@ export default function CommandCenterLayout({
       </head>
       <body>
         <NavigationLoadingOverlay />
-        {children}
+        <BusinessSuiteProvider enabled={isBusinessSuiteEnabled()}>{children}</BusinessSuiteProvider>
       </body>
     </html>
   );

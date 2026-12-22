@@ -9,11 +9,12 @@ import {
   generateSessionToken,
   listRoles,
   signIn,
+  type MenuKey,
   type MenuPermissionFlags,
   type UserRecord,
 } from '@colonyhub/db';
 
-type Permissions = Partial<Record<string, Partial<MenuPermissionFlags>>>;
+type Permissions = Partial<Record<MenuKey, Partial<MenuPermissionFlags>>>;
 
 const PASSWORD = 'lampu hijau di teras 27';
 

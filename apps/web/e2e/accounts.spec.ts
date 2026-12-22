@@ -1,9 +1,5 @@
-import { spawn, type ChildProcess } from 'node:child_process';
-import fs from 'node:fs';
-import { createServer, type AddressInfo } from 'node:net';
-import os from 'node:os';
-import path from 'node:path';
 import { expect, test, type APIRequestContext } from '@playwright/test';
+import { startCommandCenter, type OwnServer } from './own-server';
 
 const CC_URL = `http://127.0.0.1:${process.env.E2E_CC_PORT || '3101'}`;
 const ADMIN = { email: 'admin@colonyhub.local', password: 'colonyhub-admin-dev' };
@@ -142,37 +138,14 @@ test.describe('Admin accounts, passwords and sessions', () => {
 
 /** The shared server raises the sign-in limits for the other specs, so this one runs its own. */
 test.describe('Default sign-in limits', () => {
-  const dbPath = path.join(os.tmpdir(), `colonyhub-e2e-limits-${process.pid}.json`);
-  let server: ChildProcess;
+  let server: OwnServer;
   let url = '';
 
-  test.beforeAll(async ({ playwright }) => {
-    const port = await new Promise<number>((resolve) => {
-      const probe = createServer().listen(0, '127.0.0.1', () => {
-        const free = (probe.address() as AddressInfo).port;
-        probe.close(() => resolve(free));
-      });
-    });
-    url = `http://127.0.0.1:${port}`;
-    const env: NodeJS.ProcessEnv = { ...process.env, DATABASE_URL: '', COLONYHUB_LOCAL_DB_PATH: dbPath };
-    delete env.LOGIN_RATE_LIMIT;
-    // Its own process group, so that stopping it also stops the server that pnpm starts.
-    server = spawn(
-      'pnpm',
-      ['--filter', '@colonyhub/command-center', 'exec', 'next', 'start', '--hostname', '127.0.0.1', '--port', `${port}`],
-      { env, detached: true, stdio: 'ignore' },
-    );
-    const request = await playwright.request.newContext();
-    await expect
-      .poll(() => request.get(`${url}/login`).then((res) => res.status(), () => 0), { timeout: 30_000 })
-      .toBe(200);
-    await request.dispose();
+  test.beforeAll(async () => {
+    server = await startCommandCenter('limits', { LOGIN_RATE_LIMIT: undefined });
+    url = server.url;
   });
-
-  test.afterAll(() => {
-    if (server?.pid) process.kill(-server.pid, 'SIGTERM');
-    fs.rmSync(dbPath, { force: true });
-  });
+  test.afterAll(() => server?.stop());
 
   /** Both windows start on a whole minute; do not let one end halfway through a test. */
   async function awayFromWindowEnd() {

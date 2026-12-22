@@ -261,9 +261,79 @@ body {
   border-color: var(--periwinkle);
 }
 
-/* ---------- Mobile Native Top Bar & Bottom Tab Bar (Hidden on Desktop) ---------- */
+/* ---------- Grouped sidebar (business suite on): the menu scrolls between the brand and the account ---------- */
+.cc-sidebar--grouped > :first-child {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.cc-sidebar--grouped .cc-brand {
+  margin-bottom: 0;
+}
+
+/* The padding keeps focus rings from being cut off at the edges of the scrolling area. */
+.cc-sidebar--grouped .cc-nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-inline: -6px -12px;
+  padding: 12px 6px;
+  gap: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 24px;
+  /* The inherited color would switch off the always visible bar below, which shows that there is more. */
+  scrollbar-color: auto;
+}
+
+.cc-sidebar--grouped .cc-nav::-webkit-scrollbar {
+  width: 6px;
+}
+
+.cc-sidebar--grouped .cc-nav::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--slate);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .cc-sidebar--grouped .cc-nav {
+    scrollbar-width: thin;
+    scrollbar-color: var(--slate) transparent;
+  }
+}
+
+.cc-sidebar--grouped .cc-nav-link {
+  min-height: 40px;
+  padding-block: 7px;
+  flex-shrink: 0;
+}
+
+.cc-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 14px;
+}
+
+.cc-nav-group-title,
+.cc-sheet-group-title {
+  font-family: var(--f-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.cc-nav-group-title {
+  padding: 4px 14px;
+  color: var(--on-dark-2);
+}
+
+/* ---------- Mobile Native Top Bar, Bottom Tab Bar & More Sheet (Hidden on Desktop) ---------- */
 .cc-mobile-topbar,
-.cc-mobile-tabbar {
+.cc-mobile-tabbar,
+.cc-sheet {
   display: none;
 }
 
@@ -1000,7 +1070,13 @@ html:not([data-theme='dark']) .cc-textarea {
     transform: scale(0.95);
   }
 
-  .cc-tab-item[aria-current='page'] {
+  button.cc-tab-item {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .cc-tab-item[aria-current] {
     background: var(--cc-tabbar-active-bg);
     color: var(--cc-tabbar-active-fg);
   }
@@ -1008,6 +1084,124 @@ html:not([data-theme='dark']) .cc-textarea {
   .cc-tab-item svg {
     width: 20px;
     height: 20px;
+  }
+
+  /* 44px to tap, without changing the 36px look. */
+  .cc-mobile-account-btn,
+  .cc-mobile-topbar .cc-theme-btn,
+  .cc-mobile-exit-btn {
+    position: relative;
+  }
+
+  .cc-mobile-account-btn::after,
+  .cc-mobile-topbar .cc-theme-btn::after,
+  .cc-mobile-exit-btn::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+  }
+
+  .cc-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    align-items: end;
+    visibility: hidden;
+    transition: visibility 0s linear var(--t-base);
+  }
+
+  .cc-sheet.is-open {
+    visibility: visible;
+    transition-delay: 0s;
+  }
+
+  html:has(.cc-sheet.is-open) {
+    overflow: hidden;
+  }
+
+  .cc-sheet-backdrop {
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--navy) 60%, transparent);
+    opacity: 0;
+    transition: opacity var(--t-base) var(--ease);
+  }
+
+  .cc-sheet.is-open .cc-sheet-backdrop {
+    opacity: 1;
+  }
+
+  .cc-sheet-panel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px));
+    border-top: 1px solid var(--cc-border);
+    border-radius: var(--cc-r-lg) var(--cc-r-lg) 0 0;
+    background: var(--cc-surface);
+    color: var(--cc-text);
+    transform: translateY(100%);
+    transition: transform var(--t-base) var(--ease);
+  }
+
+  .cc-sheet.is-open .cc-sheet-panel {
+    transform: none;
+  }
+
+  .cc-sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px 10px;
+  }
+
+  .cc-sheet-nav {
+    display: grid;
+    gap: 14px;
+    min-height: 0;
+    padding: 6px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: var(--cc-text-muted) transparent;
+  }
+
+  .cc-sheet-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .cc-sheet-group-title {
+    grid-column: 1 / -1;
+    color: var(--cc-text-muted);
+  }
+
+  .cc-sheet-link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 8px 10px;
+    border: 1px solid var(--cc-border);
+    border-radius: var(--cc-r-sm);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25;
+  }
+
+  .cc-sheet-link svg {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+
+  .cc-sheet-link[aria-current='page'] {
+    border-color: var(--cc-tabbar-active-bg);
+    background: var(--cc-tabbar-active-bg);
+    color: var(--cc-tabbar-active-fg);
+    font-weight: 600;
   }
 
   .cc-main {
@@ -1057,7 +1251,10 @@ html:not([data-theme='dark']) .cc-textarea {
   .cc-tab-item,
   .cc-input,
   .cc-dev-pill,
-  .cc-theme-btn {
+  .cc-theme-btn,
+  .cc-sheet,
+  .cc-sheet-backdrop,
+  .cc-sheet-panel {
     transition: none !important;
   }
   .cc-btn:active,

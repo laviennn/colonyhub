@@ -10,11 +10,14 @@ import type {
 import {
   ADMIN_MENUS,
   emptyMenuPermission,
+  type AdminMenuDefinition,
   type MenuAction,
   type MenuPermissionFlags,
 } from '@colonyhub/db/menus';
 import { TeamAccountsPanel } from './TeamAccountsPanel';
 
+/** Every menu, business ones included while the suite is off, so roles can be prepared before the release. */
+const MATRIX_MENUS: readonly AdminMenuDefinition[] = ADMIN_MENUS;
 const ALL_ACTIONS: readonly MenuAction[] = ['view', 'create', 'edit', 'publish', 'delete'];
 
 function createEmptyMatrix(): Record<string, MenuPermissionFlags> {
@@ -258,7 +261,7 @@ export function SettingsClient({
 
           {/* Menu Permission Matrix */}
           <div style={{ display: 'grid', gap: 10 }}>
-            {ADMIN_MENUS.map((menu) => {
+            {MATRIX_MENUS.map((menu) => {
               const flags = permDraft[menu.key] ?? emptyMenuPermission();
               return (
                 <div

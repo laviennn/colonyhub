@@ -2,9 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { UserRecord } from '@colonyhub/db';
-import { ADMIN_MENUS, hasMenuPermission } from '@colonyhub/db/menus';
+import { groupMenus, mobileTabs, visibleMenus } from '@colonyhub/db/menus';
+import { useBusinessSuite } from './BusinessSuiteProvider';
+import { MENU_ICONS } from './menu-icons';
+import { MobileMoreSheet } from './MobileMoreSheet';
 import { ThemeToggle } from './ThemeToggle';
 
 type AppShellProps = {
@@ -13,61 +16,11 @@ type AppShellProps = {
   children: React.ReactNode;
 };
 
-function renderMenuIcon(key: string): React.ReactNode {
-  switch (key) {
-    case 'overview':
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-          <rect x="3" y="3" width="7" height="7" rx="1.5" />
-          <rect x="14" y="3" width="7" height="7" rx="1.5" />
-          <rect x="3" y="14" width="7" height="7" rx="1.5" />
-          <rect x="14" y="14" width="7" height="7" rx="1.5" />
-        </svg>
-      );
-    case 'insights':
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-          <path d="M5 4h11l3 3v13H5z" strokeLinejoin="round" />
-          <path d="M9 11h6M9 15h6" strokeLinecap="round" />
-        </svg>
-      );
-    case 'tracking':
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-          <path d="M4 17l5-5 4 4 7-8" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M16 8h4v4" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      );
-    case 'site-settings':
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-          <circle cx="12" cy="12" r="8.5" />
-          <path d="M3.5 12h17M12 3.5c2.4 2.6 3.6 5.4 3.6 8.5s-1.2 5.9-3.6 8.5M12 3.5c-2.4 2.6-3.6 5.4-3.6 8.5s1.2 5.9 3.6 8.5" strokeLinecap="round" />
-        </svg>
-      );
-    case 'changelog':
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-          <circle cx="12" cy="12" r="8.5" />
-          <path d="M12 7.5V12l3 2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      );
-    case 'settings':
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-          <circle cx="12" cy="12" r="3" />
-          <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" strokeLinecap="round" />
-        </svg>
-      );
-    default:
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
-          <circle cx="12" cy="12" r="8" />
-          <circle cx="12" cy="12" r="2.5" />
-        </svg>
-      );
-  }
-}
+const MORE_SHEET_ID = 'cc-more-sheet';
+
+/** Every page brings its own shell, so the sidebar would jump to the top on each navigation. */
+let sidebarScrollTop = 0;
+const SIDEBAR_SCROLL_MARGIN = 24;
 
 export function AppShell({
   user,
@@ -78,17 +31,19 @@ export function AppShell({
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
 
+  const suiteEnabled = useBusinessSuite();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
+  const sidebarNavRef = useRef<HTMLElement>(null);
+
   // Dynamically rendered from ADMIN_MENUS filtered by the user's menu-based RBAC permissions.
   // With a temporary password every page leads back to /account, so no menu is offered.
-  const visibleMenus = ADMIN_MENUS.filter(
-    (menu) => !user.mustChangePassword && hasMenuPermission(user, menu.key, 'view'),
-  ).map(
-    (menu) => ({
-      ...menu,
-      badge: menu.key === 'insights' && reviewArticleCount > 0 ? reviewArticleCount : undefined,
-      icon: renderMenuIcon(menu.key),
-    }),
-  );
+  const menus = (user.mustChangePassword ? [] : visibleMenus(user, suiteEnabled)).map((menu) => ({
+    ...menu,
+    badge: menu.key === 'insights' && reviewArticleCount > 0 ? reviewArticleCount : undefined,
+    icon: MENU_ICONS[menu.key],
+  }));
+  const { tabs, more } = mobileTabs(menus);
 
   const isActive = (href: string) => {
     if (href === '/') return pathname === '/';
@@ -107,12 +62,42 @@ export function AppShell({
   };
 
   const onAccountPage = isActive('/account');
-  const activeNav = visibleMenus.find((item) => isActive(item.href)) ?? visibleMenus[0];
+  const activeNav = menus.find((item) => isActive(item.href)) ?? menus[0];
+
+  const moreIsActive = more.some((item) => isActive(item.href));
+  const closeMore = useCallback(() => setMoreOpen(false), []);
+
+  useLayoutEffect(() => {
+    const nav = sidebarNavRef.current;
+    if (!nav) return;
+    nav.scrollTop = sidebarScrollTop;
+    const current = nav.querySelector('[aria-current="page"]')?.getBoundingClientRect();
+    if (!current) return;
+    const frame = nav.getBoundingClientRect();
+    if (current.top < frame.top) nav.scrollTop -= frame.top - current.top + SIDEBAR_SCROLL_MARGIN;
+    if (current.bottom > frame.bottom) nav.scrollTop += current.bottom - frame.bottom + SIDEBAR_SCROLL_MARGIN;
+  }, [pathname]);
+
+  const renderNavLink = (item: (typeof menus)[number]) => (
+    <Link
+      key={item.key}
+      href={item.href}
+      className="cc-nav-link"
+      aria-current={isActive(item.href) ? 'page' : undefined}
+    >
+      {item.icon}
+      <span>{item.label}</span>
+      {item.badge ? <span className="cc-nav-badge">{item.badge}</span> : null}
+    </Link>
+  );
 
   return (
     <div className="cc-shell">
       {/* Desktop Sidebar */}
-      <aside className="cc-sidebar" aria-label="Command Center navigation">
+      <aside
+        className={suiteEnabled ? 'cc-sidebar cc-sidebar--grouped' : 'cc-sidebar'}
+        aria-label="Command Center navigation"
+      >
         <div>
           <Link href="/" className="cc-brand">
             <svg width="26" height="26" viewBox="0 0 36 36" aria-hidden="true">
@@ -134,20 +119,30 @@ export function AppShell({
             </div>
           </Link>
 
-          <nav className="cc-nav">
-            {visibleMenus.map((item) => (
-              <Link
-                key={item.key}
-                href={item.href}
-                className="cc-nav-link"
-                aria-current={isActive(item.href) ? 'page' : undefined}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-                {item.badge ? <span className="cc-nav-badge">{item.badge}</span> : null}
-              </Link>
-            ))}
-          </nav>
+          {suiteEnabled ? (
+            <nav
+              className="cc-nav"
+              ref={sidebarNavRef}
+              onScroll={(event) => {
+                sidebarScrollTop = event.currentTarget.scrollTop;
+              }}
+            >
+              {groupMenus(menus).map(({ group, label, items }) =>
+                label ? (
+                  <div key={group} role="group" aria-labelledby={`cc-nav-${group}`} className="cc-nav-group">
+                    <span id={`cc-nav-${group}`} className="cc-nav-group-title">
+                      {label}
+                    </span>
+                    {items.map(renderNavLink)}
+                  </div>
+                ) : (
+                  items.map(renderNavLink)
+                ),
+              )}
+            </nav>
+          ) : (
+            <nav className="cc-nav">{menus.map(renderNavLink)}</nav>
+          )}
         </div>
 
         <div className="cc-sidebar-foot">
@@ -175,7 +170,7 @@ export function AppShell({
       </aside>
 
       {/* Mobile Native Top App Bar */}
-      <header className="cc-mobile-topbar">
+      <header className="cc-mobile-topbar" inert={moreOpen}>
         <div className="cc-mobile-topbar-title">
           <svg width="22" height="22" viewBox="0 0 36 36" aria-hidden="true">
             <circle
@@ -218,20 +213,21 @@ export function AppShell({
       </header>
 
       {/* Main Content */}
-      <main className="cc-main">
+      <main className="cc-main" inert={moreOpen}>
         <div className="cc-container">{children}</div>
       </main>
 
       {/* Mobile Native Bottom Tab Bar */}
-      {visibleMenus.length > 0 ? (
+      {menus.length > 0 ? (
         <nav
           className="cc-mobile-tabbar"
           aria-label="Mobile navigation"
+          inert={moreOpen}
           style={{
-            gridTemplateColumns: `repeat(${Math.max(1, visibleMenus.length)}, minmax(0, 1fr))`,
+            gridTemplateColumns: `repeat(${tabs.length + (more.length > 0 ? 1 : 0)}, minmax(0, 1fr))`,
           }}
         >
-          {visibleMenus.map((item) => (
+          {tabs.map((item) => (
             <Link
               key={item.key}
               href={item.href}
@@ -242,7 +238,34 @@ export function AppShell({
               <span>{item.shortLabel}</span>
             </Link>
           ))}
+          {more.length > 0 ? (
+            <button
+              ref={moreButtonRef}
+              type="button"
+              className="cc-tab-item"
+              aria-haspopup="dialog"
+              aria-expanded={moreOpen}
+              aria-controls={MORE_SHEET_ID}
+              aria-current={moreIsActive ? 'true' : undefined}
+              onClick={() => setMoreOpen(true)}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+                <path d="M4 7h16M4 12h16M4 17h16" strokeLinecap="round" />
+              </svg>
+              <span>Lainnya</span>
+            </button>
+          ) : null}
         </nav>
+      ) : null}
+      {more.length > 0 ? (
+        <MobileMoreSheet
+          id={MORE_SHEET_ID}
+          open={moreOpen}
+          onClose={closeMore}
+          returnFocusRef={moreButtonRef}
+          items={more}
+          isActive={isActive}
+        />
       ) : null}
     </div>
   );

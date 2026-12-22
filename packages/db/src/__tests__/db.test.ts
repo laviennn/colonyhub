@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   ADMIN_MENUS,
+  type AdminMenuDefinition,
   assignUserRole,
   authenticateUser,
   canManageInquiries,
@@ -199,14 +200,17 @@ describe('Dynamic Menu-Based RBAC (Superadmin & Auto-Menu Sync)', () => {
     const extendedMenus = [
       ...ADMIN_MENUS,
       {
-        key: 'projects',
-        label: 'Projects',
-        shortLabel: 'Projects',
-        href: '/projects',
-        description: 'Future portfolio showcase module.',
-        actions: ['view', 'create', 'edit', 'publish', 'delete'] as const,
+        key: 'menu-contoh',
+        label: 'Menu Contoh',
+        shortLabel: 'Contoh',
+        href: '/menu-contoh',
+        description: 'A menu that a later release could add.',
+        actions: ['view', 'create', 'edit', 'publish', 'delete'],
+        group: 'sistem',
+        suite: 'core',
+        mobilePrimary: false,
       },
-    ];
+    ] satisfies AdminMenuDefinition[];
 
     const syncedRoles = await listRoles(extendedMenus);
     const superadmin = syncedRoles.find((r) => r.slug === 'superadmin');
@@ -216,13 +220,13 @@ describe('Dynamic Menu-Based RBAC (Superadmin & Auto-Menu Sync)', () => {
     expect(superadmin?.permissions.changelog?.view).toBe(true);
     expect(editor?.permissions.changelog?.view).toBe(false);
 
-    expect(superadmin?.permissions.projects?.view).toBe(true);
-    expect(superadmin?.permissions.projects?.publish).toBe(true);
+    expect(superadmin?.permissions['menu-contoh']?.view).toBe(true);
+    expect(superadmin?.permissions['menu-contoh']?.publish).toBe(true);
 
     // Fail-closed: custom roles default to deny on newly added menus until granted
-    expect(editor?.permissions.projects?.view).toBe(false);
-    expect(editor?.permissions.projects?.create).toBe(false);
-    expect(editor?.permissions.projects?.publish).toBe(false);
+    expect(editor?.permissions['menu-contoh']?.view).toBe(false);
+    expect(editor?.permissions['menu-contoh']?.create).toBe(false);
+    expect(editor?.permissions['menu-contoh']?.publish).toBe(false);
   });
 
   it('allows superadmin to create, customize, assign, and delete custom roles while protecting superadmin', async () => {
