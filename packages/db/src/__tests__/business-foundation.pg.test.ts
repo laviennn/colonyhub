@@ -93,9 +93,8 @@ describe.skipIf(!databaseUrl)('migration 0005', () => {
       await expect(runMigrations({ databaseUrl, dir: MIGRATIONS_DIR })).rejects.toThrow(/lock timeout/);
       expect(Date.now() - started).toBeLessThan(5000);
     });
-    expect((await runMigrations({ databaseUrl, dir: MIGRATIONS_DIR })).applied).toEqual([
-      '0005_business_foundation.sql',
-    ]);
+    const { applied } = await runMigrations({ databaseUrl, dir: MIGRATIONS_DIR });
+    expect(applied[0]).toBe('0005_business_foundation.sql');
   }, 15_000);
 
   it('creates every table exactly as schema.ts describes it', async () => {

@@ -1,4 +1,29 @@
-import { index, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import {
+  bigint,
+  boolean,
+  date,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import type {
+  ClientKind,
+  ClientLocale,
+  ClientStage,
+  LeadChannel,
+  LeadSource,
+  LeadStage,
+  RenewalKind,
+  RenewalPayer,
+  RenewalStatus,
+  UnitSlug,
+} from '@colonyhub/content/business';
 import { users } from '../schema';
 
 /**
@@ -67,4 +92,152 @@ export const workerRuns = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index('worker_runs_job_started_idx').on(t.job, t.startedAt.desc())],
+);
+
+/** Clients and leads (phase 2). The CHECK constraints are in 0006_clients_leads.sql. */
+export const clients = pgTable(
+  'clients',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    name: text('name').notNull(),
+    kind: text('kind').$type<ClientKind>().notNull(),
+    stage: text('stage').$type<ClientStage>().notNull().default('prospek'),
+    locale: text('locale').$type<ClientLocale>().notNull().default('id'),
+    industry: text('industry'),
+    website: text('website'),
+    billingName: text('billing_name'),
+    billingAddress: text('billing_address'),
+    taxId: text('tax_id'),
+    firstSource: text('first_source').$type<LeadSource>().notNull(),
+    firstSourceDetail: text('first_source_detail'),
+    ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'restrict' }),
+    notes: text('notes'),
+    lastActivityOn: date('last_activity_on').notNull(),
+    anonymizedAt: timestamp('anonymized_at', { withTimezone: true }),
+    revision: integer('revision').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index('clients_stage_idx').on(t.stage),
+    index('clients_last_activity_idx').on(t.lastActivityOn),
+  ],
+);
+
+export const clientContacts = pgTable(
+  'client_contacts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => clients.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    roleTitle: text('role_title'),
+    email: text('email'),
+    whatsappDigits: text('whatsapp_digits'),
+    isPrimary: boolean('is_primary').notNull().default(false),
+    isBilling: boolean('is_billing').notNull().default(false),
+    revision: integer('revision').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index('client_contacts_client_idx').on(t.clientId),
+    uniqueIndex('client_contacts_primary_uidx').on(t.clientId).where(sql`${t.isPrimary}`),
+    index('client_contacts_whatsapp_digits_idx').on(t.whatsappDigits),
+    index('client_contacts_email_idx').on(sql`lower(${t.email})`),
+  ],
+);
+
+export const leads = pgTable(
+  'leads',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => clients.id, { onDelete: 'restrict' }),
+    title: text('title').notNull(),
+    source: text('source').$type<LeadSource>().notNull(),
+    sourceDetail: text('source_detail'),
+    units: text('units').array().$type<UnitSlug[]>().notNull().default([]),
+    stage: text('stage').$type<LeadStage>().notNull().default('baru'),
+    receivedOn: date('received_on').notNull(),
+    nextAction: text('next_action'),
+    nextActionOn: date('next_action_on'),
+    ownerId: uuid('owner_id').references(() => users.id, { onDelete: 'restrict' }),
+    /** Never null while the stage is `kalah`. */
+    lostReason: text('lost_reason'),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    revision: integer('revision').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index('leads_client_idx').on(t.clientId),
+    index('leads_stage_next_action_idx').on(t.stage, t.nextActionOn),
+  ],
+);
+
+export const leadActivities = pgTable(
+  'lead_activities',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    leadId: uuid('lead_id')
+      .notNull()
+      .references(() => leads.id, { onDelete: 'restrict' }),
+    happenedOn: date('happened_on').notNull(),
+    channel: text('channel').$type<LeadChannel>().notNull(),
+    summary: text('summary').notNull(),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('lead_activities_lead_idx').on(t.leadId, t.happenedOn.desc())],
+);
+
+/** Who holds access to what. Never a password: `vaultReference` only says where to find it. */
+export const clientAccessRecords = pgTable(
+  'client_access_records',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => clients.id, { onDelete: 'restrict' }),
+    serviceName: text('service_name').notNull(),
+    accountHint: text('account_hint'),
+    holderName: text('holder_name').notNull(),
+    vaultReference: text('vault_reference'),
+    grantedOn: date('granted_on').notNull(),
+    revokedOn: date('revoked_on'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('client_access_records_client_idx').on(t.clientId)],
+);
+
+export const renewals = pgTable(
+  'renewals',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    /** Null means it belongs to colonyhub itself. */
+    clientId: uuid('client_id').references(() => clients.id, { onDelete: 'restrict' }),
+    kind: text('kind').$type<RenewalKind>().notNull(),
+    name: text('name').notNull(),
+    vendor: text('vendor'),
+    expiresOn: date('expires_on').notNull(),
+    cost: bigint('cost', { mode: 'number' }),
+    payer: text('payer').$type<RenewalPayer>().notNull(),
+    autoRenew: boolean('auto_renew').notNull().default(false),
+    remindDays: integer('remind_days').array().notNull().default([30, 14, 7]),
+    status: text('status').$type<RenewalStatus>().notNull().default('aktif'),
+    revision: integer('revision').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index('renewals_client_idx').on(t.clientId),
+    index('renewals_status_expires_idx').on(t.status, t.expiresOn),
+  ],
 );
