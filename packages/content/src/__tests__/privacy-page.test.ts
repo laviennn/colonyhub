@@ -51,8 +51,8 @@ describe('privacy page', () => {
   });
 
   it('says what goes and what stays for creators, only when a record is anonymized', () => {
-    expect(paragraphs('en', 6)[3]).toMatch(/^When we anonymize a creator's record.*city, follower counts.*links to their posts.*stay, without the name/);
-    expect(paragraphs('id', 6)[3]).toMatch(/^Saat menganonimkan data kreator.*kota, jumlah pengikut.*tautan unggahan.*tetap tersimpan tanpa nama/);
+    expect(paragraphs('en', 6)[3]).toMatch(/^When we anonymize a creator's record.*city, follower counts.*links to their posts.*results stay, without the name\. Fees already paid stay.*payment proof can still show the name/);
+    expect(paragraphs('id', 6)[3]).toMatch(/^Saat menganonimkan data kreator.*kota, jumlah pengikut.*tautan unggahan.*tetap tersimpan tanpa nama\. Honor yang sudah dibayar.*bukti pembayarannya masih bisa memuat nama/);
   });
 
   it('gives 12 months for lost leads as the only retention number', () => {
