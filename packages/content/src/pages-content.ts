@@ -447,9 +447,9 @@ export const PUBLIC_PAGES: Record<Locale, PublicPagesContent> = {
         'How colonyhub handles direct contact, cookies, GA4, GTM, and Meta Pixel under Indonesia UU PDP No. 27/2022 and Consent Mode v2.',
       label: 'Legal & Privacy',
       title: 'Privacy & cookie policy',
-      lead: 'How colonyhub handles direct contact communications, cookies, and optional analytics or marketing measurement on colonyhub.id.',
+      lead: 'How colonyhub handles direct contact communications, client and creator records, cookies, and optional analytics or marketing measurement on colonyhub.id.',
       draftNotice:
-        'Effective November 22, 2026 · Governed by Indonesia Law No. 27 of 2022 on Personal Data Protection (UU PDP). Privacy contact: {email}.',
+        'Effective December 23, 2026 · Governed by Indonesia Law No. 27 of 2022 on Personal Data Protection (UU PDP). Privacy contact: {email}.',
       cookieTableTitle: 'Cookies & tracking technologies we use',
       cookieTableHeaders: ['Category', 'Providers / storage', 'Purpose', 'Legal basis'],
       cookieRows: [
@@ -480,15 +480,15 @@ export const PUBLIC_PAGES: Record<Locale, PublicPagesContent> = {
         },
         {
           heading: '2. Information we collect',
-          body: 'We do not run embedded contact forms on this website. When you voluntarily reach out via email ({email}) or WhatsApp, we receive the contact details and project context you choose to share. Separately, if you grant cookie consent, we collect pseudonymous technical and usage data such as page views, CTA button interactions, device/browser type, and referral source.',
+          body: 'We do not run embedded contact forms on this website. When you voluntarily reach out via email ({email}) or WhatsApp, we receive the contact details and project context you choose to share. We record leads and clients in our internal system: name, contact people with their email or WhatsApp number, billing details including a tax number where needed, how you found us, notes on our conversations, and the proposals, projects, content, reports, invoices, and payments that follow. We note who holds access to client accounts, but do not store the passwords. For team members and freelancers, we record name, contact details, units, rates, and assigned work. For creators we work with or consider for a campaign, we record name, city, social accounts and follower counts, contact details, rates, notes, and campaign results. When we send a client a review link, for example for a proposal, content, or a report, that page loads no analytics or advertising trackers. It records when the link was first opened and, if you answer, your name, your decision, the time, and anything else you submit, such as a note or testimonial. It also counts requests per IP address for a short time to limit abuse. Separately, if you grant cookie consent, we collect pseudonymous technical and usage data such as page views, CTA button interactions, device/browser type, and referral source.',
         },
         {
           heading: '3. Legal basis for processing (UU PDP Article 20)',
-          body: 'We process direct email or WhatsApp messages to respond to your pre-contractual consultation request. We load non-essential Analytics (Google Analytics 4, Google Tag Manager) and Marketing (Meta Pixel) scripts strictly on the basis of your explicit opt-in consent. Before you consent, Google Consent Mode v2 defaults to denied and Meta Pixel remains blocked.',
+          body: 'We process direct email or WhatsApp messages, and the lead record that follows, to respond to your pre-contractual consultation request. We use client records to prepare proposals, deliver the agreed work, and bill for it. We use team and creator records to assign work, plan campaigns, and pay fees. We also keep billing documents to meet legal obligations. Client work and testimonials appear on this website only with the client\'s permission. We load non-essential Analytics (Google Analytics 4, Google Tag Manager) and Marketing (Meta Pixel) scripts strictly on the basis of your explicit opt-in consent. Before you consent, Google Consent Mode v2 defaults to denied and Meta Pixel remains blocked.',
         },
         {
           heading: '4. Third-party subprocessors & cross-border transfers',
-          body: 'To operate this website and measure consented traffic, we work with trusted subprocessors including Vercel Inc. (hosting & edge delivery), Google LLC (Google Analytics 4 & Google Tag Manager), and Meta Platforms, Inc. (Meta Pixel). These providers may process technical data on servers outside Indonesia subject to their respective data protection frameworks and safeguards.',
+          body: 'To operate this website and our internal system, we work with Supabase (database) and Vercel Inc. (hosting, edge delivery, and file storage on Vercel Blob). To measure consented traffic, we work with Google LLC (Google Analytics 4 & Google Tag Manager) and Meta Platforms, Inc. (Meta Pixel). If we turn on the daily summary email for our own team, Resend delivers it. That summary can mention client names, but not amounts, phone numbers, or client email addresses. These providers may process data on servers outside Indonesia subject to their respective data protection frameworks and safeguards. For Supabase and Vercel, that includes the records described above; Google and Meta receive only website usage data.',
         },
         {
           heading: '5. Zero PII in analytics events',
@@ -496,7 +496,7 @@ export const PUBLIC_PAGES: Record<Locale, PublicPagesContent> = {
         },
         {
           heading: '6. Data retention & security',
-          body: 'Direct email and WhatsApp conversations are retained only as long as needed to handle your inquiry, ongoing project work, or legal obligations. All traffic to colonyhub.id is encrypted via HTTPS/TLS, and internal administrative access is protected by session authentication and role-based access control.',
+          body: 'Direct email and WhatsApp conversations, and our internal records, are retained only as long as needed to handle your inquiry, ongoing project work, or legal obligations. If a lead does not become a client, we anonymize the record after 12 months without activity. Anonymizing a lead or client removes the name, contact details, notes, and activity, deletes draft proposals, content, and reports, closes every review link, and takes related work and testimonials off this website. For a client, this is possible once no project or retainer is running and no invoice is unpaid. Proposals already sent, including the name and answer of the person who decided, stay on record together with invoices, payments, and expenses, because they show what was agreed and billed. We keep billing documents for as long as regulations require. For a creator, we remove the name, account handles, contact details, and notes; fees already paid stay in our financial records. All traffic to colonyhub.id is encrypted via HTTPS/TLS, and internal administrative access is protected by session authentication and role-based access control.',
         },
         {
           heading: '7. Your rights & withdrawing consent (UU PDP Articles 5–13)',
@@ -773,9 +773,9 @@ export const PUBLIC_PAGES: Record<Locale, PublicPagesContent> = {
         'Bagaimana colonyhub memproses kontak langsung, cookie, GA4, GTM, dan Meta Pixel sesuai UU PDP No. 27/2022 dan Consent Mode v2.',
       label: 'Legal & Privasi',
       title: 'Kebijakan privasi & cookie',
-      lead: 'Bagaimana colonyhub menangani komunikasi kontak langsung, cookie, serta pengukuran analitik dan pemasaran berbasis persetujuan di colonyhub.id.',
+      lead: 'Bagaimana colonyhub menangani komunikasi kontak langsung, data klien dan kreator, cookie, serta pengukuran analitik dan pemasaran berbasis persetujuan di colonyhub.id.',
       draftNotice:
-        'Berlaku sejak 22 November 2026 · Mengacu pada Undang-Undang No. 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP). Kontak privasi: {email}.',
+        'Berlaku sejak 23 Desember 2026 · Mengacu pada Undang-Undang No. 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP). Kontak privasi: {email}.',
       cookieTableTitle: 'Kategori cookie & teknologi pelacakan',
       cookieTableHeaders: ['Kategori', 'Penyedia / penyimpanan', 'Tujuan', 'Dasar hukum'],
       cookieRows: [
@@ -806,15 +806,15 @@ export const PUBLIC_PAGES: Record<Locale, PublicPagesContent> = {
         },
         {
           heading: '2. Informasi yang kami kumpulkan',
-          body: 'Situs ini tidak menggunakan formulir inquiry tertanam. Saat Anda menghubungi kami secara sukarela melalui email ({email}) atau WhatsApp, kami menerima informasi kontak dan konteks proyek yang Anda bagikan. Secara terpisah, jika Anda memberikan persetujuan cookie, kami mengumpulkan data teknis dan penggunaan seperti halaman yang dilihat, interaksi tombol CTA, tipe perangkat/browser, dan sumber rujukan.',
+          body: 'Situs ini tidak menggunakan formulir inquiry tertanam. Saat Anda menghubungi kami secara sukarela melalui email ({email}) atau WhatsApp, kami menerima informasi kontak dan konteks proyek yang Anda bagikan. Data calon klien dan klien kami catat di sistem internal: nama, narahubung beserta email atau nomor WhatsApp-nya, data penagihan termasuk NPWP bila diperlukan, dari mana Anda mengenal kami, catatan percakapan, serta proposal, proyek, konten, laporan, invoice, dan pembayaran yang menyusul. Kami mencatat siapa yang memegang akses ke akun klien, tetapi tidak menyimpan kata sandinya. Untuk anggota tim dan freelancer, kami mencatat nama, kontak, unit, tarif, dan pekerjaan yang ditugaskan. Untuk kreator yang bekerja sama atau kami pertimbangkan untuk sebuah kampanye, kami mencatat nama, kota, akun media sosial dan jumlah pengikutnya, kontak, tarif, catatan, dan hasil kampanye. Saat kami mengirim tautan tinjauan kepada klien, misalnya untuk proposal, konten, atau laporan, halamannya tidak memuat pelacak analitik maupun iklan. Halaman itu mencatat kapan tautan pertama kali dibuka dan, jika Anda menjawab, nama, keputusan, waktu, serta hal lain yang Anda kirim, seperti catatan atau testimoni. Jumlah permintaan per alamat IP juga dihitung sebentar untuk membatasi penyalahgunaan. Secara terpisah, jika Anda memberikan persetujuan cookie, kami mengumpulkan data teknis dan penggunaan seperti halaman yang dilihat, interaksi tombol CTA, tipe perangkat/browser, dan sumber rujukan.',
         },
         {
           heading: '3. Dasar hukum pemrosesan (Pasal 20 UU PDP)',
-          body: 'Kami memproses pesan email atau WhatsApp langsung untuk menanggapi permintaan konsultasi pra-kontrak Anda. Skrip non-esensial seperti Analitik (Google Analytics 4, Google Tag Manager) dan Pemasaran (Meta Pixel) hanya dimuat berdasarkan persetujuan eksplisit (opt-in) Anda. Sebelum Anda menyetujui, Google Consent Mode v2 disetel default denied dan Meta Pixel tetap diblokir.',
+          body: 'Kami memproses pesan email atau WhatsApp langsung, beserta catatan calon klien yang dibuat darinya, untuk menanggapi permintaan konsultasi pra-kontrak Anda. Data klien kami pakai untuk menyusun proposal, mengerjakan yang sudah disepakati, dan menagihnya. Data tim dan kreator kami pakai untuk membagi pekerjaan, merencanakan kampanye, dan membayar honor. Dokumen penagihan juga kami simpan untuk memenuhi kewajiban hukum. Karya dan testimoni klien hanya tampil di situs ini dengan izin klien. Skrip non-esensial seperti Analitik (Google Analytics 4, Google Tag Manager) dan Pemasaran (Meta Pixel) hanya dimuat berdasarkan persetujuan eksplisit (opt-in) Anda. Sebelum Anda menyetujui, Google Consent Mode v2 disetel default denied dan Meta Pixel tetap diblokir.',
         },
         {
           heading: '4. Pihak ketiga & transfer data lintas batas',
-          body: 'Untuk mengoperasikan situs dan mengukur trafik yang telah disetujui, kami menggunakan penyedia layanan tepercaya yaitu Vercel Inc. (hosting & infrastruktur), Google LLC (Google Analytics 4 & Google Tag Manager), dan Meta Platforms, Inc. (Meta Pixel). Penyedia tersebut dapat memproses data teknis pada server di luar wilayah Indonesia sesuai kerangka perlindungan data yang berlaku.',
+          body: 'Untuk menjalankan situs dan sistem internal, kami menggunakan Supabase (database) dan Vercel Inc. (hosting, infrastruktur, dan penyimpanan berkas di Vercel Blob). Untuk mengukur trafik yang telah disetujui, kami menggunakan Google LLC (Google Analytics 4 & Google Tag Manager) dan Meta Platforms, Inc. (Meta Pixel). Jika email ringkasan harian untuk tim kami diaktifkan, pengirimannya memakai Resend. Ringkasan itu bisa menyebut nama klien, tetapi tidak memuat nominal, nomor telepon, atau alamat email klien. Penyedia tersebut dapat memproses data pada server di luar wilayah Indonesia sesuai kerangka perlindungan data yang berlaku. Untuk Supabase dan Vercel, ini termasuk catatan yang dijelaskan di atas; Google dan Meta hanya menerima data penggunaan situs.',
         },
         {
           heading: '5. Tanpa data pribadi (PII) di event analitik',
@@ -822,7 +822,7 @@ export const PUBLIC_PAGES: Record<Locale, PublicPagesContent> = {
         },
         {
           heading: '6. Retensi data & keamanan',
-          body: 'Komunikasi langsung melalui email dan WhatsApp disimpan seperlunya selama masa tindak lanjut konsultasi, kolaborasi proyek, atau kewajiban hukum. Seluruh akses ke colonyhub.id dienkripsi melalui HTTPS/TLS dan sistem internal dilindungi autentikasi sesi serta kontrol akses berbasis peran.',
+          body: 'Komunikasi langsung melalui email dan WhatsApp, serta catatan di sistem internal, disimpan seperlunya selama masa tindak lanjut konsultasi, kolaborasi proyek, atau kewajiban hukum. Jika calon klien tidak menjadi klien, datanya kami anonimkan setelah 12 bulan tanpa aktivitas. Saat data calon klien atau klien dianonimkan, nama, kontak, catatan, dan aktivitasnya dihapus; draft proposal, konten, dan laporannya dihapus; semua tautan tinjauannya ditutup; karya dan testimoni terkait ditarik dari situs ini. Untuk klien, ini bisa dilakukan setelah tidak ada proyek atau retainer yang berjalan dan tidak ada invoice yang belum lunas. Proposal yang sudah dikirim, termasuk nama dan jawaban pemberi keputusan, tetap tersimpan bersama invoice, pembayaran, dan pengeluaran, karena menjadi bukti hal yang disepakati dan ditagih. Dokumen penagihan kami simpan selama diwajibkan peraturan. Untuk kreator, kami menghapus nama, akun, kontak, dan catatannya; honor yang sudah dibayar tetap ada di catatan keuangan kami. Seluruh akses ke colonyhub.id dienkripsi melalui HTTPS/TLS dan sistem internal dilindungi autentikasi sesi serta kontrol akses berbasis peran.',
         },
         {
           heading: '7. Hak subjek data & penarikan persetujuan (Pasal 5–13 UU PDP)',
