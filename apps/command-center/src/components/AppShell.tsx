@@ -78,8 +78,11 @@ export function AppShell({
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
 
-  // Dynamically rendered from ADMIN_MENUS filtered by the user's menu-based RBAC permissions
-  const visibleMenus = ADMIN_MENUS.filter((menu) => hasMenuPermission(user, menu.key, 'view')).map(
+  // Dynamically rendered from ADMIN_MENUS filtered by the user's menu-based RBAC permissions.
+  // With a temporary password every page leads back to /account, so no menu is offered.
+  const visibleMenus = ADMIN_MENUS.filter(
+    (menu) => !user.mustChangePassword && hasMenuPermission(user, menu.key, 'view'),
+  ).map(
     (menu) => ({
       ...menu,
       badge: menu.key === 'insights' && reviewArticleCount > 0 ? reviewArticleCount : undefined,
@@ -103,6 +106,7 @@ export function AppShell({
     }
   };
 
+  const onAccountPage = isActive('/account');
   const activeNav = visibleMenus.find((item) => isActive(item.href)) ?? visibleMenus[0];
 
   return (
@@ -147,10 +151,15 @@ export function AppShell({
         </div>
 
         <div className="cc-sidebar-foot">
-          <div className="cc-user-card">
+          <Link
+            href="/account"
+            className="cc-user-card cc-user-card--link"
+            aria-label={`Account: ${user.displayName}, ${user.roleName}`}
+            aria-current={onAccountPage ? 'page' : undefined}
+          >
             <div className="cc-user-name">{user.displayName}</div>
             <div className="cc-user-role">{user.roleName}</div>
-          </div>
+          </Link>
           <div style={{ display: 'grid', gap: 8 }}>
             <ThemeToggle />
             <button
@@ -181,10 +190,21 @@ export function AppShell({
             />
             <circle cx="18" cy="18" r="4" fill="#C6F432" />
           </svg>
-          <span>{activeNav?.label ?? 'Overview'}</span>
+          <span>{onAccountPage ? 'Account' : (activeNav?.label ?? 'Overview')}</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span className="cc-badge cc-badge--published">{user.roleSlug}</span>
+          <Link
+            href="/account"
+            className="cc-mobile-account-btn"
+            aria-label="Account"
+            aria-current={onAccountPage ? 'page' : undefined}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
+              <circle cx="12" cy="8.5" r="3.5" />
+              <path d="M5 19.5c1-3.4 3.6-5 7-5s6 1.6 7 5" strokeLinecap="round" />
+            </svg>
+          </Link>
           <ThemeToggle compact />
           <button
             type="button"
@@ -203,25 +223,27 @@ export function AppShell({
       </main>
 
       {/* Mobile Native Bottom Tab Bar */}
-      <nav
-        className="cc-mobile-tabbar"
-        aria-label="Mobile navigation"
-        style={{
-          gridTemplateColumns: `repeat(${Math.max(1, visibleMenus.length)}, minmax(0, 1fr))`,
-        }}
-      >
-        {visibleMenus.map((item) => (
-          <Link
-            key={item.key}
-            href={item.href}
-            className="cc-tab-item"
-            aria-current={isActive(item.href) ? 'page' : undefined}
-          >
-            {item.icon}
-            <span>{item.shortLabel}</span>
-          </Link>
-        ))}
-      </nav>
+      {visibleMenus.length > 0 ? (
+        <nav
+          className="cc-mobile-tabbar"
+          aria-label="Mobile navigation"
+          style={{
+            gridTemplateColumns: `repeat(${Math.max(1, visibleMenus.length)}, minmax(0, 1fr))`,
+          }}
+        >
+          {visibleMenus.map((item) => (
+            <Link
+              key={item.key}
+              href={item.href}
+              className="cc-tab-item"
+              aria-current={isActive(item.href) ? 'page' : undefined}
+            >
+              {item.icon}
+              <span>{item.shortLabel}</span>
+            </Link>
+          ))}
+        </nav>
+      ) : null}
     </div>
   );
 }

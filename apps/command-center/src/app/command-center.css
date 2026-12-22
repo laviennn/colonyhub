@@ -1435,3 +1435,189 @@ html[data-theme='dark'] .cc-ss-error {
     padding-inline: 12px;
   }
 }
+
+/* ---------- Account page and Settings > Accounts ---------- */
+.cc-account-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.cc-account-grid > :only-child {
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: 560px;
+}
+
+.cc-account-section {
+  display: grid;
+  gap: 14px;
+}
+
+/* An empty live region stays in the page so messages are announced, without taking a grid gap. */
+.cc-account-section > [role='status']:empty,
+.cc-account-form > [role='status']:empty {
+  position: absolute;
+}
+
+.cc-account-form {
+  display: grid;
+  gap: 14px;
+}
+
+.cc-account-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cc-account-list .cc-list-title {
+  overflow-wrap: anywhere;
+}
+
+.cc-account-email {
+  overflow-wrap: anywhere;
+}
+
+.cc-account-list .cc-badge {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.cc-account-row {
+  flex-wrap: wrap;
+}
+
+.cc-account-row .cc-list-main {
+  flex: 1 1 240px;
+}
+
+.cc-account-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cc-account-role {
+  width: auto;
+  min-width: 150px;
+  min-height: 38px;
+  padding: 6px 10px;
+}
+
+.cc-account-create,
+.cc-account-issued {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--cc-border);
+  border-radius: var(--cc-r-sm);
+  background: var(--cc-surface-subtle);
+}
+
+.cc-account-create-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cc-account-issued {
+  border-color: var(--cc-border-strong);
+}
+
+.cc-account-issued-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.cc-account-password {
+  justify-self: start;
+  max-width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--cc-border);
+  border-radius: var(--cc-r-sm);
+  background: var(--cc-surface);
+  font-family: var(--f-mono);
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.cc-user-card--link {
+  display: block;
+  transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+
+.cc-user-card--link:hover,
+.cc-user-card--link[aria-current='page'] {
+  border-color: var(--periwinkle);
+}
+
+.cc-mobile-account-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--cc-on-dark-border);
+  border-radius: var(--cc-r-sm);
+  color: var(--on-dark);
+}
+
+.cc-mobile-account-btn[aria-current='page'] {
+  border-color: var(--periwinkle);
+}
+
+.cc-mobile-account-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+@media (max-width: 900px) {
+  .cc-account-grid,
+  .cc-account-create-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The default indigo ring is hard to see on navy. */
+.cc-sidebar :focus-visible,
+.cc-mobile-topbar :focus-visible,
+html[data-theme='dark'] .cc-shell :focus-visible {
+  outline-color: var(--periwinkle);
+}
+
+@media (max-width: 480px) {
+  .cc-mobile-topbar .cc-badge {
+    display: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .cc-account-controls {
+    width: 100%;
+  }
+
+  .cc-account-controls .cc-btn {
+    flex: 1 1 auto;
+  }
+
+  .cc-account-role {
+    flex: 1 1 100%;
+    min-height: 44px;
+  }
+
+  .cc-account-section .cc-btn {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-user-card--link {
+    transition: none;
+  }
+}

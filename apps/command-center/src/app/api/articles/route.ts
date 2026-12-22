@@ -18,15 +18,14 @@ import {
   type PublishStatus,
 } from '@colonyhub/db';
 import { revalidatePublicWeb } from '@/lib/revalidate-web';
-import { getCurrentUser } from '@/lib/session';
+import { requireApiUser } from '@/lib/session';
 
 const VALID_STATUSES: PublishStatus[] = ['draft', 'review', 'published', 'archived'];
 
 export async function GET(request: Request) {
-  const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
-  }
+  const session = await requireApiUser();
+  if (!session.ok) return session.response;
+  const { user } = session;
   if (!hasMenuPermission(user, 'insights', 'view')) {
     return NextResponse.json({ ok: false, error: 'Forbidden: missing insights:view permission.' }, { status: 403 });
   }
@@ -46,10 +45,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
-  }
+  const session = await requireApiUser();
+  if (!session.ok) return session.response;
+  const { user } = session;
 
   let body: Record<string, unknown>;
   try {

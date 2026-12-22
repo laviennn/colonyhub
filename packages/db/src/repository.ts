@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { and, asc, desc, eq, gt, inArray, isNotNull, lte, max, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, lte, max, ne, or, sql } from 'drizzle-orm';
 import {
   DEFAULT_COVER_KEY,
   DEFAULT_EDITORIAL_SERIES_KEY,
@@ -39,6 +39,7 @@ import {
   articleSnapshots,
   articles,
   authors,
+  businessAudit,
   categories,
   inquiries,
   roleMenuPermissions,
@@ -64,6 +65,8 @@ export type RoleRecord = {
   updatedAt: string;
 };
 
+export type UserStatus = 'active' | 'disabled';
+
 export type UserRecord = {
   id: string;
   email: string;
@@ -75,6 +78,8 @@ export type UserRecord = {
   isSuperAdmin: boolean;
   permissions: Record<string, MenuPermissionFlags>;
   mfaEnabled: boolean;
+  status: UserStatus;
+  mustChangePassword: boolean;
   createdAt: string;
 };
 
@@ -238,6 +243,21 @@ type LocalUserRow = {
   roleId?: string;
   mfaEnabled: boolean;
   createdAt: string;
+  /** Absent in stores written before accounts could be disabled. */
+  status?: UserStatus;
+  mustChangePassword?: boolean;
+  passwordChangedAt?: string | null;
+  lastLoginAt?: string | null;
+};
+
+type LocalSessionRow = {
+  id: string;
+  userId: string;
+  tokenHash: string;
+  expiresAt: string;
+  createdAt?: string;
+  lastSeenAt?: string | null;
+  deviceLabel?: string | null;
 };
 
 type LocalStoreShape = {
@@ -247,7 +267,8 @@ type LocalStoreShape = {
   publicSettingsVersions?: PublicSettingsVersionRecord[];
   publicSettingsAudit?: SettingsAuditRecord[];
   users: LocalUserRow[];
-  sessions: Array<{ id: string; userId: string; tokenHash: string; expiresAt: string }>;
+  sessions: LocalSessionRow[];
+  rateLimits?: Array<{ bucket: string; windowStart: string; hits: number }>;
   authors: AuthorRecord[];
   categories: CategoryRecord[];
   articles: Array<
@@ -452,7 +473,8 @@ function ensureLocalRolesSynced(
   return { store, mutated };
 }
 
-function readLocalStore(): LocalStoreShape {
+/** @internal Shared with accounts.ts. */
+export function readLocalStore(): LocalStoreShape {
   const filePath = resolveLocalStorePath();
   if (!fs.existsSync(filePath)) {
     const initial = createInitialLocalStore();
@@ -468,7 +490,8 @@ function readLocalStore(): LocalStoreShape {
   return store;
 }
 
-function hydrateLocalUser(store: LocalStoreShape, u: LocalUserRow): UserRecord {
+/** @internal Shared with accounts.ts. */
+export function hydrateLocalUser(store: LocalStoreShape, u: LocalUserRow): UserRecord {
   const roleRow =
     store.roles?.find((r) => r.id === u.roleId) ??
     store.roles?.find((r) => r.id === legacyRoleToDefaultRoleId(u.role)) ??
@@ -485,11 +508,14 @@ function hydrateLocalUser(store: LocalStoreShape, u: LocalUserRow): UserRecord {
     isSuperAdmin,
     permissions: normalizePermissionsForMenus(roleRow.permissions, { isSuperAdmin }),
     mfaEnabled: u.mfaEnabled,
+    status: u.status ?? 'active',
+    mustChangePassword: u.mustChangePassword ?? false,
     createdAt: u.createdAt,
   };
 }
 
-function writeLocalStore(data: LocalStoreShape): void {
+/** @internal Shared with accounts.ts. */
+export function writeLocalStore(data: LocalStoreShape): void {
   const filePath = resolveLocalStorePath();
   const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
   fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
@@ -521,7 +547,8 @@ function hydrateLocalArticle(
   };
 }
 
-async function hydratePostgresUser(u: typeof users.$inferSelect): Promise<UserRecord> {
+/** @internal Shared with accounts.ts. */
+export async function hydratePostgresUser(u: typeof users.$inferSelect): Promise<UserRecord> {
   const allRoles = await listRoles();
   const matched =
     (u.roleId ? allRoles.find((r) => r.id === u.roleId) : undefined) ??
@@ -539,6 +566,8 @@ async function hydratePostgresUser(u: typeof users.$inferSelect): Promise<UserRe
     isSuperAdmin,
     permissions: normalizePermissionsForMenus(matched.permissions, { isSuperAdmin }),
     mfaEnabled: u.mfaEnabled,
+    status: u.status,
+    mustChangePassword: u.mustChangePassword,
     createdAt: u.createdAt.toISOString(),
   };
 }
@@ -636,6 +665,11 @@ export async function listRoles(
   const { store: synced, mutated } = ensureLocalRolesSynced(store, menus);
   if (mutated) writeLocalStore(synced);
   return synced.roles ?? [];
+}
+
+/** @internal Postgres rejects a malformed uuid with an error, where callers want "not found". */
+export function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 }
 
 function slugifyRoleName(input: string): string {
@@ -808,51 +842,124 @@ export async function deleteRole(roleId: string): Promise<boolean> {
   return true;
 }
 
-export async function assignUserRole(userId: string, roleId: string): Promise<UserRecord | null> {
+/** @internal The coarse role that code from before menu-based roles still reads. */
+export function legacyRoleFor(roleSlug: string): UserRole {
+  if (roleSlug === 'superadmin') return 'admin';
+  return roleSlug === 'reviewer' ? 'reviewer' : 'editor';
+}
+
+/**
+ * @internal Serialises every change that can remove a superadmin, then returns the active ones.
+ * Without the lock, two superadmins could remove each other at the same moment.
+ */
+export async function lockActiveSuperadmins(tx: PgTx): Promise<string[]> {
+  const [superadmin] = await tx
+    .select({ id: roles.id })
+    .from(roles)
+    .where(and(eq(roles.slug, 'superadmin'), eq(roles.isSystem, true)))
+    .for('no key update');
+  if (!superadmin) throw new Error('The superadmin role is missing.');
+  const rows = await tx
+    .select({ id: users.id })
+    .from(users)
+    .where(
+      and(
+        eq(users.status, 'active'),
+        or(eq(users.roleId, superadmin.id), and(isNull(users.roleId), eq(users.role, 'admin'))),
+      ),
+    );
+  return rows.map((row) => row.id);
+}
+
+/** @internal */
+export function activeLocalSuperadmins(store: LocalStoreShape): string[] {
+  return store.users
+    .map((u) => hydrateLocalUser(store, u))
+    .filter((u) => u.isSuperAdmin && u.status === 'active')
+    .map((u) => u.id);
+}
+
+/** @internal Account changes in the audit table. Field names only: a password never gets here. */
+export async function writeAccountAudit(
+  tx: PgTx,
+  entry: { actor: { id: string } | { email: string }; action: string; userId: string; fields: string[] },
+): Promise<void> {
+  const { actor } = entry;
+  const [row] = await tx
+    .select({ id: users.id, email: users.email })
+    .from(users)
+    .where('id' in actor ? eq(users.id, actor.id) : eq(users.email, actor.email));
+  await tx.insert(businessAudit).values({
+    actorId: row?.id ?? null,
+    actorLabel: row?.email ?? ('email' in actor ? actor.email : actor.id),
+    action: entry.action,
+    entityType: 'user',
+    entityId: entry.userId,
+    fields: entry.fields,
+    result: 'ok',
+    correlationId: crypto.randomUUID(),
+  });
+}
+
+export async function assignUserRole(
+  userId: string,
+  roleId: string,
+  actorEmail = 'system',
+): Promise<UserRecord | null> {
   const allRoles = await listRoles();
   const targetRole = allRoles.find((r) => r.id === roleId);
   if (!targetRole) throw new Error('Target role not found.');
 
-  const allUsers = await listUsers();
-  const targetUser = allUsers.find((u) => u.id === userId);
-  if (!targetUser) return null;
-
-  const superAdminUsers = allUsers.filter((u) => u.isSuperAdmin);
-  if (
-    targetUser.isSuperAdmin &&
-    !(targetRole.isSystem && targetRole.slug === 'superadmin') &&
-    superAdminUsers.length <= 1
-  ) {
-    throw new Error('Cannot demote the last Super Admin account.');
-  }
-
-  const legacyRole: UserRole =
-    targetRole.slug === 'superadmin'
-      ? 'admin'
-      : targetRole.slug === 'reviewer'
-        ? 'reviewer'
-        : 'editor';
+  const staysSuperadmin = targetRole.isSystem && targetRole.slug === 'superadmin';
+  const assertNotLast = (superadmins: string[]) => {
+    if (!staysSuperadmin && superadmins.length <= 1 && superadmins.includes(userId)) {
+      throw new Error('Cannot demote the last Super Admin account.');
+    }
+  };
+  const role = legacyRoleFor(targetRole.slug);
 
   if (hasDatabaseUrl()) {
-    const db = getPostgresDb();
-    const [updated] = await db
-      .update(users)
-      .set({ roleId: targetRole.id, role: legacyRole, updatedAt: new Date() })
-      .where(eq(users.id, userId))
-      .returning();
+    if (!isUuid(userId)) return null;
+    const updated = await getPostgresDb().transaction(async (tx) => {
+      assertNotLast(await lockActiveSuperadmins(tx));
+      const [row] = await tx
+        .update(users)
+        .set({ roleId: targetRole.id, role, updatedAt: new Date() })
+        .where(eq(users.id, userId))
+        .returning();
+      if (row) {
+        await writeAccountAudit(tx, {
+          actor: { email: actorEmail },
+          action: 'account.change_role',
+          userId,
+          fields: ['role_id'],
+        });
+      }
+      return row;
+    });
     return updated ? hydratePostgresUser(updated) : null;
   }
 
   const store = readLocalStore();
-  const idx = store.users.findIndex((u) => u.id === userId);
-  if (idx < 0) return null;
-  store.users[idx] = {
-    ...store.users[idx]!,
-    roleId: targetRole.id,
-    role: legacyRole,
-  };
+  const user = store.users.find((u) => u.id === userId);
+  if (!user) return null;
+  assertNotLast(activeLocalSuperadmins(store));
+  user.roleId = targetRole.id;
+  user.role = role;
   writeLocalStore(store);
-  return hydrateLocalUser(store, store.users[idx]!);
+  return hydrateLocalUser(store, user);
+}
+
+// Unknown and disabled accounts are checked against this, so a sign-in takes as long for them.
+let decoyHash: string | undefined;
+
+function passwordMatches(
+  password: string,
+  account: { passwordHash: string; status?: UserStatus } | undefined,
+): boolean {
+  if (account && account.status !== 'disabled') return verifyPassword(password, account.passwordHash);
+  verifyPassword(password, (decoyHash ??= hashPassword(crypto.randomUUID())));
+  return false;
 }
 
 export async function authenticateUser(
@@ -864,21 +971,29 @@ export async function authenticateUser(
     const db = getPostgresDb();
     const rows = await db.select().from(users).where(eq(users.email, normalized)).limit(1);
     const u = rows[0];
-    if (!u || !verifyPassword(password, u.passwordHash)) return null;
+    if (!passwordMatches(password, u) || !u) return null;
     return hydratePostgresUser(u);
   }
 
   const store = readLocalStore();
   const u = store.users.find((x) => x.email.toLowerCase() === normalized);
-  if (!u || !verifyPassword(password, u.passwordHash)) return null;
+  if (!passwordMatches(password, u) || !u) return null;
   return hydrateLocalUser(store, u);
 }
 
-export async function createSession(userId: string, tokenHash: string, ttlDays = 7): Promise<void> {
-  const expiresAt = new Date(Date.now() + ttlDays * 24 * 60 * 60 * 1000);
+export async function createSession(
+  userId: string,
+  tokenHash: string,
+  ttlDays = 7,
+  deviceLabel: string | null = null,
+): Promise<void> {
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + ttlDays * 24 * 60 * 60 * 1000);
   if (hasDatabaseUrl()) {
-    const db = getPostgresDb();
-    await db.insert(sessions).values({ userId, tokenHash, expiresAt });
+    await getPostgresDb().transaction(async (tx) => {
+      await tx.insert(sessions).values({ userId, tokenHash, expiresAt, deviceLabel, lastSeenAt: now });
+      await tx.update(users).set({ lastLoginAt: now }).where(eq(users.id, userId));
+    });
     return;
   }
   const store = readLocalStore();
@@ -888,33 +1003,58 @@ export async function createSession(userId: string, tokenHash: string, ttlDays =
     userId,
     tokenHash,
     expiresAt: expiresAt.toISOString(),
+    createdAt: now.toISOString(),
+    lastSeenAt: now.toISOString(),
+    deviceLabel,
   });
+  const user = store.users.find((u) => u.id === userId);
+  if (user) user.lastLoginAt = now.toISOString();
   writeLocalStore(store);
 }
+
+const LAST_SEEN_INTERVAL_MS = 5 * 60 * 1000;
 
 export async function getSessionUser(rawToken: string | undefined): Promise<UserRecord | null> {
   if (!rawToken) return null;
   const tokenHash = hashToken(rawToken);
+  const now = new Date();
+  const seenBefore = new Date(now.getTime() - LAST_SEEN_INTERVAL_MS);
   if (hasDatabaseUrl()) {
     const db = getPostgresDb();
-    const rows = await db
-      .select({ user: users })
+    const [row] = await db
+      .select({ user: users, sessionId: sessions.id, lastSeenAt: sessions.lastSeenAt })
       .from(sessions)
       .innerJoin(users, eq(sessions.userId, users.id))
-      .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, new Date())))
+      .where(
+        and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, now), eq(users.status, 'active')),
+      )
       .limit(1);
-    const u = rows[0]?.user;
-    if (!u) return null;
-    return hydratePostgresUser(u);
+    if (!row) return null;
+    if (!row.lastSeenAt || row.lastSeenAt < seenBefore) {
+      await db
+        .update(sessions)
+        .set({ lastSeenAt: now })
+        .where(
+          and(
+            eq(sessions.id, row.sessionId),
+            or(isNull(sessions.lastSeenAt), lt(sessions.lastSeenAt, seenBefore)),
+          ),
+        );
+    }
+    return hydratePostgresUser(row.user);
   }
 
   const store = readLocalStore();
   const sess = store.sessions.find(
-    (s) => s.tokenHash === tokenHash && Date.parse(s.expiresAt) > Date.now(),
+    (s) => s.tokenHash === tokenHash && Date.parse(s.expiresAt) > now.getTime(),
   );
   if (!sess) return null;
   const u = store.users.find((x) => x.id === sess.userId);
-  if (!u) return null;
+  if (!u || u.status === 'disabled') return null;
+  if (!sess.lastSeenAt || Date.parse(sess.lastSeenAt) < seenBefore.getTime()) {
+    sess.lastSeenAt = now.toISOString();
+    writeLocalStore(store);
+  }
   return hydrateLocalUser(store, u);
 }
 
@@ -3281,7 +3421,8 @@ function localAudit(
   store.publicSettingsAudit = store.publicSettingsAudit.slice(0, 500);
 }
 
-type PgTx = Parameters<Parameters<ReturnType<typeof getPostgresDb>['transaction']>[0]>[0];
+/** @internal */
+export type PgTx = Parameters<Parameters<ReturnType<typeof getPostgresDb>['transaction']>[0]>[0];
 
 async function lockPointer(tx: PgTx): Promise<PublicSettingsPointer> {
   await tx

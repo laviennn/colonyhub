@@ -13,6 +13,7 @@ import {
   type MenuAction,
   type MenuPermissionFlags,
 } from '@colonyhub/db/menus';
+import { TeamAccountsPanel } from './TeamAccountsPanel';
 
 const ALL_ACTIONS: readonly MenuAction[] = ['view', 'create', 'edit', 'publish', 'delete'];
 
@@ -26,19 +27,20 @@ function createEmptyMatrix(): Record<string, MenuPermissionFlags> {
 
 export function SettingsClient({
   isSuperAdmin,
+  currentUserId,
   initialRoles,
   initialAuthors,
   categories,
   initialUsers,
 }: {
   isSuperAdmin: boolean;
+  currentUserId: string;
   initialRoles: RoleRecord[];
   initialAuthors: AuthorRecord[];
   categories: CategoryRecord[];
   initialUsers: UserRecord[];
 }) {
   const [roles, setRoles] = useState<RoleRecord[]>(initialRoles);
-  const [users, setUsers] = useState<UserRecord[]>(initialUsers);
   const [selectedRoleId, setSelectedRoleId] = useState<string>(initialRoles[0]?.id ?? '');
   const [creatingRole, setCreatingRole] = useState(false);
 
@@ -51,8 +53,6 @@ export function SettingsClient({
   );
   const [roleSaving, setRoleSaving] = useState(false);
   const [roleFeedback, setRoleFeedback] = useState<string | null>(null);
-
-  const [userFeedback, setUserFeedback] = useState<string | null>(null);
 
   const [authors, setAuthors] = useState(initialAuthors);
   const [displayName, setDisplayName] = useState('');
@@ -156,26 +156,6 @@ export function SettingsClient({
     } finally {
       setRoleSaving(false);
     }
-  };
-
-  const handleAssignUserRole = async (userId: string, nextRoleId: string) => {
-    setUserFeedback(null);
-    const res = await fetch(`/api/users/${userId}/role`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ roleId: nextRoleId }),
-    });
-    const data = (await res.json().catch(() => ({}))) as {
-      ok?: boolean;
-      user?: UserRecord;
-      error?: string;
-    };
-    if (!res.ok || !data.ok || !data.user) {
-      setUserFeedback(data.error || 'Failed to reassign role.');
-      return;
-    }
-    setUsers((prev) => prev.map((u) => (u.id === data.user!.id ? data.user! : u)));
-    setUserFeedback(`Updated ${data.user.displayName} → ${data.user.roleName}.`);
   };
 
   const handleAddAuthor = async (e: React.FormEvent) => {
@@ -358,46 +338,12 @@ export function SettingsClient({
         </form>
       </section>
 
-      {/* Team Accounts & Role Assignment */}
-      <section className="cc-card" style={{ display: 'grid', gap: 14 }}>
-        <div className="cc-card-head" style={{ marginBottom: 0 }}>
-          <h2 className="cc-card-title">Team Accounts &amp; Assigned Roles</h2>
-          {userFeedback ? (
-            <span className="mono" style={{ fontSize: '0.78rem', color: 'var(--cc-accent-link)' }}>
-              {userFeedback}
-            </span>
-          ) : null}
-        </div>
-        <div className="cc-list">
-          {users.map((u) => (
-            <div key={u.id} className="cc-list-row" style={{ flexWrap: 'wrap' }}>
-              <div className="cc-list-main">
-                <div className="cc-list-title">{u.displayName}</div>
-                <div className="cc-list-meta">
-                  <span>{u.email}</span>
-                </div>
-              </div>
-              {isSuperAdmin ? (
-                <select
-                  aria-label={`Role for ${u.displayName}`}
-                  className="cc-select"
-                  style={{ width: 'auto', minWidth: 170, minHeight: 38, padding: '6px 10px' }}
-                  value={u.roleId}
-                  onChange={(e) => handleAssignUserRole(u.id, e.target.value)}
-                >
-                  {roles.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <span className="cc-badge cc-badge--published">{u.roleName}</span>
-              )}
-            </div>
-          ))}
-        </div>
-      </section>
+      <TeamAccountsPanel
+        isSuperAdmin={isSuperAdmin}
+        currentUserId={currentUserId}
+        roles={roles}
+        initialUsers={initialUsers}
+      />
 
       <div className="cc-overview-grid">
         <section className="cc-card" style={{ display: 'grid', gap: 14 }}>

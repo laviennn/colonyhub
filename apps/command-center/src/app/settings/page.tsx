@@ -54,6 +54,7 @@ export default async function SettingsPage() {
 
       <SettingsClient
         isSuperAdmin={user.isSuperAdmin}
+        currentUserId={user.id}
         initialRoles={roles}
         initialAuthors={authors}
         categories={categories}

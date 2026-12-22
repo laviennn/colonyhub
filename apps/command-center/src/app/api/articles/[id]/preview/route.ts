@@ -1,16 +1,14 @@
 import { NextResponse } from 'next/server';
 import { getCmsArticleById, signPreviewToken } from '@colonyhub/db';
 import { getPublicWebUrl } from '@/lib/revalidate-web';
-import { getCurrentUser } from '@/lib/session';
+import { requireApiUser } from '@/lib/session';
 
 export async function POST(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
-  }
+  const session = await requireApiUser();
+  if (!session.ok) return session.response;
 
   const { id } = await params;
   const article = await getCmsArticleById(id);

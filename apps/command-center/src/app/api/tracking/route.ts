@@ -5,13 +5,12 @@ import {
   saveTrackingSettings,
 } from '@colonyhub/db';
 import { revalidatePublicWeb } from '@/lib/revalidate-web';
-import { getCurrentUser } from '@/lib/session';
+import { requireApiUser } from '@/lib/session';
 
 export async function GET() {
-  const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
-  }
+  const session = await requireApiUser();
+  if (!session.ok) return session.response;
+  const { user } = session;
   if (!hasMenuPermission(user, 'tracking', 'view')) {
     return NextResponse.json(
       { ok: false, error: 'Forbidden: missing tracking:view permission.' },
@@ -24,10 +23,9 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
-  }
+  const session = await requireApiUser();
+  if (!session.ok) return session.response;
+  const { user } = session;
   if (!hasMenuPermission(user, 'tracking', 'edit')) {
     return NextResponse.json(
       { ok: false, error: 'Forbidden: missing tracking:edit permission.' },

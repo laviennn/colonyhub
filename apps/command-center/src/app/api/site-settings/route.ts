@@ -26,7 +26,7 @@ import { notifyRepeatedSyncFailure } from '@/lib/ops-alert';
 import { checkLoginRateLimit } from '@/lib/rate-limit';
 import { isSameOriginMutation, readJsonBody } from '@/lib/request-guard';
 import { revalidatePublicWeb } from '@/lib/revalidate-web';
-import { getCurrentUser } from '@/lib/session';
+import { requireApiUser } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,8 +44,9 @@ function fail(status: number, error: string, extra?: Record<string, unknown>) {
 
 async function guard(request: Request, action: MenuAction, mutation: boolean): Promise<Guarded> {
   const correlationId = crypto.randomUUID();
-  const user = await getCurrentUser();
-  if (!user) return { ok: false, response: fail(401, 'Your session has expired. Sign in again.') };
+  const session = await requireApiUser();
+  if (!session.ok) return session;
+  const { user } = session;
   if (mutation && !isSameOriginMutation(request)) {
     await recordSettingsAudit({ actorId: user.email, action: 'denied', result: 'denied', fields: ['origin'], versionId: null, revision: null, correlationId });
     return { ok: false, response: fail(403, 'Cross-origin requests are not allowed.') };

@@ -5,13 +5,12 @@ import {
   listRoles,
   type MenuPermissionFlags,
 } from '@colonyhub/db';
-import { getCurrentUser } from '@/lib/session';
+import { requireApiUser } from '@/lib/session';
 
 export async function GET() {
-  const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
-  }
+  const session = await requireApiUser();
+  if (!session.ok) return session.response;
+  const { user } = session;
   if (!user.isSuperAdmin) {
     return NextResponse.json(
       { ok: false, error: 'Forbidden: Super Admin access required.' },
@@ -24,10 +23,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const user = await getCurrentUser();
-  if (!user) {
-    return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
-  }
+  const session = await requireApiUser();
+  if (!session.ok) return session.response;
+  const { user } = session;
   if (!user.isSuperAdmin) {
     return NextResponse.json(
       { ok: false, error: 'Forbidden: Super Admin access required.' },

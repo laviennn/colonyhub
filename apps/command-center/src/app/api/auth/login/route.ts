@@ -1,32 +1,44 @@
 import { NextResponse } from 'next/server';
-import { authenticateUser, createSession, generateSessionToken } from '@colonyhub/db';
-import { checkLoginRateLimit } from '@/lib/rate-limit';
+import {
+  authenticateUser,
+  consumeRateLimit,
+  createSession,
+  describeDevice,
+  generateSessionToken,
+  hashToken,
+} from '@colonyhub/db';
+import { readJsonBody } from '@/lib/request-guard';
 import { getClientIp, setSessionCookie } from '@/lib/session';
 
-export async function POST(request: Request) {
-  const ip = getClientIp(request);
-  const envLimit =
+const MAX_BODY_BYTES = 8 * 1024;
+
+/** Every attempt counts, successful or not. Buckets hold a hash, so no email or address is stored. */
+async function withinLimit(kind: 'ip' | 'email', value: string, limit: number, windowSeconds: number) {
+  const override =
     process.env.VERCEL_ENV !== 'production'
       ? Number.parseInt(process.env.LOGIN_RATE_LIMIT ?? '', 10)
       : Number.NaN;
-  const limit = Number.isFinite(envLimit) && envLimit > 0 ? envLimit : 12;
-  const rate = checkLoginRateLimit(`login:${ip}`, { limit, windowMs: 60_000 });
-  if (!rate.allowed) {
-    return NextResponse.json(
-      { ok: false, error: 'Too many sign-in attempts. Please wait a minute.' },
-      { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } },
-    );
-  }
+  const rate = await consumeRateLimit(
+    `login:${kind}:${hashToken(value)}`,
+    override > 0 ? override : limit,
+    windowSeconds,
+  );
+  if (rate.allowed) return null;
+  return NextResponse.json(
+    { ok: false, error: 'Too many sign-in attempts. Wait a few minutes, then try again.' },
+    { status: 429, headers: { 'Retry-After': String(rate.retryAfterSeconds) } },
+  );
+}
 
-  let body: { email?: unknown; password?: unknown };
-  try {
-    body = (await request.json()) as { email?: unknown; password?: unknown };
-  } catch {
-    return NextResponse.json({ ok: false, error: 'Invalid request body.' }, { status: 400 });
-  }
+export async function POST(request: Request) {
+  const ipRefusal = await withinLimit('ip', getClientIp(request), 12, 60);
+  if (ipRefusal) return ipRefusal;
 
-  const email = typeof body.email === 'string' ? body.email.trim() : '';
-  const password = typeof body.password === 'string' ? body.password : '';
+  const body = await readJsonBody(request, MAX_BODY_BYTES);
+  if (!body.ok) return NextResponse.json({ ok: false, error: body.error }, { status: body.status });
+  const input = (body.value ?? {}) as { email?: unknown; password?: unknown };
+  const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
+  const password = typeof input.password === 'string' ? input.password : '';
   if (!email || !password) {
     return NextResponse.json(
       { ok: false, error: 'Email and password are required.' },
@@ -34,6 +46,10 @@ export async function POST(request: Request) {
     );
   }
 
+  const emailRefusal = await withinLimit('email', email, 10, 5 * 60);
+  if (emailRefusal) return emailRefusal;
+
+  // One message for an unknown email, a wrong password and a disabled account.
   const user = await authenticateUser(email, password);
   if (!user) {
     return NextResponse.json(
@@ -43,7 +59,7 @@ export async function POST(request: Request) {
   }
 
   const { raw, hash } = generateSessionToken();
-  await createSession(user.id, hash, 7);
+  await createSession(user.id, hash, 7, describeDevice(request.headers.get('user-agent')));
   await setSessionCookie(raw, 7);
 
   return NextResponse.json({ ok: true, user });
