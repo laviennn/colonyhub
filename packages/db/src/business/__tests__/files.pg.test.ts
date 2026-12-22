@@ -257,10 +257,10 @@ describe.skipIf(!databaseUrl)('stored files', () => {
       await attach({ fileId: attached.id, ownerId: crypto.randomUUID(), actor });
 
       const store = fakeStore();
-      expect(await removeExpiredFiles(later(DAY_MS - 60_000), store)).toEqual({ removed: 0, failed: 0 });
+      expect(await removeExpiredFiles(later(DAY_MS - 60_000), store)).toEqual({ removed: 0, failed: 0, left: 0 });
       expect(store.remove).not.toHaveBeenCalled();
 
-      expect(await removeExpiredFiles(later(2 * DAY_MS), store)).toEqual({ removed: 2, failed: 0 });
+      expect(await removeExpiredFiles(later(2 * DAY_MS), store)).toEqual({ removed: 2, failed: 0, left: 0 });
       expect(store.remove.mock.calls.sort()).toEqual([
         ['private', loose.pathname],
         ['public', publicFile.pathname],
@@ -268,7 +268,7 @@ describe.skipIf(!databaseUrl)('stored files', () => {
       expect(await findStoredFile(loose.id)).toBeNull();
       expect(await findStoredFile(attached.id)).not.toBeNull();
       expect(await getPostgresDb().select().from(storedFiles)).toHaveLength(1);
-      expect(await removeExpiredFiles(later(2 * DAY_MS), store)).toEqual({ removed: 0, failed: 0 });
+      expect(await removeExpiredFiles(later(2 * DAY_MS), store)).toEqual({ removed: 0, failed: 0, left: 0 });
     });
 
     it('removes a replaced proof 24 hours after it was detached', async () => {
@@ -280,8 +280,8 @@ describe.skipIf(!databaseUrl)('stored files', () => {
       await detach(file.id);
       expect(await findStoredFile(file.id)).toMatchObject({ ownerType: null, ownerId: null });
       const store = fakeStore();
-      expect(await removeExpiredFiles(new Date(), store)).toEqual({ removed: 0, failed: 0 });
-      expect(await removeExpiredFiles(later(DAY_MS + 60_000), store)).toEqual({ removed: 1, failed: 0 });
+      expect(await removeExpiredFiles(new Date(), store)).toEqual({ removed: 0, failed: 0, left: 0 });
+      expect(await removeExpiredFiles(later(DAY_MS + 60_000), store)).toEqual({ removed: 1, failed: 0, left: 0 });
     });
 
     it('hides a file before its object goes, and finishes later what broke in between', async () => {
@@ -294,7 +294,7 @@ describe.skipIf(!databaseUrl)('stored files', () => {
       });
       const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
       try {
-        expect(await removeExpiredFiles(later(2 * DAY_MS), store)).toEqual({ removed: 1, failed: 1 });
+        expect(await removeExpiredFiles(later(2 * DAY_MS), store)).toEqual({ removed: 1, failed: 1, left: 0 });
         const output = logged.mock.calls.flat().join('\n');
         expect(output).toContain(stuck.id);
         expect(output).not.toContain('penyimpanan sedang mati');
@@ -305,7 +305,7 @@ describe.skipIf(!databaseUrl)('stored files', () => {
 
       // The next run does not wait for another 24 hours.
       const working = fakeStore();
-      expect(await removeExpiredFiles(new Date(), working)).toEqual({ removed: 1, failed: 0 });
+      expect(await removeExpiredFiles(new Date(), working)).toEqual({ removed: 1, failed: 0, left: 0 });
       expect(working.remove).toHaveBeenCalledWith('private', stuck.pathname);
       expect(await getPostgresDb().select().from(storedFiles)).toHaveLength(0);
     });
@@ -318,7 +318,7 @@ describe.skipIf(!databaseUrl)('stored files', () => {
       const store = fakeStore();
       const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
       try {
-        expect(await removeExpiredFiles(later(2 * DAY_MS), store)).toEqual({ removed: 1, failed: 1 });
+        expect(await removeExpiredFiles(later(2 * DAY_MS), store)).toEqual({ removed: 1, failed: 1, left: 0 });
       } finally {
         logged.mockRestore();
       }
@@ -333,6 +333,21 @@ describe.skipIf(!databaseUrl)('stored files', () => {
       expect(runs.reduce((sum, run) => sum + run.removed, 0)).toBe(1);
       expect(runs.every((run) => run.failed === 0)).toBe(true);
       expect(store.remove.mock.calls).toEqual([['private', file.pathname]]);
+    });
+
+    it('does not wait for a file that another run is removing', async () => {
+      const [first, next] = [await register(), await register()];
+      const slow = fakeStore();
+      const fast = fakeStore();
+      let finish!: () => void;
+      slow.remove.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+      const slowRun = removeExpiredFiles(later(2 * DAY_MS), slow);
+      await vi.waitFor(() => expect(slow.remove).toHaveBeenCalledTimes(1));
+      expect(await removeExpiredFiles(later(2 * DAY_MS), fast)).toEqual({ removed: 1, failed: 0, left: 0 });
+      finish();
+      expect(await slowRun).toEqual({ removed: 1, failed: 0, left: 0 });
+      expect(slow.remove.mock.calls).toEqual([['private', first.pathname]]);
+      expect(fast.remove.mock.calls).toEqual([['private', next.pathname]]);
     });
 
     describe('at the same moment as attachFile', () => {
@@ -356,37 +371,66 @@ describe.skipIf(!databaseUrl)('stored files', () => {
         );
       }
 
-      it('keeps the file when attachFile came first', async () => {
+      it('leaves a file alone while attachFile holds it', async () => {
         const file = await register();
         const ownerId = crypto.randomUUID();
         const store = fakeStore();
-        let cleanUp!: ReturnType<typeof removeExpiredFiles>;
         await getPostgresDb().transaction(async (tx) => {
           expect(await attachFile(tx, { fileId: file.id, ownerType: 'expense', ownerId, actor })).toBe(true);
-          cleanUp = removeExpiredFiles(later(2 * DAY_MS), store);
-          await waitForBlocked(1);
+          expect(await removeExpiredFiles(later(2 * DAY_MS), store)).toEqual({ removed: 0, failed: 0, left: 0 });
         });
-        expect(await cleanUp).toEqual({ removed: 0, failed: 0 });
         expect(store.remove).not.toHaveBeenCalled();
         expect(await findStoredFile(file.id)).toMatchObject({ ownerType: 'expense', ownerId, deletedAt: null });
       });
 
-      it('refuses attachFile when the cleanup came first', async () => {
-        const [file, held] = [await register(), await register()];
-        const store = fakeStore();
-        let cleanUp!: ReturnType<typeof removeExpiredFiles>;
+      it('refuses attachFile when the cleanup marked the file first', async () => {
+        const file = await register();
         let attached!: Promise<boolean>;
-        // Holding the second row stops the cleanup right after it marked the first one.
         await second.begin(async (sql) => {
-          await sql`SELECT 1 FROM stored_files WHERE id = ${held.id} FOR UPDATE`;
-          cleanUp = removeExpiredFiles(later(2 * DAY_MS), store);
-          await waitForBlocked(1);
+          await sql`UPDATE stored_files SET deleted_at = now() WHERE id = ${file.id}`;
           attached = attach({ fileId: file.id, ownerId: crypto.randomUUID(), actor });
-          await waitForBlocked(2);
+          await waitForBlocked(1);
         });
         expect(await attached).toBe(false);
-        expect(await cleanUp).toEqual({ removed: 2, failed: 0 });
-        expect(await getPostgresDb().select().from(storedFiles)).toHaveLength(0);
+        expect(await removeExpiredFiles(new Date(), fakeStore())).toEqual({ removed: 1, failed: 0, left: 0 });
+      });
+    });
+
+    describe('limits per run', () => {
+      it('takes a number of files per run and says how many are left', async () => {
+        for (let n = 0; n < 5; n += 1) await register();
+        const store = fakeStore();
+        const run = () => removeExpiredFiles(later(2 * DAY_MS), store, { maxFiles: 2 });
+        expect(await run()).toEqual({ removed: 2, failed: 0, left: 3 });
+        expect(await run()).toEqual({ removed: 2, failed: 0, left: 1 });
+        expect(await run()).toEqual({ removed: 1, failed: 0, left: 0 });
+        expect(store.remove).toHaveBeenCalledTimes(5);
+      });
+
+      it('starts no file after the stop time', async () => {
+        for (let n = 0; n < 3; n += 1) await register();
+        const store = fakeStore();
+        const stopAt = Date.now() + 300;
+        store.remove.mockImplementation(() => new Promise((resolve) => setTimeout(resolve, 400)));
+        expect(await removeExpiredFiles(later(2 * DAY_MS), store, { stopAt })).toEqual({ removed: 1, failed: 0, left: 2 });
+        expect(await removeExpiredFiles(later(2 * DAY_MS), store, { stopAt })).toEqual({ removed: 0, failed: 0, left: 2 });
+      });
+
+      it('puts a file that fails behind the others', async () => {
+        const [stuck, fine] = [await register(), await register()];
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const store = fakeStore();
+        store.remove.mockImplementation(async (_store, pathname) => {
+          if (pathname === stuck.pathname) throw new Error('penyimpanan sedang mati');
+        });
+        try {
+          const run = () => removeExpiredFiles(later(2 * DAY_MS), store, { maxFiles: 1 });
+          expect(await run()).toEqual({ removed: 0, failed: 1, left: 1 });
+          expect(await run()).toEqual({ removed: 1, failed: 0, left: 1 });
+          expect(store.remove).toHaveBeenLastCalledWith('private', fine.pathname);
+        } finally {
+          logged.mockRestore();
+        }
       });
     });
 

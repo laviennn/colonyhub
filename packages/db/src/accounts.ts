@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { and, desc, eq, gt, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, lt, ne, sql } from 'drizzle-orm';
 import { hashPassword, hashToken, verifyPassword } from './auth';
 import { getPostgresDb, hasDatabaseUrl } from './client';
 import {
@@ -433,6 +433,26 @@ export async function consumeRateLimit(
     allowed: false,
     retryAfterSeconds: Math.max(1, Math.ceil((windowStart.getTime() + windowMs - now.getTime()) / 1000)),
   };
+}
+
+const RATE_LIMIT_ROWS_KEPT_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Removes windows that started more than 24 hours ago, so no limit may use a longer window. Rows that
+ * another run holds are skipped: two runs at once cannot wait for each other. Postgres only, because the
+ * local store keeps one row per bucket.
+ */
+export async function removeOldRateLimits(now: Date): Promise<number> {
+  const db = getPostgresDb();
+  const old = db
+    .select({ bucket: rateLimits.bucket, windowStart: rateLimits.windowStart })
+    .from(rateLimits)
+    .where(lt(rateLimits.windowStart, new Date(now.getTime() - RATE_LIMIT_ROWS_KEPT_MS)))
+    .for('update', { skipLocked: true });
+  const removed = await db
+    .delete(rateLimits)
+    .where(inArray(sql`(${rateLimits.bucket}, ${rateLimits.windowStart})`, old));
+  return removed.count;
 }
 
 const BROWSERS: ReadonlyArray<[RegExp, string]> = [

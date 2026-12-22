@@ -1,10 +1,11 @@
 import crypto from 'node:crypto';
-import { and, eq, isNotNull, isNull, lt, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, lt, or } from 'drizzle-orm';
 import { todayJakarta } from '@colonyhub/content/business';
 import { isUuid, type UserRecord } from '../repository';
 import { hasMenuPermission, type MenuAction, type MenuKey } from '../menus';
 import { getBusinessDb, runMutation, writeAudit, type Actor, type BusinessTx, type MutationResult } from './runtime';
 import { storedFiles } from './schema';
+import { errorName } from './worker-runs';
 
 export type StoredFileRecord = typeof storedFiles.$inferSelect;
 export type StoreKind = StoredFileRecord['store'];
@@ -164,38 +165,61 @@ export function canReadFile(user: UserRecord, file: StoredFileRecord): boolean {
  * can read or attach it any more. Then, in one transaction per file, the row is deleted and the object
  * removed. The row goes first, so a record that still points at the file stops the removal before the
  * object is touched. When the object cannot be removed, the marked row comes back with its pathname and
- * the next run tries again.
+ * a later run tries again, after the files that have not failed.
+ *
+ * One file can take as long as the store's own time limit and holds a database connection meanwhile. So a
+ * run takes at most `maxFiles` and starts none after `stopAt` (milliseconds since 1970); `left` says how
+ * many wait for the next run. Rows that someone else holds are skipped, so two runs cannot deadlock.
  */
 export async function removeExpiredFiles(
   now: Date,
   store: { remove(store: StoreKind, pathname: string): Promise<void> },
-): Promise<{ removed: number; failed: number }> {
+  { maxFiles = 100, stopAt = Infinity }: { maxFiles?: number; stopAt?: number } = {},
+): Promise<{ removed: number; failed: number; left: number }> {
   const db = getBusinessDb();
-  await db
-    .update(storedFiles)
-    .set({ deletedAt: now })
+  const expired = db
+    .select({ id: storedFiles.id })
+    .from(storedFiles)
     .where(
       and(
         isNull(storedFiles.ownerType),
         isNull(storedFiles.deletedAt),
         lt(storedFiles.updatedAt, new Date(now.getTime() - UNOWNED_LIFETIME_MS)),
       ),
-    );
-  const marked = await db.select().from(storedFiles).where(isNotNull(storedFiles.deletedAt));
-  let [removed, failed] = [0, 0];
+    )
+    .for('update', { skipLocked: true });
+  await db.update(storedFiles).set({ deletedAt: now }).where(inArray(storedFiles.id, expired));
+
+  const marked = await db
+    .select({ id: storedFiles.id, store: storedFiles.store, pathname: storedFiles.pathname })
+    .from(storedFiles)
+    .where(isNotNull(storedFiles.deletedAt))
+    .orderBy(asc(storedFiles.updatedAt), asc(storedFiles.id));
+  let [removed, failed, tried] = [0, 0, 0];
   for (const file of marked) {
+    if (tried >= maxFiles || Date.now() >= stopAt) break;
+    tried += 1;
+    const thisFile = eq(storedFiles.id, file.id);
     try {
       removed += await db.transaction(async (tx) => {
-        const gone = await tx.delete(storedFiles).where(eq(storedFiles.id, file.id)).returning({ id: storedFiles.id });
-        // No row means that another run has just removed this file.
-        if (gone.length > 0) await store.remove(file.store, file.pathname);
-        return gone.length;
+        // No row means that another run is removing this file, or has just done so.
+        const [held] = await tx
+          .select({ id: storedFiles.id })
+          .from(storedFiles)
+          .where(thisFile)
+          .for('update', { skipLocked: true });
+        if (!held) return 0;
+        await tx.delete(storedFiles).where(thisFile);
+        await store.remove(file.store, file.pathname);
+        return 1;
       });
     } catch (error) {
       failed += 1;
-      const name = error instanceof Error ? error.name : 'unknown';
-      console.error(`[business] ${JSON.stringify({ job: 'remove-expired-files', fileId: file.id, name })}`);
+      console.error(
+        `[business] ${JSON.stringify({ job: 'remove-expired-files', fileId: file.id, name: errorName(error) })}`,
+      );
+      await db.update(storedFiles).set({ updatedAt: new Date() }).where(thisFile);
     }
   }
-  return { removed, failed };
+  return { removed, failed, left: marked.length - tried };
 }
