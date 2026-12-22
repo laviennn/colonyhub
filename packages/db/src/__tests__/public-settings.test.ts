@@ -20,13 +20,15 @@ import {
   saveSettingsDraft,
   saveTrackingSettings,
 } from '../index';
+import { resetBusinessTestDatabase } from '../business/testing';
+import { getPostgresDb } from '../client';
 
 const ctx = { actorId: 'editor@colonyhub.test', correlationId: 'test-correlation' };
 const patch = (p: unknown) => publicSettingsPatchSchema.parse(p);
 
 /**
- * The same contract runs against the local JSON adapter and, when PUBLIC_SETTINGS_TEST_DATABASE_URL
- * points at a disposable PostgreSQL with migrations applied, against Postgres to prove transactions.
+ * The same contract runs against the local JSON adapter and, when BUSINESS_TEST_DATABASE_URL
+ * names the disposable test database, against Postgres to prove transactions.
  */
 function contractSuite(label: string, setup: () => Promise<void> | void, teardown: () => Promise<void> | void) {
   describe(`public settings storage — ${label}`, () => {
@@ -207,28 +209,25 @@ describe('public settings storage — local adapter edge cases', () => {
   });
 });
 
-/* ---------------- disposable PostgreSQL (optional) ---------------- */
+/* ---------------- disposable PostgreSQL ---------------- */
 
-const pgUrl = process.env.PUBLIC_SETTINGS_TEST_DATABASE_URL;
-if (pgUrl) {
-  const truncate = async () => {
-    const postgres = (await import('postgres')).default;
-    const sql = postgres(pgUrl, { max: 1 });
-    await sql`TRUNCATE site_settings_versions, site_settings_audit`;
-    await sql`DELETE FROM site_settings`;
-    await sql.end();
-  };
+const pgUrl = process.env.BUSINESS_TEST_DATABASE_URL ?? '';
+
+describe.skipIf(!pgUrl)('Postgres', () => {
   contractSuite(
     'postgres',
     async () => {
+      // Resets first: it refuses anything but a local _test database before DATABASE_URL points there.
+      await resetBusinessTestDatabase(pgUrl);
       process.env.DATABASE_URL = pgUrl;
-      await truncate();
     },
-    async () => {
-      await truncate();
+    () => {
+      delete process.env.DATABASE_URL;
     },
   );
-  afterAll(() => {
+  afterAll(async () => {
+    process.env.DATABASE_URL = pgUrl;
+    await getPostgresDb().$client.end();
     delete process.env.DATABASE_URL;
   });
-}
+});

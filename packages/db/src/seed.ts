@@ -1,7 +1,8 @@
+import { parseArgs } from 'node:util';
 import { INSIGHT_CATEGORIES } from '@colonyhub/content';
 import { hashPassword } from './auth';
 import { getPostgresDb, hasDatabaseUrl } from './client';
-import { isLocalDatabase, isMainModule, redactSecrets } from './migrate';
+import { assertConfirmed, isLocalDatabase, isMainModule, redactSecrets } from './migrate';
 import { listRoles } from './repository';
 import { authors, categories, siteSettings, users } from './schema';
 
@@ -12,12 +13,17 @@ type SeedPlan = { referenceData: boolean } & (
 
 /**
  * Anywhere but localhost, the seed creates the first account and nothing else, and refuses to run
- * without both credentials, so the development accounts stay on localhost.
+ * without a matching --confirm=user@host and both credentials, so the development accounts stay on localhost.
  */
-export function planSeed(databaseUrl: string, env: Record<string, string | undefined>): SeedPlan {
+export function planSeed(
+  databaseUrl: string,
+  env: Record<string, string | undefined>,
+  confirm?: string,
+): SeedPlan {
   const email = env.INITIAL_ADMIN_EMAIL?.trim().toLowerCase();
   const password = env.INITIAL_ADMIN_PASSWORD?.trim();
   const referenceData = isLocalDatabase(databaseUrl);
+  if (!referenceData) assertConfirmed(databaseUrl, confirm);
 
   if (email && password) {
     if (password.length < 12) {
@@ -151,7 +157,8 @@ async function main(): Promise<void> {
     process.exit(1);
   }
   try {
-    await runSeed(planSeed(databaseUrl, process.env));
+    const { values } = parseArgs({ options: { confirm: { type: 'string' } } });
+    await runSeed(planSeed(databaseUrl, process.env, values.confirm));
     process.exit(0);
   } catch (error) {
     console.error(`Seed failed: ${redactSecrets((error as Error).message, databaseUrl)}`);

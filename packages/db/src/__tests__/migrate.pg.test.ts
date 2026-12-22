@@ -80,18 +80,36 @@ describe.skipIf(!databaseUrl)('runMigrations (Postgres)', () => {
 
   it('baseline mencatat 0000 sampai 0004 tanpa menjalankannya, lalu melanjutkan berkas berikutnya', async () => {
     for (let i = 0; i <= 5; i += 1) write(`000${i}_m.sql`, `CREATE TABLE m${i} (id int);`);
+    await sql`CREATE TABLE m0 (sudah_ada int)`;
+    for (const i of [1, 2, 3, 4]) await sql`CREATE TABLE ${sql(`m${i}`)} (sudah_ada int)`;
     const old = ['0000_m.sql', '0001_m.sql', '0002_m.sql', '0003_m.sql', '0004_m.sql'];
 
     expect(await runMigrations({ databaseUrl, dir, baseline: '0004' })).toEqual({
       applied: ['0005_m.sql'],
       skipped: old,
     });
-    expect(await tableExists('m0')).toBe(false);
-    expect(await tableExists('m4')).toBe(false);
+    const columns = await sql`
+      SELECT DISTINCT column_name FROM information_schema.columns WHERE table_name IN ('m0', 'm4')`;
+    expect(columns.map((c) => c.column_name)).toEqual(['sudah_ada']);
     expect(await tableExists('m5')).toBe(true);
     expect(await recorded()).toEqual([...old, '0005_m.sql']);
     expect((await runMigrations({ databaseUrl, dir })).applied).toEqual([]);
   });
+
+  it('menolak baseline bila tabel dari berkas itu belum ada, tanpa meninggalkan catatan', async () => {
+    write('0000_awal.sql', '-- CREATE TABLE komentar\nCREATE TABLE IF NOT EXISTS "awal" (id int);');
+    write('0001_isi.sql', 'create table public.isi (id int);');
+    write('0002_baru.sql', 'CREATE TABLE baru (id int);');
+
+    await expect(runMigrations({ databaseUrl, dir, baseline: '0001' })).rejects.toThrow(/awal, isi/);
+    await sql`CREATE TABLE awal (id int)`;
+    await expect(runMigrations({ databaseUrl, dir, baseline: '0001' })).rejects.toThrow(/: isi/);
+    expect(await tableExists('schema_migrations')).toBe(false);
+    expect(await tableExists('baru')).toBe(false);
+  });
+
+  it('menolak baseline=0004 dengan migrasi repo di database kosong', () =>
+    expect(runMigrations({ databaseUrl, dir: MIGRATIONS_DIR, baseline: '0004' })).rejects.toThrow(/users/));
 
   it('menolak baseline yang tidak cocok dengan berkas mana pun', async () => {
     write('0000_awal.sql', 'CREATE TABLE awal (id int);');

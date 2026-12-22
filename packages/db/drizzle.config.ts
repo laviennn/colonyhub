@@ -4,7 +4,5 @@ export default defineConfig({
   schema: './src/schema.ts',
   out: './drizzle',
   dialect: 'postgresql',
-  dbCredentials: {
-    url: process.env.DATABASE_URL ?? '',
-  },
+  // No dbCredentials on purpose: drizzle-kit only generates SQL, and db:migrate applies it.
 });

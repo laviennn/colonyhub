@@ -50,6 +50,14 @@ export function isLocalDatabase(databaseUrl: string): boolean {
   );
 }
 
+/** Someone has to name the database they are about to write to, by user and host. */
+export function assertConfirmed(databaseUrl: string, confirm: string | undefined): void {
+  const { user, hosts } = readConnectionTarget(databaseUrl);
+  if (confirm !== `${user}@${hosts.join(',')}`) {
+    throw new Error('A database that is not local needs --confirm=user@host that exactly matches DATABASE_URL.');
+  }
+}
+
 export function assertMigrationAllowed(input: {
   target: MigrationTarget;
   databaseUrl: string;
@@ -65,10 +73,7 @@ export function assertMigrationAllowed(input: {
     }
     return;
   }
-  const { user, hosts } = readConnectionTarget(databaseUrl);
-  if (confirm !== `${user}@${hosts.join(',')}`) {
-    throw new Error(`--target=${target} needs --confirm=user@host that exactly matches DATABASE_URL.`);
-  }
+  assertConfirmed(databaseUrl, confirm);
 }
 
 function readMigrationFiles(dir: string): { name: string; content: string; checksum: string }[] {
@@ -82,10 +87,16 @@ function readMigrationFiles(dir: string): { name: string; content: string; check
     });
 }
 
+function createdTables(sqlText: string): string[] {
+  const withoutComments = sqlText.replace(/--.*$/gm, '');
+  const pattern = /create\s+table\s+(?:if\s+not\s+exists\s+)?(?:"?public"?\.)?"?(\w+)"?/gi;
+  return [...withoutComments.matchAll(pattern)].map((match) => match[1]!);
+}
+
 /**
  * Applies every pending .sql file in name order, one transaction per file. `baseline` ("0004") records
  * the files up to and including that prefix as applied without running them, for a database whose
- * schema existed before this runner. Skipped files are those already recorded or just baselined.
+ * schema existed before this runner; it refuses when a table those files create is missing. Skipped files are those already recorded or just baselined.
  */
 export async function runMigrations(input: {
   databaseUrl: string;
@@ -107,6 +118,16 @@ export async function runMigrations(input: {
   try {
     const recorded = await sql.begin(async (tx) => {
       await tx`SELECT pg_advisory_xact_lock(${ADVISORY_LOCK_KEY})`;
+      if (baselineIndex >= 0) {
+        const expected = files.slice(0, baselineIndex + 1).flatMap((file) => createdTables(file.content));
+        const rows = await tx<{ tablename: string }[]>`
+          SELECT tablename FROM pg_tables WHERE schemaname = 'public'`;
+        const existing = new Set(rows.map((row) => row.tablename));
+        const missing = expected.filter((name) => !existing.has(name));
+        if (missing.length > 0) {
+          throw new Error(`Baseline "${baseline}" refused, these tables do not exist: ${missing.join(', ')}`);
+        }
+      }
       await tx`
         CREATE TABLE IF NOT EXISTS public.schema_migrations (
           name text PRIMARY KEY,

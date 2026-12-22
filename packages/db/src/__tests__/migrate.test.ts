@@ -1,6 +1,14 @@
-import { describe, expect, it } from 'vitest';
-import { assertDisposableDatabase } from '../business/testing';
-import { assertMigrationAllowed, parseCliArgs, readConnectionTarget, redactSecrets } from '../migrate';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { assertDisposableDatabase, resetBusinessTestDatabase } from '../business/testing';
+import {
+  assertMigrationAllowed,
+  isLocalDatabase,
+  parseCliArgs,
+  readConnectionTarget,
+  redactSecrets,
+} from '../migrate';
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe('assertMigrationAllowed', () => {
   it('local menolak host selain localhost', () =>
@@ -88,6 +96,71 @@ describe('assertDisposableDatabase', () => {
       assertDisposableDatabase('postgres://localhost/colonyhub_test?database=colonyhub_dev'),
     ).toThrow();
     expect(() => assertDisposableDatabase('')).toThrow();
+  });
+});
+
+describe('resetBusinessTestDatabase', () => {
+  it('menolak host lain sebelum membuka koneksi', () =>
+    expect(resetBusinessTestDatabase('postgres://u@db.example.invalid/colonyhub_test')).rejects.toThrow(
+      /_test/,
+    ));
+});
+
+describe('bentuk URL yang tidak biasa', () => {
+  it('?host= tidak mengubah host yang dinilai', () => {
+    expect(isLocalDatabase('postgres://u@db.example.com/x?host=localhost')).toBe(false);
+    expect(readConnectionTarget('postgres://u@localhost/x?host=db.example.com').hosts).toEqual(['localhost']);
+  });
+
+  it('IPv6, huruf besar, dan host yang di-encode tidak dianggap lokal', () => {
+    for (const host of [
+      '[::1]:5432',
+      '[2001:db8::5]',
+      'LOCALHOST',
+      '%6cocalhost',
+      'localhost%2Cdb.example.com',
+      'localhost%2F.example.com',
+      'localhost.example.com',
+      'localhost@db.example.com',
+    ]) {
+      let local = false;
+      try {
+        local = isLocalDatabase(`postgres://${host}/colonyhub_test`);
+      } catch {
+        // Refusing to parse is as safe as judging it remote.
+      }
+      expect(local, host).toBe(false);
+      expect(() => assertDisposableDatabase(`postgres://${host}/colonyhub_test`), host).toThrow();
+    }
+  });
+
+  it('pengguna yang di-encode dibandingkan dalam bentuk aslinya', () => {
+    const databaseUrl = 'postgres://app%2Esatu%40tim@db.example.com/x';
+    expect(() =>
+      assertMigrationAllowed({ target: 'preview', databaseUrl, confirm: 'app.satu@tim@db.example.com' }),
+    ).not.toThrow();
+    expect(() =>
+      assertMigrationAllowed({ target: 'preview', databaseUrl, confirm: 'app%2Esatu%40tim@db.example.com' }),
+    ).toThrow(/--confirm/);
+  });
+
+  it('tanpa pengguna di URL, konfirmasi memakai pengguna bawaan driver', () => {
+    vi.stubEnv('PGUSERNAME', '');
+    vi.stubEnv('PGUSER', 'app.satu');
+    const databaseUrl = 'postgres://db.example.com/x';
+    for (const confirm of ['db.example.com', '@db.example.com', 'undefined@db.example.com']) {
+      expect(() => assertMigrationAllowed({ target: 'preview', databaseUrl, confirm })).toThrow(/--confirm/);
+    }
+    expect(() =>
+      assertMigrationAllowed({ target: 'preview', databaseUrl, confirm: 'app.satu@db.example.com' }),
+    ).not.toThrow();
+  });
+
+  it('host kosong mengikuti PGHOST', () => {
+    vi.stubEnv('PGHOST', 'db.example.com');
+    expect(readConnectionTarget('postgres:///colonyhub_test').hosts).toEqual(['db.example.com']);
+    expect(() => assertDisposableDatabase('postgres:///colonyhub_test')).toThrow();
+    expect(() => assertMigrationAllowed({ target: 'local', databaseUrl: 'postgres:///x' })).toThrow(/localhost/);
   });
 });
 

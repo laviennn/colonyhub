@@ -27,9 +27,19 @@ describe('turbo build task', () => {
 
 describe('turbo test task', () => {
   it('passes the test databases and CI, and never replays a result from a run that skipped them', () => {
-    expect(turbo.tasks.test?.passThroughEnv).toEqual(
-      expect.arrayContaining(['BUSINESS_TEST_DATABASE_URL', 'PUBLIC_SETTINGS_TEST_DATABASE_URL', 'CI']),
-    );
+    // Exact list: every Postgres test uses this one database, which must be local and disposable.
+    expect(turbo.tasks.test?.passThroughEnv).toEqual(['BUSINESS_TEST_DATABASE_URL', 'CI']);
     expect(turbo.tasks.test?.cache).toBe(false);
+  });
+});
+
+describe('drizzle-kit', () => {
+  it('only generates SQL; schema changes reach a database through db:migrate', async () => {
+    const { scripts } = JSON.parse(
+      fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8'),
+    ) as { scripts: Record<string, string> };
+    expect(Object.values(scripts).filter((script) => /drizzle-kit (?!generate)/.test(script))).toEqual([]);
+    const { default: config } = await import('../../drizzle.config');
+    expect(config).not.toHaveProperty('dbCredentials');
   });
 });
