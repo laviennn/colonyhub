@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
-    "db:seed": "npx tsx src/seed.ts",
+    "db:migrate": "pnpm dlx tsx@4.23.15 src/migrate.ts",
+    "db:seed": "pnpm dlx tsx@4.23.15 src/seed.ts",
     "test": "vitest run"
   },
   "dependencies": {

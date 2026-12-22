@@ -3,6 +3,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { defineConfig } from '@playwright/test';
 
+const webPort = process.env.E2E_WEB_PORT || '3100';
+const ccPort = process.env.E2E_CC_PORT || '3101';
+const webUrl = `http://127.0.0.1:${webPort}`;
+
 const e2eDbPath = path.join(os.tmpdir(), 'colonyhub-e2e-local-data.json');
 // Workers load this config again; only the main runner may reset the store, or a worker starting
 // mid-run would delete data other tests just wrote.
@@ -16,7 +20,7 @@ const sharedEnv: Record<string, string> = {
   ),
   DATABASE_URL: '',
   COLONYHUB_LOCAL_DB_PATH: e2eDbPath,
-  PUBLIC_WEB_URL: 'http://127.0.0.1:3100',
+  PUBLIC_WEB_URL: webUrl,
   CRON_SECRET: 'e2e-test-cron-secret',
   LOGIN_RATE_LIMIT: '60',
   INQUIRY_RATE_LIMIT: '5',
@@ -29,14 +33,14 @@ export default defineConfig({
   timeout: 45_000,
   retries: 0,
   use: {
-    baseURL: 'http://127.0.0.1:3100',
+    baseURL: webUrl,
     channel: 'chrome',
     headless: true,
   },
   webServer: [
     {
-      command: 'pnpm exec next start --hostname 127.0.0.1 --port 3100',
-      url: 'http://127.0.0.1:3100/',
+      command: `pnpm exec next start --hostname 127.0.0.1 --port ${webPort}`,
+      url: `${webUrl}/`,
       reuseExistingServer: false,
       timeout: 60_000,
       stdout: 'pipe',
@@ -44,8 +48,8 @@ export default defineConfig({
       env: sharedEnv,
     },
     {
-      command: 'pnpm --filter @colonyhub/command-center exec next start --hostname 127.0.0.1 --port 3101',
-      url: 'http://127.0.0.1:3101/login',
+      command: `pnpm --filter @colonyhub/command-center exec next start --hostname 127.0.0.1 --port ${ccPort}`,
+      url: `http://127.0.0.1:${ccPort}/login`,
       reuseExistingServer: false,
       timeout: 60_000,
       stdout: 'pipe',

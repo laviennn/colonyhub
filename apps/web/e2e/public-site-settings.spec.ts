@@ -6,7 +6,7 @@ import { expect, test, type APIRequestContext } from '@playwright/test';
  * locales, no redeploy) → conflict → restore defaults. Mutations send the Command Center Origin,
  * as a browser would; the guard rejects requests without it.
  */
-const CC_URL = 'http://127.0.0.1:3101';
+const CC_URL = `http://127.0.0.1:${process.env.E2E_CC_PORT || '3101'}`;
 const ORIGIN = { Origin: CC_URL };
 const OLD_DIGITS = '6289675293838';
 const NEW_DIGITS = '6281234567890';

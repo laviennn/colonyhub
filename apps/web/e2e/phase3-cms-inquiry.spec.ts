@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-const CC_URL = 'http://127.0.0.1:3101';
+const CC_URL = `http://127.0.0.1:${process.env.E2E_CC_PORT || '3101'}`;
 
 test.describe('Phase 03 — Colony Command Center CMS, Dynamic RBAC & Tracking Sync', () => {
   test('enforces authentication, noindex headers, and RBAC boundaries', async ({ request }) => {

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-type Task = { cache?: boolean; passThroughEnv?: string[] };
+type Task = { cache?: boolean; env?: string[]; outputs?: string[]; passThroughEnv?: string[] };
 const turbo = JSON.parse(
   fs.readFileSync(new URL('../../../../turbo.json', import.meta.url), 'utf8'),
 ) as { tasks: Record<string, Task> };
@@ -15,5 +15,21 @@ describe('turbo build task', () => {
 
   it('never replays a cached build, because the output depends on database content', () => {
     expect(turbo.tasks.build?.cache).toBe(false);
+  });
+
+  it('declares the dist directory and the business switch, and keeps the E2E build output', () => {
+    expect(turbo.tasks.build?.env).toEqual(expect.arrayContaining(['NEXT_DIST_DIR', 'BUSINESS_SUITE_ENABLED']));
+    expect(turbo.tasks.build?.outputs).toEqual(
+      expect.arrayContaining(['.next-e2e/**', '!.next-e2e/cache/**']),
+    );
+  });
+});
+
+describe('turbo test task', () => {
+  it('passes the test databases and CI, and never replays a result from a run that skipped them', () => {
+    expect(turbo.tasks.test?.passThroughEnv).toEqual(
+      expect.arrayContaining(['BUSINESS_TEST_DATABASE_URL', 'PUBLIC_SETTINGS_TEST_DATABASE_URL', 'CI']),
+    );
+    expect(turbo.tasks.test?.cache).toBe(false);
   });
 });
