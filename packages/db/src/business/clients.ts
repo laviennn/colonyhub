@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, isNull, lte, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNull, lte, not, notInArray, or, sql } from 'drizzle-orm';
 import {
   todayJakarta,
   type AccessRecordInput,
@@ -14,11 +14,13 @@ import {
   invalid,
   lockEditableClient,
   NOT_FOUND,
+  provenClient,
   recordClientActivity,
   refuseOwner,
+  storedId,
   type ClientRecord,
 } from './client-lock';
-import { LIST_LIMIT, limitedList, matchesClient, type LimitedList } from './lists';
+import { isUsableFilter, LIST_LIMIT, limitedList, matchesClient, type LimitedList } from './lists';
 import { getBusinessDb, runMutation, writeAudit, type Actor, type BusinessTx, type MutationResult } from './runtime';
 import { clientAccessRecords, clientContacts, clients, leadActivities, leads, renewals } from './schema';
 
@@ -27,8 +29,8 @@ export type ContactRecord = typeof clientContacts.$inferSelect;
 export type AccessRecord = typeof clientAccessRecords.$inferSelect;
 export type LeadRecord = typeof leads.$inferSelect;
 export type LeadActivityRecord = typeof leadActivities.$inferSelect;
-/** `cost` is optional, so a route can leave it out for someone without finance:view. */
-export type RenewalRecord = Omit<typeof renewals.$inferSelect, 'cost'> & { cost?: number | null };
+/** `cost` follows the permissions of `clients`, so a route returns the record as it is. */
+export type RenewalRecord = typeof renewals.$inferSelect;
 
 export type ClientListItem = Pick<
   ClientRecord,
@@ -50,14 +52,17 @@ export type ClientDetail = {
 /* ---------------------------------------------------------------- reading */
 
 /**
- * `inactiveSince` gives the prospects whose last activity was on that date or earlier, the longest
- * quiet ones first. For "12 months without activity" pass the date of 12 months ago in Jakarta.
+ * `inactiveSince` gives everyone who never became a client, archived or not, and whose last activity
+ * was on that date or earlier, the longest quiet ones first. For "12 months without activity" pass the
+ * date of 12 months ago in Jakarta.
  * Anonymized clients are never listed; `getClient` still reads them.
  */
 export async function listClients(
   filter: { stage?: ClientStage; q?: string; inactiveSince?: IsoDate } = {},
 ): Promise<LimitedList<ClientListItem>> {
   const { stage, q, inactiveSince } = filter;
+  if (!isUsableFilter({ dates: [inactiveSince] })) return limitedList<ClientListItem>([]);
+  const neverClient = or(eq(clients.stage, 'prospek'), and(eq(clients.stage, 'arsip'), not(provenClient()!)));
   const db = getBusinessDb();
   const openLeads = db
     .select({ clientId: leads.clientId, total: count().as('total') })
@@ -91,7 +96,7 @@ export async function listClients(
       and(
         isNull(clients.anonymizedAt),
         stage ? eq(clients.stage, stage) : undefined,
-        inactiveSince ? and(eq(clients.stage, 'prospek'), lte(clients.lastActivityOn, inactiveSince)) : undefined,
+        inactiveSince ? and(neverClient, lte(clients.lastActivityOn, inactiveSince)) : undefined,
         matchesClient(q),
       ),
     )
@@ -198,7 +203,7 @@ export async function saveClient(
     taxId: input.taxId,
     firstSource: input.firstSource,
     firstSourceDetail: input.firstSourceDetail,
-    ownerId: input.ownerId,
+    ownerId: storedId(input.ownerId),
     notes: input.notes,
   };
   return runMutation({
@@ -214,17 +219,21 @@ export async function saveClient(
         const refusal = await refuseOwner(tx, values.ownerId);
         if (refusal) return refusal;
       }
+      // Only a person's own choice counts, not a form that sends the stage of a won lead back.
+      let enteredAsClient = stored?.enteredAsClient ?? false;
+      if (values.stage === 'prospek') enteredAsClient = false;
+      if (values.stage === 'klien' && stored?.stage !== 'klien') enteredAsClient = true;
       if (!stored) {
         const [created] = await tx
           .insert(clients)
-          .values({ ...values, lastActivityOn: todayJakarta() })
+          .values({ ...values, enteredAsClient, lastActivityOn: todayJakarta() })
           .returning({ id: clients.id });
         await writeAudit(tx, { actor, action: 'client.create', entityType: 'client', entityId: created!.id });
         return { entityId: created!.id };
       }
       await tx
         .update(clients)
-        .set({ ...values, revision: stored.revision + 1, updatedAt: new Date() })
+        .set({ ...values, enteredAsClient, revision: stored.revision + 1, updatedAt: new Date() })
         .where(eq(clients.id, stored.id));
       await writeAudit(tx, {
         actor,
@@ -256,15 +265,16 @@ export async function saveContact(
   actor: Actor,
   operationId: string,
 ): Promise<MutationResult<ContactRecord>> {
-  const { id, clientId, expectedRevision } = input;
+  const { id, expectedRevision } = input;
   return runMutation({
     actor,
     operationId,
     kind: 'contact.save',
     input,
     run: async (tx) => {
-      const client = await lockEditableClient(tx, clientId);
+      const client = await lockEditableClient(tx, input.clientId);
       if ('ok' in client) return client;
+      const clientId = client.id;
       const stored = id === undefined ? null : isUuid(id) ? await findContact(tx, id) : undefined;
       if (stored === undefined || (id !== undefined && stored?.clientId !== clientId)) return NOT_FOUND;
       if (stored && stored.revision !== expectedRevision) return conflict(stored.revision);
@@ -341,6 +351,10 @@ export async function saveAccessRecord(
     run: async (tx) => {
       const client = await lockEditableClient(tx, clientId);
       if ('ok' in client) return client;
+      // With a mistyped year it could never be revoked.
+      if (grantedOn > todayJakarta()) {
+        return invalid('date_in_future', 'Isi tanggal saat akses sudah diberikan, paling lambat hari ini.');
+      }
       const [created] = await tx
         .insert(clientAccessRecords)
         .values({ clientId, serviceName, accountHint, holderName, vaultReference, grantedOn })
@@ -374,7 +388,7 @@ export async function revokeAccessRecord(
       if ('ok' in client) return client;
       // Read again: someone else may have revoked it while this waited for the client.
       const record = (await findAccessRecord(tx, id))!;
-      if (record.revokedOn === revokedOn) return { entityId: id };
+      if (record.revokedOn === revokedOn) return { entityId: record.id };
       if (record.revokedOn) return invalid('already_revoked', 'Akses ini sudah dicabut dengan tanggal lain.');
       if (revokedOn < record.grantedOn) {
         return invalid('revoked_before_granted', 'Tanggal dicabut lebih awal dari tanggal akses diberikan.');
@@ -385,15 +399,15 @@ export async function revokeAccessRecord(
       await tx
         .update(clientAccessRecords)
         .set({ revokedOn, updatedAt: new Date() })
-        .where(eq(clientAccessRecords.id, id));
+        .where(eq(clientAccessRecords.id, record.id));
       await writeAudit(tx, {
         actor,
         action: 'access.revoke',
         entityType: 'access',
-        entityId: id,
+        entityId: record.id,
         fields: ['revokedOn'],
       });
-      return { entityId: id };
+      return { entityId: record.id };
     },
     load: findAccessRecord,
   });

@@ -19,6 +19,7 @@ import type {
   LeadChannel,
   LeadSource,
   LeadStage,
+  OpenLeadStage,
   RenewalKind,
   RenewalPayer,
   RenewalStatus,
@@ -29,17 +30,25 @@ import { users } from '../schema';
 /**
  * Business Command Center foundation (Track 07).
  */
-export const businessOperations = pgTable('business_operations', {
-  operationId: text('operation_id').primaryKey(),
-  actorId: uuid('actor_id').references(() => users.id, { onDelete: 'restrict' }),
-  kind: text('kind').notNull(),
-  /** SHA-256 of what was sent, so the same id cannot stand for two different changes. */
-  inputHash: text('input_hash').notNull(),
-  entityId: uuid('entity_id'),
-  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-});
+export const businessOperations = pgTable(
+  'business_operations',
+  {
+    operationId: text('operation_id').primaryKey(),
+    actorId: uuid('actor_id').references(() => users.id, { onDelete: 'restrict' }),
+    kind: text('kind').notNull(),
+    /** SHA-256 of what was sent, so the same id cannot stand for two different changes. */
+    inputHash: text('input_hash').notNull(),
+    entityId: uuid('entity_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  // Added by 0006, for anonymizeClient.
+  (t) => [index('business_operations_entity_idx').on(t.entityId)],
+);
 
-/** Append-only: who did what to which record. `fields` holds field names, never their values. */
+/**
+ * Append-only: who did what to which record. `fields` holds field names, never what someone typed.
+ * One entry carries a value: extending a renewal adds `expiresOn.old:<date>`, its only record.
+ */
 export const businessAudit = pgTable(
   'business_audit',
   {
@@ -102,6 +111,8 @@ export const clients = pgTable(
     name: text('name').notNull(),
     kind: text('kind').$type<ClientKind>().notNull(),
     stage: text('stage').$type<ClientStage>().notNull().default('prospek'),
+    /** Someone set the stage to `klien` directly, so no lead that is opened again takes it away. */
+    enteredAsClient: boolean('entered_as_client').notNull().default(false),
     locale: text('locale').$type<ClientLocale>().notNull().default('id'),
     industry: text('industry'),
     website: text('website'),
@@ -161,6 +172,8 @@ export const leads = pgTable(
     sourceDetail: text('source_detail'),
     units: text('units').array().$type<UnitSlug[]>().notNull().default([]),
     stage: text('stage').$type<LeadStage>().notNull().default('baru'),
+    /** The furthest open stage it ever had. It never goes back, also when the lead is lost. */
+    reachedStage: text('reached_stage').$type<OpenLeadStage>().notNull().default('baru'),
     receivedOn: date('received_on').notNull(),
     nextAction: text('next_action'),
     nextActionOn: date('next_action_on'),

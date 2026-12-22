@@ -3,6 +3,7 @@ import { getTableConfig, PgDialect } from 'drizzle-orm/pg-core';
 import postgres from 'postgres';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
+  businessOperations,
   clientAccessRecords,
   clientContacts,
   clients,
@@ -20,6 +21,8 @@ import { migrateThrough } from './migrate-through';
 
 const databaseUrl = process.env.BUSINESS_TEST_DATABASE_URL ?? '';
 const TABLES = [clients, clientContacts, leads, leadActivities, clientAccessRecords, renewals];
+/** Also a table of 0005 that 0006 adds an index to. */
+const DESCRIBED = [...TABLES, businessOperations];
 
 describe.skipIf(!databaseUrl)('migration 0006', () => {
   let sql: postgres.Sql;
@@ -71,11 +74,11 @@ describe.skipIf(!databaseUrl)('migration 0006', () => {
     await lead();
     await contact();
     await renewal();
-    expect([...(await sql`SELECT stage, locale, revision, anonymized_at FROM clients`)]).toEqual([
-      { stage: 'prospek', locale: 'id', revision: 1, anonymized_at: null },
+    expect([...(await sql`SELECT stage, locale, revision, anonymized_at, entered_as_client FROM clients`)]).toEqual([
+      { stage: 'prospek', locale: 'id', revision: 1, anonymized_at: null, entered_as_client: false },
     ]);
-    expect([...(await sql`SELECT stage, units, revision, closed_at FROM leads`)]).toEqual([
-      { stage: 'baru', units: [], revision: 1, closed_at: null },
+    expect([...(await sql`SELECT stage, reached_stage, units, revision, closed_at FROM leads`)]).toEqual([
+      { stage: 'baru', reached_stage: 'baru', units: [], revision: 1, closed_at: null },
     ]);
     expect([...(await sql`SELECT is_primary, is_billing FROM client_contacts`)]).toEqual([
       { is_primary: false, is_billing: false },
@@ -108,6 +111,10 @@ describe.skipIf(!databaseUrl)('migration 0006', () => {
 
   it('refuses values outside each list', async () => {
     await expect(lead({ stage: 'selesai' })).rejects.toThrow(/leads_stage_check/);
+    for (const closed of ['menang', 'kalah']) {
+      await expect(lead({ reached_stage: closed })).rejects.toThrow(/leads_reached_stage_check/);
+    }
+    await lead({ reached_stage: 'proposal' });
     await expect(lead({ source: 'whatsapp' })).rejects.toThrow(/leads_source_check/);
     await expect(lead({ units: ['social', 'seo'] })).rejects.toThrow(/leads_units_check/);
     await lead({ units: ['strategy', 'creative', 'web-development', 'growth', 'social', 'data-analytics'] });
@@ -185,7 +192,7 @@ describe.skipIf(!databaseUrl)('migration 0006', () => {
     // Postgres leaves out the table name and the quotes.
     const textOf = (expression: SQL) =>
       dialect.sqlToQuery(expression).sql.replace(/"\w+"\."(\w+)"/g, '$1');
-    for (const table of TABLES) {
+    for (const table of DESCRIBED) {
       const config = getTableConfig(table);
       const columns = await sql`
         SELECT a.attname AS name, format_type(a.atttypid, a.atttypmod) AS type, a.attnotnull AS required,

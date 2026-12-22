@@ -159,6 +159,71 @@ describe.skipIf(!databaseUrl)('leads', () => {
       expect((await clientOf(lead.clientId)).stage).toBe('prospek');
     });
 
+    it('never demotes someone who was entered as a client by hand', async () => {
+      const cases: [string, () => Promise<{ id: string }>][] = [
+        ['created as one', () => addClient({ stage: 'klien' })],
+        ['made one later', async () => {
+          const { id } = await addClient();
+          return done(saveClient({ ...clientInput({ stage: 'klien' }), id, expectedRevision: 1 }, state.actor, op()));
+        }],
+        ['archived afterwards', async () => {
+          const { id } = await addClient({ stage: 'klien' });
+          return done(saveClient({ ...clientInput({ stage: 'arsip' }), id, expectedRevision: 1 }, state.actor, op()));
+        }],
+      ];
+      for (const [name, enter] of cases) {
+        const { id: clientId } = await enter();
+        const lead = await addLead({ clientId });
+        await move(lead.id, 'menang', 1);
+        await move(lead.id, 'dihubungi', 2);
+        expect((await clientOf(clientId)).stage, name).toBe('klien');
+      }
+    });
+
+    it('still demotes a client whose form was only saved again, or who was set back to prospect', async () => {
+      const saveStage = async (id: string, stage: 'prospek' | 'klien') => {
+        const { revision } = await clientOf(id);
+        await done(saveClient({ ...clientInput({ stage }), id, expectedRevision: revision }, state.actor, op()));
+      };
+      const saved = await addLead();
+      await move(saved.id, 'menang', 1);
+      await saveStage(saved.clientId, 'klien');
+      await move(saved.id, 'dihubungi', 2);
+      expect((await clientOf(saved.clientId)).stage).toBe('prospek');
+
+      const { id: clientId } = await addClient({ stage: 'klien' });
+      await saveStage(clientId, 'prospek');
+      const lead = await addLead({ clientId });
+      await move(lead.id, 'menang', 1);
+      await move(lead.id, 'dihubungi', 2);
+      expect((await clientOf(clientId)).stage).toBe('prospek');
+    });
+
+    it('refuses a received date in the future', async () => {
+      const lead = await addLead();
+      const receive = (receivedOn: string) => updateLead(lead.id, { receivedOn }, 1, state.actor, op());
+      expect(await receive('2099-01-01')).toEqual(refused('date_in_future'));
+      expect(await done(receive('2026-01-05'))).toMatchObject({ receivedOn: '2026-01-05' });
+    });
+
+    it('takes ids in capitals and audits them as they are stored', async () => {
+      const lead = await addLead();
+      const ownerId = state.other.userId!;
+      await done(updateLead(lead.id, { ownerId }, 1, state.actor, op()));
+      await state.sql`UPDATE users SET status = 'disabled' WHERE id = ${ownerId}`;
+      const patch = { title: 'Baru', ownerId: ownerId.toUpperCase() };
+      await done(updateLead(lead.id.toUpperCase(), patch, 2, state.actor, op()));
+      const activity = { happenedOn: today, channel: 'email', summary: 'Isi' } as const;
+      await done(addLeadActivity(lead.id.toUpperCase(), activity, state.actor, op()));
+      const entries = await db().select().from(businessAudit).where(eq(businessAudit.entityId, lead.id));
+      expect(entries.map(({ action, fields }) => [action, fields]).sort()).toEqual([
+        ['lead.activity', []],
+        ['lead.create', []],
+        ['lead.update', ['ownerId']],
+        ['lead.update', ['title']],
+      ]);
+    });
+
     it('does not let an old client form undo that the client was won', async () => {
       const lead = await addLead();
       await move(lead.id, 'menang', 1);
@@ -205,6 +270,9 @@ describe.skipIf(!databaseUrl)('leads', () => {
       expect(await update(crypto.randomUUID(), null)).toEqual({ ok: false, reason: 'not_found' });
       expect(await update('bukan-uuid', null)).toEqual({ ok: false, reason: 'not_found' });
       expect(await update(lead.id, state.disabledId)).toEqual(refused('owner_not_found'));
+      await done(update(lead.id, state.other.userId));
+      const cleared = await done(updateLead(lead.id, { ownerId: null }, 2, state.actor, op()));
+      expect(cleared.ownerId).toBeNull();
     });
 
     it('answers a retry without saving again, and refuses the operation id for another lead', async () => {
@@ -260,7 +328,7 @@ describe.skipIf(!databaseUrl)('leads', () => {
     it('filters by stage, source, unit, owner and text', async () => {
       const one = await addLead({ need: 'Satu', source: 'artikel', units: ['growth', 'social'] });
       await done(updateLead(one.id, { stage: 'konsultasi', ownerId: state.other.userId }, 1, state.actor, op()));
-      await addContact(one.clientId, { name: 'Sari Contoh', whatsappDigits: '6285550001111' });
+      await addContact(one.clientId, { name: 'Sari Contoh', whatsappDigits: '6285550001111', email: 'sari@contoh.test' });
       await addLead({ need: 'Dua', clientName: 'Toko Contoh', units: [] });
       for (const filter of [
         { stage: 'konsultasi' },
@@ -270,11 +338,24 @@ describe.skipIf(!databaseUrl)('leads', () => {
         { q: 'SARI' },
         { q: '0855 5000' },
         { q: 'contoh satu', stage: 'konsultasi' },
+        { q: 'sari@contoh' },
+        { q: 'sATu', source: 'artikel' },
       ] as const) {
         expect(await titles(filter)).toEqual(['Satu']);
       }
       expect(await titles({ q: 'sari', source: 'iklan' })).toEqual([]);
       expect(await titles({ q: '%' })).toEqual([]);
+    });
+
+    it('searches the title of a lead', async () => {
+      await addLead({ need: 'Katalog 50% baru' });
+      await addLead({ need: 'Katalog 500 baru' });
+      expect(await titles({ q: 'katalog 50%' })).toEqual(['Katalog 50% baru']);
+    });
+
+    it('gives nothing for an owner id that is not one', async () => {
+      await addLead();
+      expect(await listLeads({ ownerId: 'bukan-uuid' })).toEqual({ items: [], limitReached: false });
     });
 
     it('says when there are more leads than it gives', async () => {
@@ -295,24 +376,58 @@ describe.skipIf(!databaseUrl)('leads', () => {
         if (stage) await move(lead.id, stage, 2);
         return lead;
       };
-      await add('artikel', '2026-10-01', 'menang');
-      await add('artikel', '2026-12-31', 'konsultasi');
-      await add('artikel', '2026-11-15', 'proposal');
-      await add('artikel', '2026-11-15', 'dihubungi');
-      await add('artikel', '2026-09-30', 'menang');
-      await add('artikel', '2027-01-01', 'menang');
-      const lost = await add('iklan', '2026-11-15', 'proposal');
+      await add('artikel', '2025-10-01', 'menang');
+      await add('artikel', '2025-12-31', 'konsultasi');
+      await add('artikel', '2025-11-15', 'proposal');
+      await add('artikel', '2025-11-15', 'dihubungi');
+      await add('artikel', '2025-09-30', 'menang');
+      await add('artikel', '2026-01-01', 'menang');
+      const lost = await add('iklan', '2025-11-15', 'proposal');
       await move(lost.id, 'kalah', 3);
 
       const none = { masuk: 0, konsultasi: 0, proposal: 0, menang: 0 };
-      expect(await leadSourceFunnel({ from: '2026-10', to: '2026-12' })).toEqual([
+      expect(await leadSourceFunnel({ from: '2025-10', to: '2025-12' })).toEqual([
         { source: 'instagram', ...none },
         { source: 'artikel', masuk: 4, konsultasi: 3, proposal: 2, menang: 1 },
-        { source: 'iklan', ...none, masuk: 1 },
+        { source: 'iklan', masuk: 1, konsultasi: 1, proposal: 1, menang: 0 },
         { source: 'referensi', ...none },
         { source: 'pencarian', ...none },
         { source: 'lainnya', ...none },
       ]);
+    });
+
+    it.each<[string, LeadStage[], object]>([
+      ['lost at once', ['kalah'], { konsultasi: 0, proposal: 0, menang: 0 }],
+      ['lost after a consultation', ['konsultasi', 'kalah'], { konsultasi: 1, proposal: 0, menang: 0 }],
+      ['moved back', ['proposal', 'dihubungi'], { konsultasi: 1, proposal: 1, menang: 0 }],
+      ['won at once', ['menang'], { konsultasi: 1, proposal: 1, menang: 1 }],
+      ['won by mistake, then lost', ['menang', 'dihubungi', 'kalah'], { konsultasi: 0, proposal: 0, menang: 0 }],
+      ['won, reopened and won again', ['konsultasi', 'menang', 'dihubungi', 'menang'], { konsultasi: 1, proposal: 1, menang: 1 }],
+      ['won after a proposal, then reopened', ['proposal', 'menang', 'dihubungi'], { konsultasi: 1, proposal: 1, menang: 0 }],
+    ])('counts the furthest stage of a lead that was %s', async (_name, stages, expected) => {
+      const lead = await addLead();
+      for (const [index, stage] of stages.entries()) await move(lead.id, stage, index + 1);
+      const period = today.slice(0, 7);
+      const [instagram] = await leadSourceFunnel({ from: period, to: period });
+      expect(instagram).toEqual({ source: 'instagram', masuk: 1, ...expected });
+    });
+
+    it('remembers the furthest open stage on the lead', async () => {
+      const lead = await addLead();
+      expect(lead.reachedStage).toBe('baru');
+      expect((await move(lead.id, 'proposal', 1)).reachedStage).toBe('proposal');
+      expect((await move(lead.id, 'konsultasi', 2)).reachedStage).toBe('proposal');
+      expect((await move(lead.id, 'kalah', 3)).reachedStage).toBe('proposal');
+    });
+
+    it('gives nothing for months that are not months', async () => {
+      for (const range of [
+        { from: '2026-13', to: '2026-12' },
+        { from: '2026-10', to: 'desember' },
+        { from: '0000-01', to: '2026-12' },
+      ]) {
+        expect(await leadSourceFunnel(range)).toEqual([]);
+      }
     });
   });
 

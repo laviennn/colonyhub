@@ -21,7 +21,11 @@ export type ClientStage = (typeof CLIENT_STAGES)[number];
 export const CLIENT_LOCALES = ['id', 'en'] as const;
 export type ClientLocale = (typeof CLIENT_LOCALES)[number];
 
-export const LEAD_STAGES = ['baru', 'dihubungi', 'konsultasi', 'proposal', 'menang', 'kalah'] as const;
+/** In the order a lead goes through them. */
+export const OPEN_LEAD_STAGES = ['baru', 'dihubungi', 'konsultasi', 'proposal'] as const;
+export type OpenLeadStage = (typeof OPEN_LEAD_STAGES)[number];
+
+export const LEAD_STAGES = [...OPEN_LEAD_STAGES, 'menang', 'kalah'] as const;
 export type LeadStage = (typeof LEAD_STAGES)[number];
 
 export const LEAD_CHANNELS = ['whatsapp', 'email', 'telepon', 'pertemuan', 'lainnya'] as const;
@@ -290,7 +294,7 @@ export const renewalInputSchema = z
     name: requiredLine(160),
     vendor: clearable(line(100)),
     expiresOn: isoDateSchema,
-    /** Finance only. */
+    /** Follows the permissions of `clients`, not of Finance. */
     cost: rupiahSchema.nullable().optional(),
     payer: z.enum(RENEWAL_PAYERS),
     autoRenew: z.boolean().optional(),

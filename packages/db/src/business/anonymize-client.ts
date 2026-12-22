@@ -52,7 +52,7 @@ async function removeActivities(tx: BusinessTx, clientId: string): Promise<strin
   );
 }
 
-/** Source, stage and dates stay, so the numbers per source do not change. */
+/** Source, stage, furthest stage and dates stay, so the numbers per source do not change. */
 async function clearLeads(tx: BusinessTx, clientId: string): Promise<string[]> {
   return idsOf(
     await tx
@@ -147,9 +147,10 @@ export async function anonymizeClient(
     run: async (tx) => {
       const client = await lockClient(tx, id);
       if (!client) return NOT_FOUND;
-      if (client.anonymizedAt) return { entityId: id };
+      const clientId = client.id;
+      if (client.anonymizedAt) return { entityId: clientId };
       for (const hasActiveWork of ACTIVE_WORK_CHECKS) {
-        if (await hasActiveWork(tx, id)) {
+        if (await hasActiveWork(tx, clientId)) {
           return invalid(
             'has_active_work',
             'Klien ini masih punya proyek, retainer, atau invoice yang belum selesai. Selesaikan dulu, lalu coba lagi.',
@@ -157,14 +158,14 @@ export async function anonymizeClient(
         }
       }
       const recordIds: string[] = [];
-      for (const step of ANONYMIZE_STEPS) recordIds.push(...(await step(tx, id)));
+      for (const step of ANONYMIZE_STEPS) recordIds.push(...(await step(tx, clientId)));
       // A hash of a phone number or a name can be guessed back. The ids stay used up.
       await tx
         .update(businessOperations)
         .set({ inputHash: 'anonymized' })
         .where(inArray(businessOperations.entityId, recordIds));
-      await writeAudit(tx, { actor, action: 'client.anonymize', entityType: 'client', entityId: id });
-      return { entityId: id };
+      await writeAudit(tx, { actor, action: 'client.anonymize', entityType: 'client', entityId: clientId });
+      return { entityId: clientId };
     },
     load: async (_tx, clientId) => ({ clientId }),
   });

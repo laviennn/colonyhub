@@ -23,7 +23,7 @@ export type AuditEntry = {
   action: string;
   entityType: string;
   entityId: string | null;
-  /** Names of the changed fields, never their values. */
+  /** Names of the changed fields, never what someone typed. */
   fields?: string[];
   result?: 'ok' | 'denied' | 'conflict' | 'error';
 };

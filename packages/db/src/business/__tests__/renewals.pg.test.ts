@@ -11,7 +11,6 @@ import {
   listRenewals,
   renewals,
   saveRenewal,
-  type RenewalRecord,
 } from '../../index';
 import { databaseUrl, done, op, refused, useClientDatabase } from './client-fixtures';
 
@@ -50,13 +49,6 @@ describe.skipIf(!databaseUrl)('renewals', () => {
     expect(await save(id, undefined)).toEqual({ ok: false, reason: 'conflict', currentRevision: 3 });
   });
 
-  it('has a record type that a route can return without the cost', async () => {
-    const { cost, ...rest } = await add({ cost: 250_000 });
-    const withoutCost: RenewalRecord = rest;
-    expect(cost).toBe(250_000);
-    expect(withoutCost).not.toHaveProperty('cost');
-  });
-
   it('extends to a later date only and keeps the old date in the audit', async () => {
     const { id } = await add();
     expect(await extend(id, '2027-06-01', 1)).toEqual(refused('not_later'));
@@ -82,7 +74,7 @@ describe.skipIf(!databaseUrl)('renewals', () => {
     const [one, two] = [await addClient(), await addClient()];
     const [a, b] = [await add({ clientId: one.id }), await add({ clientId: two.id })];
     for (let revision = 1; revision <= 10; revision += 1) {
-      const [toA, toB] = revision % 2 ? [two.id, one.id] : [one.id, two.id];
+      const [toA, toB] = revision % 2 ? [two.id, one.id.toUpperCase()] : [one.id, two.id];
       const results = await Promise.all([save(a.id, revision, { clientId: toA }), save(b.id, revision, { clientId: toB })]);
       expect(results.map((result) => result.ok)).toEqual([true, true]);
     }
@@ -109,6 +101,26 @@ describe.skipIf(!databaseUrl)('renewals', () => {
     ]);
     expect(await names({ clientId })).toEqual([['klien.test', 'PT Contoh Satu']]);
     expect(await names({ before: '2027-03-01' })).toEqual([['berhenti.test', null]]);
+  });
+
+  it('gives nothing for a client id or a date that is not one', async () => {
+    await add();
+    for (const filter of [{ clientId: 'bukan-uuid' }, { before: 'besok' }, { before: '2027-02-30' }]) {
+      expect(await listRenewals(filter)).toEqual({ items: [], limitReached: false });
+    }
+  });
+
+  it('takes ids in capitals and audits them as they are stored', async () => {
+    const { id: clientId } = await addClient();
+    const { id } = await add({ clientId });
+    await done(save(id.toUpperCase(), 1, { clientId: clientId.toUpperCase(), name: 'baru.test' }));
+    await done(extend(id.toUpperCase(), '2028-06-01', 2));
+    const entries = await getPostgresDb().select().from(businessAudit).where(eq(businessAudit.entityId, id));
+    expect(entries.map(({ action, fields }) => [action, fields]).sort()).toEqual([
+      ['renewal.create', []],
+      ['renewal.extend', ['expiresOn', 'expiresOn.old:2027-06-01']],
+      ['renewal.update', ['name']],
+    ]);
   });
 
   it('says when there are more renewals than it gives', async () => {

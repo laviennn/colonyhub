@@ -81,6 +81,14 @@ describe.skipIf(!databaseUrl)('clients', () => {
       expect((await saveClient(again, state.actor, op())).ok).toBe(true);
     });
 
+    it('clears the owner with null and keeps it when it is left out', async () => {
+      const { id } = await addClient({ ownerId: state.other.userId!.toUpperCase() });
+      const save = (ownerId: string | null | undefined, expectedRevision: number) =>
+        done(saveClient({ ...clientInput({ ownerId }), id, expectedRevision }, state.actor, op()));
+      expect((await save(undefined, 1)).ownerId).toBe(state.other.userId);
+      expect((await save(null, 2)).ownerId).toBeNull();
+    });
+
     it('answers a retry with the same record and refuses the operation id for another client', async () => {
       const operationId = op();
       const first = await done(saveClient(clientInput(), state.actor, operationId));
@@ -151,6 +159,13 @@ describe.skipIf(!databaseUrl)('clients', () => {
       const change = { clientId: id, id: contactId, name: 'Budi C.', expectedRevision: 1 };
       await done(saveContact(change, state.actor, op()));
       expect((await getClient(id))!.client.lastActivityOn).toBe('2026-01-05');
+    });
+
+    it('takes ids in capitals', async () => {
+      const { id } = await addClient();
+      const contact = await addContact(id);
+      const change = { clientId: id.toUpperCase(), id: contact.id.toUpperCase(), name: 'Sari Contoh', expectedRevision: 1 };
+      expect(await done(saveContact(change, state.actor, op()))).toMatchObject({ id: contact.id, name: 'Sari Contoh' });
     });
 
     it('does not reach a contact through another client', async () => {
@@ -228,6 +243,8 @@ describe.skipIf(!databaseUrl)('clients', () => {
       expect(await names({ q: '50%' })).toEqual(['Diskon 50% Contoh']);
       expect(await names({ q: 'sari_c' })).toEqual(['Diskon 50% Contoh']);
       expect(await names({ q: '_' })).toEqual(['Diskon 50% Contoh']);
+      await addContact(id, { name: 'Tono Contoh', email: 'tono@surat.test' });
+      expect(await names({ q: 'Tono@Surat' })).toEqual(['Diskon 50% Contoh']);
       expect(await names({ q: '\\' })).toEqual([]);
       expect(await names({ q: '\0' })).toHaveLength(2);
       expect(await names({ q: '  ' })).toHaveLength(2);
@@ -248,6 +265,30 @@ describe.skipIf(!databaseUrl)('clients', () => {
       expect(await names({ inactiveSince: '2026-01-08' })).toEqual(['Lama', 'Batas']);
       expect(await names({ inactiveSince: '2026-01-08', stage: 'klien' })).toEqual([]);
       expect(await names({ stage: 'klien' })).toEqual(['Klien']);
+    });
+
+    it('also gives archived clients who never became one', async () => {
+      const archive = async (clientId: string) => {
+        const { client } = (await getClient(clientId))!;
+        const input = { ...clientInput({ name: client.name, stage: 'arsip' }), id: clientId, expectedRevision: client.revision };
+        await done(saveClient(input, state.actor, op()));
+        await setClient(clientId, { lastActivityOn: '2025-06-01' });
+      };
+      const lost = await addLead({ clientName: 'Kalah' });
+      await done(updateLead(lost.id, { stage: 'kalah', lostReason: 'Anggaran' }, 1, state.actor, op()));
+      const won = await addLead({ clientName: 'Menang' });
+      await done(updateLead(won.id, { stage: 'menang' }, 1, state.actor, op()));
+      const byHand = await addClient({ name: 'Klien lama', stage: 'klien' });
+      const quiet = await addClient({ name: 'Tanpa prospek' });
+      for (const id of [lost.clientId, won.clientId, byHand.id, quiet.id]) await archive(id);
+      expect(await names({ inactiveSince: '2026-01-08' })).toEqual(['Kalah', 'Tanpa prospek']);
+      expect(await names({ inactiveSince: '2026-01-08', stage: 'arsip' })).toEqual(['Kalah', 'Tanpa prospek']);
+      expect(await names({ inactiveSince: '2026-01-08', stage: 'prospek' })).toEqual([]);
+    });
+
+    it.each(['kemarin', '2026-02-30', '0000-01-01'])('gives nothing for the date %s', async (inactiveSince) => {
+      await addClient();
+      expect(await listClients({ inactiveSince })).toEqual({ items: [], limitReached: false });
     });
 
     it('says when there are more clients than it gives', async () => {
@@ -283,6 +324,20 @@ describe.skipIf(!databaseUrl)('clients', () => {
       expect(await revoke('2026-03-01')).toEqual(refused('already_revoked'));
       expect((await getClient(clientId))!.accessRecords).toMatchObject([{ id, revokedOn: '2026-02-01' }]);
       expect(await revokes()).toHaveLength(1);
+    });
+
+    it('refuses a granted date in the future, because it could never be revoked', async () => {
+      const { id: clientId } = await addClient();
+      const save = (grantedOn: string) => saveAccessRecord(access(clientId, { grantedOn }), state.actor, op());
+      expect(await save('2062-01-10')).toEqual(refused('date_in_future'));
+      expect((await save(today)).ok).toBe(true);
+    });
+
+    it('audits the id as it is stored when it was sent in capitals', async () => {
+      const { id: clientId } = await addClient();
+      const { id } = await done(saveAccessRecord(access(clientId.toUpperCase()), state.actor, op()));
+      await done(revokeAccessRecord(id.toUpperCase(), '2026-02-01', state.actor, op()));
+      expect(await revokes()).toMatchObject([{ entityId: id }]);
     });
 
     it('lets one of two simultaneous revokes win', async () => {
@@ -341,7 +396,8 @@ describe.skipIf(!databaseUrl)('clients', () => {
         addLeadActivity(lead.id, { happenedOn: today, channel: 'telepon', summary: 'Rahasia' }, actor, op()),
       );
       await done(updateLead(lead.id, { nextAction: 'Rahasia', ownerId: actor.userId }, 1, actor, op()));
-      await done(updateLead(lead.id, { stage: 'kalah', lostReason: 'Rahasia' }, 2, actor, op()));
+      await done(updateLead(lead.id, { stage: 'proposal' }, 2, actor, op()));
+      await done(updateLead(lead.id, { stage: 'kalah', lostReason: 'Rahasia' }, 3, actor, op()));
       const won = await addLead({ clientId, clientName: 'PT Rahasia', need: 'Rahasia lain' });
       await done(updateLead(won.id, { stage: 'menang' }, 1, actor, op()));
       const access = await done(
@@ -397,7 +453,7 @@ describe.skipIf(!databaseUrl)('clients', () => {
     it('keeps the rows that statistics need and empties the rest', async () => {
       const { clientId } = await fullClient();
       const funnel = await leadSourceFunnel(range);
-      expect(funnel[0]).toEqual({ source: 'instagram', masuk: 2, konsultasi: 1, proposal: 1, menang: 1 });
+      expect(funnel[0]).toEqual({ source: 'instagram', masuk: 2, konsultasi: 2, proposal: 2, menang: 1 });
       await done(anonymizeClient(clientId, state.actor, op()));
       expect(await leadSourceFunnel(range)).toEqual(funnel);
       const detail = (await getClient(clientId))!;
@@ -486,6 +542,16 @@ describe.skipIf(!databaseUrl)('clients', () => {
       const entries = await db().select().from(businessAudit).where(eq(businessAudit.action, 'client.anonymize'));
       expect(entries).toHaveLength(1);
       expect(await anonymizeClient(crypto.randomUUID(), state.actor, op())).toEqual({ ok: false, reason: 'not_found' });
+    });
+
+    it('takes an id in capitals and gives back the stored one', async () => {
+      const { clientId } = await addLead();
+      const operationId = op();
+      const anonymize = () => anonymizeClient(clientId.toUpperCase(), state.actor, operationId);
+      expect(await anonymize()).toEqual({ ok: true, value: { clientId }, replayed: false });
+      expect(await anonymize()).toEqual({ ok: true, value: { clientId }, replayed: true });
+      const entries = await db().select().from(businessAudit).where(eq(businessAudit.action, 'client.anonymize'));
+      expect(entries).toMatchObject([{ entityId: clientId }]);
     });
 
     it('wins or loses cleanly against a stage change at the same moment', async () => {

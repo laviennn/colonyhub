@@ -1,9 +1,9 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, exists, or, sql, type SQL } from 'drizzle-orm';
 import type { IsoDate } from '@colonyhub/content/business';
 import { users } from '../schema';
 import { isUuid } from '../repository';
-import type { BusinessTx, MutationFailure } from './runtime';
-import { clients } from './schema';
+import { getBusinessDb, type BusinessTx, type MutationFailure } from './runtime';
+import { clients, leads } from './schema';
 
 /*
  * Lock order: the client first, then what belongs to it. Everything that writes a lead, a contact, an
@@ -43,12 +43,30 @@ export async function lockEditableClient(
   return client;
 }
 
+/**
+ * What makes someone a client, whatever the stage says now. It keeps the stage when a won lead is
+ * opened again, and an archived client out of the prospects to anonymize. Phase 4 adds "has a project"
+ * and phase 5 "has an issued invoice". For the WHERE of a query on `clients`.
+ */
+export function provenClient(): SQL | undefined {
+  const won = getBusinessDb()
+    .select({ id: leads.id })
+    .from(leads)
+    .where(and(eq(leads.clientId, clients.id), eq(leads.stage, 'menang')));
+  return or(clients.enteredAsClient, exists(won));
+}
+
 /** The date only moves forward: an old conversation that is written down later is not a new one. */
 export async function recordClientActivity(tx: BusinessTx, clientId: string, on: IsoDate): Promise<void> {
   await tx
     .update(clients)
     .set({ lastActivityOn: sql`greatest(${clients.lastActivityOn}, ${on}::date)`, updatedAt: new Date() })
     .where(eq(clients.id, clientId));
+}
+
+/** The form Postgres gives ids in, to compare or sort them as text. Null and undefined stay as they are. */
+export function storedId<T extends string | null | undefined>(id: T): T {
+  return (typeof id === 'string' ? id.toLowerCase() : id) as T;
 }
 
 /** Null when this person can become the owner of a record. Keeping the stored owner needs no check. */

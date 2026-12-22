@@ -1,9 +1,13 @@
 -- Clients and leads (Track 07, phase 2): clients, their contacts, leads with activities, who holds
--- access to what, and renewals. New tables only: the deployed code does not know them.
+-- access to what, and renewals. New tables and one index: the deployed code does not notice them.
 
 -- A foreign key to users waits for the writes on that table, and every later write waits behind it.
--- Give up after three seconds instead: the whole file rolls back and can be run again.
+-- The same holds for an index. Give up after three seconds instead: the whole file rolls back and can
+-- be run again.
 SET LOCAL lock_timeout = '3s';
+
+-- Anonymizing a client looks up the operations that wrote its records.
+CREATE INDEX "business_operations_entity_idx" ON "business_operations" ("entity_id");
 
 CREATE TABLE "clients" (
   "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -12,6 +16,8 @@ CREATE TABLE "clients" (
     CONSTRAINT "clients_kind_check" CHECK ("kind" IN ('perusahaan', 'perorangan')),
   "stage" text NOT NULL DEFAULT 'prospek'
     CONSTRAINT "clients_stage_check" CHECK ("stage" IN ('prospek', 'klien', 'arsip')),
+  -- Someone set the stage to klien directly, so no lead that is opened again takes it away.
+  "entered_as_client" boolean NOT NULL DEFAULT false,
   "locale" text NOT NULL DEFAULT 'id'
     CONSTRAINT "clients_locale_check" CHECK ("locale" IN ('id', 'en')),
   "industry" text,
@@ -72,6 +78,10 @@ CREATE TABLE "leads" (
   "stage" text NOT NULL DEFAULT 'baru'
     CONSTRAINT "leads_stage_check"
     CHECK ("stage" IN ('baru', 'dihubungi', 'konsultasi', 'proposal', 'menang', 'kalah')),
+  -- The furthest open stage it ever had. It never goes back, also when the lead is lost.
+  "reached_stage" text NOT NULL DEFAULT 'baru'
+    CONSTRAINT "leads_reached_stage_check"
+    CHECK ("reached_stage" IN ('baru', 'dihubungi', 'konsultasi', 'proposal')),
   "received_on" date NOT NULL,
   "next_action" text,
   "next_action_on" date,

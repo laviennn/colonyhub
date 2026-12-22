@@ -1,9 +1,9 @@
 import { and, asc, eq, isNull, lt } from 'drizzle-orm';
 import type { IsoDate, RenewalInput } from '@colonyhub/content/business';
 import { isUuid } from '../repository';
-import { changedFields, conflict, invalid, lockEditableClient, NOT_FOUND } from './client-lock';
+import { changedFields, conflict, invalid, lockEditableClient, NOT_FOUND, storedId } from './client-lock';
 import type { RenewalRecord } from './clients';
-import { LIST_LIMIT, limitedList, type LimitedList } from './lists';
+import { isUsableFilter, LIST_LIMIT, limitedList, type LimitedList } from './lists';
 import {
   getBusinessDb,
   runMutation,
@@ -23,6 +23,7 @@ export async function listRenewals(
   filter: { clientId?: string; before?: IsoDate } = {},
 ): Promise<LimitedList<RenewalListItem>> {
   const { clientId, before } = filter;
+  if (!isUsableFilter({ ids: [clientId], dates: [before] })) return limitedList<RenewalListItem>([]);
   const rows = await getBusinessDb()
     .select({ renewal: renewals, clientName: clients.name })
     .from(renewals)
@@ -39,7 +40,7 @@ export async function listRenewals(
   return limitedList(rows.map(({ renewal, clientName }) => ({ ...renewal, clientName })));
 }
 
-async function findRenewal(tx: Pick<BusinessTx, 'select'>, id: string): Promise<typeof renewals.$inferSelect | null> {
+async function findRenewal(tx: Pick<BusinessTx, 'select'>, id: string): Promise<RenewalRecord | null> {
   const [renewal] = await tx.select().from(renewals).where(eq(renewals.id, id));
   return renewal ?? null;
 }
@@ -53,7 +54,7 @@ async function lockEditableRenewal(
   id: string,
   expectedRevision: number | undefined,
   nextClientId?: string | null,
-): Promise<typeof renewals.$inferSelect | MutationFailure> {
+): Promise<RenewalRecord | MutationFailure> {
   const found = isUuid(id) ? await findRenewal(tx, id) : null;
   if (!found) return NOT_FOUND;
   const clientIds = new Set([found.clientId, nextClientId].filter((clientId) => clientId != null));
@@ -73,7 +74,8 @@ export async function saveRenewal(
   actor: Actor,
   operationId: string,
 ): Promise<MutationResult<RenewalRecord>> {
-  const { id, expectedRevision, clientId } = input;
+  const { id, expectedRevision } = input;
+  const clientId = storedId(input.clientId);
   const values = {
     clientId,
     kind: input.kind,
@@ -86,7 +88,7 @@ export async function saveRenewal(
     remindDays: input.remindDays,
     status: input.status,
   };
-  return runMutation<RenewalRecord>({
+  return runMutation({
     actor,
     operationId,
     kind: 'renewal.save',
@@ -104,15 +106,15 @@ export async function saveRenewal(
       await tx
         .update(renewals)
         .set({ ...values, revision: stored.revision + 1, updatedAt: new Date() })
-        .where(eq(renewals.id, id));
+        .where(eq(renewals.id, stored.id));
       await writeAudit(tx, {
         actor,
         action: 'renewal.update',
         entityType: 'renewal',
-        entityId: id,
+        entityId: stored.id,
         fields: changedFields(stored, values),
       });
-      return { entityId: id };
+      return { entityId: stored.id };
     },
     load: findRenewal,
   });
@@ -125,7 +127,7 @@ export async function extendRenewal(
   actor: Actor,
   operationId: string,
 ): Promise<MutationResult<RenewalRecord>> {
-  return runMutation<RenewalRecord>({
+  return runMutation({
     actor,
     operationId,
     kind: 'renewal.extend',
@@ -139,16 +141,16 @@ export async function extendRenewal(
       await tx
         .update(renewals)
         .set({ expiresOn: newExpiresOn, revision: stored.revision + 1, updatedAt: new Date() })
-        .where(eq(renewals.id, id));
+        .where(eq(renewals.id, stored.id));
       await writeAudit(tx, {
         actor,
         action: 'renewal.extend',
         entityType: 'renewal',
-        entityId: id,
+        entityId: stored.id,
         // The old date has no other place to be kept, and it says nothing about a person.
         fields: ['expiresOn', `expiresOn.old:${stored.expiresOn}`],
       });
-      return { entityId: id };
+      return { entityId: stored.id };
     },
     load: findRenewal,
   });

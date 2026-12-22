@@ -1,15 +1,18 @@
-import { and, arrayContains, asc, count, desc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, arrayContains, asc, count, desc, eq, gte, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import {
   canMoveLead,
   isClosedLeadStage,
   LEAD_SOURCES,
+  OPEN_LEAD_STAGES,
   parseContact,
   periodRange,
+  periodSchema,
   todayJakarta,
   type LeadActivityInput,
   type LeadPatch,
   type LeadSource,
   type LeadStage,
+  type OpenLeadStage,
   type Period,
   type QuickLeadInput,
   type UnitSlug,
@@ -21,12 +24,14 @@ import {
   invalid,
   lockEditableClient,
   NOT_FOUND,
+  provenClient,
   recordClientActivity,
   refuseOwner,
+  storedId,
   type ClientRecord,
 } from './client-lock';
 import type { LeadActivityRecord, LeadRecord } from './clients';
-import { LIST_LIMIT, limitedList, matchesClient, type LimitedList } from './lists';
+import { isUsableFilter, LIST_LIMIT, limitedList, matchesClient, type LimitedList } from './lists';
 import {
   getBusinessDb,
   runMutation,
@@ -47,6 +52,7 @@ export async function listLeads(
   filter: { stage?: LeadStage; source?: LeadSource; unit?: UnitSlug; ownerId?: string; q?: string } = {},
 ): Promise<LimitedList<LeadListItem>> {
   const { stage, source, unit, ownerId, q } = filter;
+  if (!isUsableFilter({ ids: [ownerId] })) return limitedList<LeadListItem>([]);
   const rows = await getBusinessDb()
     .select({ lead: leads, clientName: clients.name })
     .from(leads)
@@ -58,7 +64,7 @@ export async function listLeads(
         source ? eq(leads.source, source) : undefined,
         unit ? arrayContains(leads.units, [unit]) : undefined,
         ownerId ? eq(leads.ownerId, ownerId) : undefined,
-        matchesClient(q),
+        matchesClient(q, leads.title),
       ),
     )
     .orderBy(isClosed, desc(leads.closedAt), asc(leads.nextActionOn), desc(leads.receivedOn), asc(leads.id))
@@ -67,23 +73,27 @@ export async function listLeads(
 }
 
 /**
- * How far the leads received in these months came, for every source, also those without leads. A won
- * lead counts in every step, even when it skipped some. A lost lead counts only as received: how far
- * it came is not stored, and counting it in a step it may never have reached would be a guess.
+ * How far the leads received in these months came, for every source, also those without leads. A lead
+ * counts in each step up to the furthest it reached, also when it was moved back or lost later. A won
+ * lead counts in every step, even when it skipped some. Empty when a month is not a month.
  */
 export async function leadSourceFunnel(range: {
   from: Period;
   to: Period;
 }): Promise<{ source: LeadSource; masuk: number; konsultasi: number; proposal: number; menang: number }[]> {
-  const reached = (...stages: LeadStage[]) =>
-    sql<number>`count(*) filter (where ${inArray(leads.stage, stages)})`.mapWith(Number);
+  if (![range.from, range.to].every((period) => periodSchema.safeParse(period).success)) return [];
+  const isWon = eq(leads.stage, 'menang');
+  const reached = (step: OpenLeadStage) => {
+    const stages = OPEN_LEAD_STAGES.slice(OPEN_LEAD_STAGES.indexOf(step));
+    return sql<number>`count(*) filter (where ${or(isWon, inArray(leads.reachedStage, stages))})`.mapWith(Number);
+  };
   const rows = await getBusinessDb()
     .select({
       source: leads.source,
       masuk: count(),
-      konsultasi: reached('konsultasi', 'proposal', 'menang'),
-      proposal: reached('proposal', 'menang'),
-      menang: reached('menang'),
+      konsultasi: reached('konsultasi'),
+      proposal: reached('proposal'),
+      menang: sql<number>`count(*) filter (where ${isWon})`.mapWith(Number),
     })
     .from(leads)
     .where(
@@ -168,21 +178,6 @@ export async function createQuickLead(
   });
 }
 
-/**
- * What keeps someone a client when a won lead is opened again. One true answer is enough. Phase 4 adds
- * "has a project" and phase 5 "has an issued invoice".
- */
-const STAYS_CLIENT: readonly ((tx: BusinessTx, clientId: string) => Promise<boolean>)[] = [
-  async (tx, clientId) => {
-    const won = await tx
-      .select({ id: leads.id })
-      .from(leads)
-      .where(and(eq(leads.clientId, clientId), eq(leads.stage, 'menang')))
-      .limit(1);
-    return won.length > 0;
-  },
-];
-
 /** Call it after the lead has moved. A client that someone archived stays archived until it wins again. */
 async function followLeadStage(
   tx: BusinessTx,
@@ -195,9 +190,11 @@ async function followLeadStage(
   if (move.to === 'menang') {
     stage = 'klien';
   } else if (move.from === 'menang' && stage === 'klien') {
-    let stays = false;
-    for (const check of STAYS_CLIENT) stays ||= await check(tx, client.id);
-    if (!stays) stage = 'prospek';
+    const [proven] = await tx
+      .select({ id: clients.id })
+      .from(clients)
+      .where(and(eq(clients.id, client.id), provenClient()));
+    if (!proven) stage = 'prospek';
   }
   if (stage === client.stage) return;
   // The revision moves only here: an open client form would otherwise put the old stage back.
@@ -209,6 +206,12 @@ async function followLeadStage(
     entityId: client.id,
     fields: ['stage'],
   });
+}
+
+/** Closing a lead is not a step, so a mistaken win that is undone leaves no trace here. */
+function furthestStage(reached: OpenLeadStage, stage: LeadStage): OpenLeadStage {
+  const order: readonly LeadStage[] = OPEN_LEAD_STAGES;
+  return OPEN_LEAD_STAGES[Math.max(order.indexOf(reached), order.indexOf(stage))]!;
 }
 
 export async function updateLead(
@@ -241,8 +244,12 @@ export async function updateLead(
       if (stage === 'kalah' && !lostReason) {
         return invalid('lost_reason_required', 'Tulis alasan prospek ini kalah.');
       }
-      if (patch.ownerId && patch.ownerId !== lead.ownerId) {
-        const refusal = await refuseOwner(tx, patch.ownerId);
+      if (patch.receivedOn && patch.receivedOn > todayJakarta()) {
+        return invalid('date_in_future', 'Tanggal masuk paling lambat hari ini.');
+      }
+      const ownerId = storedId(patch.ownerId);
+      if (ownerId && ownerId !== lead.ownerId) {
+        const refusal = await refuseOwner(tx, ownerId);
         if (refusal) return refusal;
       }
 
@@ -255,24 +262,30 @@ export async function updateLead(
         receivedOn: patch.receivedOn,
         nextAction: patch.nextAction,
         nextActionOn: patch.nextActionOn,
-        ownerId: patch.ownerId,
+        ownerId,
         lostReason,
       };
       let { closedAt } = lead;
       if (isMoving) closedAt = isClosedLeadStage(stage) ? new Date() : null;
       await tx
         .update(leads)
-        .set({ ...values, closedAt, revision: lead.revision + 1, updatedAt: new Date() })
-        .where(eq(leads.id, id));
+        .set({
+          ...values,
+          reachedStage: furthestStage(lead.reachedStage, stage),
+          closedAt,
+          revision: lead.revision + 1,
+          updatedAt: new Date(),
+        })
+        .where(eq(leads.id, lead.id));
       await writeAudit(tx, {
         actor,
         action: 'lead.update',
         entityType: 'lead',
-        entityId: id,
+        entityId: lead.id,
         fields: changedFields(lead, values),
       });
       if (isMoving) await followLeadStage(tx, client, { from: lead.stage, to: stage }, actor);
-      return { entityId: id };
+      return { entityId: lead.id };
     },
     load: findLead,
   });
@@ -305,7 +318,7 @@ export async function addLeadActivity(
         .values({ leadId, happenedOn, channel, summary, createdBy })
         .returning({ id: leadActivities.id });
       await recordClientActivity(tx, locked.client.id, happenedOn);
-      await writeAudit(tx, { actor, action: 'lead.activity', entityType: 'lead', entityId: leadId });
+      await writeAudit(tx, { actor, action: 'lead.activity', entityType: 'lead', entityId: locked.lead.id });
       return { entityId: activity!.id };
     },
     load: async (tx, id) => {

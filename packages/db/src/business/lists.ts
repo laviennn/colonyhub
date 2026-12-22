@@ -1,4 +1,7 @@
 import { and, eq, exists, ilike, like, or, type SQL } from 'drizzle-orm';
+import type { PgColumn } from 'drizzle-orm/pg-core';
+import { isoDateSchema } from '@colonyhub/content/business';
+import { isUuid } from '../repository';
 import { getBusinessDb } from './runtime';
 import { clientContacts, clients } from './schema';
 
@@ -13,6 +16,15 @@ export function limitedList<T>(rows: T[]): LimitedList<T> {
   return { items: rows.slice(0, LIST_LIMIT), limitReached: rows.length > LIST_LIMIT };
 }
 
+/**
+ * Postgres throws on a malformed id or date. Nothing can match one, so a list is empty then. An empty
+ * text means no filter, as a form sends it.
+ */
+export function isUsableFilter(filter: { ids?: (string | undefined)[]; dates?: (string | undefined)[] }): boolean {
+  const { ids = [], dates = [] } = filter;
+  return ids.every((id) => !id || isUuid(id)) && dates.every((date) => !date || isoDateSchema.safeParse(date).success);
+}
+
 function containing(text: string): string {
   return `%${text.replace(/[\\%_]/g, '\\$&')}%`;
 }
@@ -24,8 +36,11 @@ function phoneDigits(q: string): string | null {
   return digits.length >= 4 ? digits : null;
 }
 
-/** Finds the text in the name of the client or of one of its contacts, or a number in WhatsApp. */
-export function matchesClient(q: string | undefined): SQL | undefined {
+/**
+ * Finds the text in the name of the client, in the name or email of one of its contacts, or in the
+ * `also` columns. A number is looked up in WhatsApp too.
+ */
+export function matchesClient(q: string | undefined, ...also: PgColumn[]): SQL | undefined {
   // Postgres refuses the character 0 in any text.
   const text = q?.replaceAll('\0', '').trim();
   if (!text) return undefined;
@@ -38,9 +53,10 @@ export function matchesClient(q: string | undefined): SQL | undefined {
         eq(clientContacts.clientId, clients.id),
         or(
           ilike(clientContacts.name, containing(text)),
+          ilike(clientContacts.email, containing(text)),
           digits ? like(clientContacts.whatsappDigits, `%${digits}%`) : undefined,
         ),
       ),
     );
-  return or(ilike(clients.name, containing(text)), exists(contact));
+  return or(...[clients.name, ...also].map((column) => ilike(column, containing(text))), exists(contact));
 }
