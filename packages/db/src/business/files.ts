@@ -218,7 +218,8 @@ export async function removeExpiredFiles(
       console.error(
         `[business] ${JSON.stringify({ job: 'remove-expired-files', fileId: file.id, name: errorName(error) })}`,
       );
-      await db.update(storedFiles).set({ updatedAt: new Date() }).where(thisFile);
+      const free = db.select({ id: storedFiles.id }).from(storedFiles).where(thisFile).for('update', { skipLocked: true });
+      await db.update(storedFiles).set({ updatedAt: new Date() }).where(inArray(storedFiles.id, free));
     }
   }
   return { removed, failed, left: marked.length - tried };

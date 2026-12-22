@@ -1,4 +1,11 @@
-import { errorName, isBusinessSuiteEnabled, removeExpiredFiles, removeOldRateLimits } from '@colonyhub/db';
+import {
+  errorName,
+  isBusinessSuiteEnabled,
+  removeExpiredFiles,
+  removeOldRateLimits,
+  removeOldWorkerRuns,
+  withTimeLimit,
+} from '@colonyhub/db';
 import { getFileStore } from './file-store';
 
 type JobCounts = Record<string, number>;
@@ -10,20 +17,33 @@ export type DailyJob = {
   /**
    * Must be safe to repeat on the same day, and to run twice at the same moment: every trigger runs
    * every job again. The counts are stored and sent back; `failed` above 0 makes the job count as failed.
+   *
+   * It gets 8 seconds, then it counts as failed and the next job starts. What it was doing is not
+   * stopped, so it should do a limited amount per run and leave the rest for the next one.
    */
   run: (context: { now: Date; stopAt: number }) => Promise<JobCounts>;
 };
 
 /**
- * The route may take 60 seconds, and removing one file up to 30. So no file is started after 25.
+ * The route may take 60 seconds. Counted from the start of the request:
+ * -  0 to  3  the entry in the worker log, at most
+ * -  3 to 20  the jobs, 8 seconds each at most; what they leave of this goes to the files
+ * - 20        no file is started any more; one that has just begun needs up to 30 seconds
+ * - 53        every job still running counts as failed
+ * - 56        the worker log is finished, at most
+ * Keep all jobs before the files under 15 seconds together, or files have to wait for a later run.
  */
-const START_FILES_FOR_MS = 25_000;
+const JOB_LIMIT_MS = 8_000;
+const START_FILES_UNTIL_MS = 20_000;
+const JOBS_END_MS = 53_000;
+const FILES_JOB = 'stored-files';
 
 /** In the order they run. Files come last, because they can use up the time that is left. */
 export const DAILY_JOBS: readonly DailyJob[] = [
   { name: 'rate-limits', kind: 'cleanup', run: async ({ now }) => ({ removed: await removeOldRateLimits(now) }) },
+  { name: 'worker-runs', kind: 'cleanup', run: async ({ now }) => ({ removed: await removeOldWorkerRuns(now) }) },
   {
-    name: 'stored-files',
+    name: FILES_JOB,
     kind: 'cleanup',
     run: ({ now, stopAt }) => removeExpiredFiles(now, getFileStore(), { stopAt }),
   },
@@ -31,14 +51,24 @@ export const DAILY_JOBS: readonly DailyJob[] = [
 
 export type DailyResult = { failedJobs: string[]; jobs: Record<string, JobCounts | { error: string }> };
 
-/** Runs the jobs one by one. One that fails is reported by name and does not stop the others. */
+/**
+ * Runs the jobs one by one. One that fails or hangs is reported by name and does not stop the others.
+ * `now` is the start of the request.
+ */
 export async function runDailyJobs(jobs: readonly DailyJob[], now: Date): Promise<DailyResult> {
-  const stopAt = Date.now() + START_FILES_FOR_MS;
+  const stopAt = now.getTime() + START_FILES_UNTIL_MS;
   const result: DailyResult = { failedJobs: [], jobs: {} };
   for (const job of jobs) {
     if (job.kind === 'business' && !isBusinessSuiteEnabled()) continue;
+    const timeLeft = now.getTime() + JOBS_END_MS - Date.now();
+    if (timeLeft <= 0) {
+      result.jobs[job.name] = { error: 'NotStarted' };
+      result.failedJobs.push(job.name);
+      continue;
+    }
+    const limit = job.name === FILES_JOB ? timeLeft : Math.min(timeLeft, JOB_LIMIT_MS);
     try {
-      const counts = await job.run({ now, stopAt });
+      const counts = await withTimeLimit(job.run({ now, stopAt }), limit);
       result.jobs[job.name] = counts;
       if ((counts.failed ?? 0) > 0) result.failedJobs.push(job.name);
     } catch (error) {

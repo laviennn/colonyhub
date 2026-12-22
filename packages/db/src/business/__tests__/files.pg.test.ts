@@ -371,6 +371,33 @@ describe.skipIf(!databaseUrl)('stored files', () => {
         );
       }
 
+      it('does not wait for a file that is taken right after its removal failed', async () => {
+        const file = await register();
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+        let release!: () => void;
+        const released = new Promise<void>((resolve) => (release = resolve));
+        let holder!: Promise<unknown>;
+        const store = fakeStore();
+        store.remove.mockImplementation(async () => {
+          // Stands in line now, so it gets the row the moment the failed removal rolls back.
+          holder = second.begin(async (sql) => {
+            await sql`SELECT 1 FROM stored_files WHERE id = ${file.id} FOR UPDATE`;
+            await released;
+          });
+          await waitForBlocked(1);
+          throw new Error('penyimpanan sedang mati');
+        });
+        const run = removeExpiredFiles(later(2 * DAY_MS), store);
+        try {
+          const outcome = await Promise.race([run, new Promise((resolve) => setTimeout(() => resolve('menunggu'), 2_000))]);
+          expect(outcome).toEqual({ removed: 0, failed: 1, left: 0 });
+        } finally {
+          release();
+          await Promise.allSettled([holder, run]);
+          logged.mockRestore();
+        }
+      });
+
       it('leaves a file alone while attachFile holds it', async () => {
         const file = await register();
         const ownerId = crypto.randomUUID();

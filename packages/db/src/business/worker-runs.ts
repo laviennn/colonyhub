@@ -1,9 +1,15 @@
-import { and, desc, eq, isNotNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, lt, notInArray, sql } from 'drizzle-orm';
 import { hasDatabaseUrl } from '../client';
-import { getBusinessDb } from './runtime';
+import { getBusinessDb, type BusinessTx } from './runtime';
 import { workerRuns } from './schema';
 
 export type WorkerJob = (typeof workerRuns.$inferSelect)['job'];
+
+/** The longest that one write to worker_runs may hold up a worker. */
+const WRITE_LIMIT_MS = 3_000;
+/** Postgres gives up a little earlier, so that the connection is free again when the worker goes on. */
+const STATEMENT_LIMIT_MS = 2_500;
+const RUNS_KEPT_MS = 90 * 24 * 60 * 60 * 1000;
 
 /**
  * Runs a worker and keeps when it ran, how it ended and its summary. The summary is stored as it is, so
@@ -13,26 +19,26 @@ export type WorkerJob = (typeof workerRuns.$inferSelect)['job'];
  * The row starts as an unfinished error, because the table has no status for a running job. A run that
  * is cut off therefore stays behind as an error without an end time.
  *
- * The record never stands in the way of the work: without a database, or when writing it fails, the
- * worker still runs. What the worker throws is passed on.
+ * The record never stops the work: without a database, or when writing it fails or takes longer than 3
+ * seconds, the worker still runs. What the worker throws is passed on.
  */
 export async function recordWorkerRun<T extends Record<string, unknown>>(
   job: WorkerJob,
   run: () => Promise<T>,
   hasFailed: (summary: T) => boolean = () => false,
 ): Promise<T> {
-  const id = await attempt(job, async () => {
-    const [row] = await getBusinessDb()
+  const id = await attempt(job, async (tx) => {
+    const [row] = await tx
       .insert(workerRuns)
       .values({ job, startedAt: new Date(), status: 'error' })
       .returning({ id: workerRuns.id });
     return row!.id;
   });
   const finish = (status: 'ok' | 'error', summary: Record<string, unknown>) =>
-    attempt(job, async () => {
-      if (!id) return;
+    id &&
+    attempt(job, async (tx) => {
       const now = new Date();
-      await getBusinessDb()
+      await tx
         .update(workerRuns)
         .set({ status, summary, finishedAt: now, updatedAt: now })
         .where(eq(workerRuns.id, id));
@@ -60,15 +66,67 @@ export async function lastWorkerRun(job: WorkerJob): Promise<{ finishedAt: strin
   return run ? { finishedAt: run.finishedAt!.toISOString(), status: run.status } : null;
 }
 
-/** The kind of an error. Its message can quote the data it failed on, so that is never kept. */
-export function errorName(error: unknown): string {
-  return error instanceof Error ? error.name : 'unknown';
+/**
+ * Removes runs that started more than 90 days ago, except the last successful one of each job. Rows that
+ * another cleanup holds are skipped.
+ */
+export async function removeOldWorkerRuns(now: Date): Promise<number> {
+  const db = getBusinessDb();
+  const lastSuccessful = db
+    .selectDistinctOn([workerRuns.job], { id: workerRuns.id })
+    .from(workerRuns)
+    .where(eq(workerRuns.status, 'ok'))
+    .orderBy(workerRuns.job, desc(workerRuns.startedAt));
+  const old = db
+    .select({ id: workerRuns.id })
+    .from(workerRuns)
+    .where(
+      and(lt(workerRuns.startedAt, new Date(now.getTime() - RUNS_KEPT_MS)), notInArray(workerRuns.id, lastSuccessful)),
+    )
+    .for('update', { skipLocked: true });
+  const removed = await db.delete(workerRuns).where(inArray(workerRuns.id, old));
+  return removed.count;
 }
 
-async function attempt<R>(job: WorkerJob, write: () => Promise<R>): Promise<R | null> {
+/**
+ * The kind of an error: its SQLSTATE when Postgres refused something, otherwise its name, with a code such
+ * as CONNECT_TIMEOUT. The message can quote the data it failed on, so that is never kept. The class name of
+ * a Postgres error says nothing in a production build, where it is shortened to a letter.
+ */
+export function errorName(error: unknown): string {
+  if (!(error instanceof Error)) return 'unknown';
+  const { code } = error as { code?: unknown };
+  if (typeof code !== 'string') return error.name;
+  if (/^(?=.*\d)[0-9A-Z]{5}$/.test(code)) return `SQLSTATE ${code}`;
+  return /^[A-Z_]{1,40}$/.test(code) ? `${error.name} ${code}` : error.name;
+}
+
+/**
+ * Waits no longer than `ms`, then throws a TimeoutError. The work itself is not stopped: it may still
+ * finish later, and nobody hears about it.
+ */
+export async function withTimeLimit<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const limit = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(Object.assign(new Error('The time limit has passed.'), { name: 'TimeoutError' }));
+    }, ms);
+  });
+  try {
+    return await Promise.race([work, limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function attempt<R>(job: WorkerJob, write: (tx: BusinessTx) => Promise<R>): Promise<R | null> {
   if (!hasDatabaseUrl()) return null;
   try {
-    return await write();
+    const written = getBusinessDb().transaction(async (tx) => {
+      await tx.execute(sql.raw(`SET LOCAL statement_timeout = ${STATEMENT_LIMIT_MS}`));
+      return write(tx);
+    });
+    return await withTimeLimit(written, WRITE_LIMIT_MS);
   } catch (error) {
     console.error(`[worker] ${JSON.stringify({ event: 'worker_run_not_recorded', job, name: errorName(error) })}`);
     return null;

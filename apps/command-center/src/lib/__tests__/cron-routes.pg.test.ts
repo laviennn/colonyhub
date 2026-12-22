@@ -101,7 +101,7 @@ describe.skipIf(!databaseUrl)('cron routes', () => {
     const done = (count: number) => ({
       ok: true,
       failedJobs: [],
-      jobs: { 'rate-limits': { removed: count }, 'stored-files': { removed: count, failed: 0, left: 0 } },
+      jobs: { 'rate-limits': { removed: count }, 'worker-runs': { removed: 0 }, 'stored-files': { removed: count, failed: 0, left: 0 } },
     });
     expect(bodies).toMatchObject([done(3), done(0), done(0)]);
     expect(objects()).toBe(0);

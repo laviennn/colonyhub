@@ -2,13 +2,15 @@ import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
 
 const DEFAULT_DEV_CRON_SECRET = 'colonyhub-dev-cron-secret';
+/** Values from this repository, the second one from .env.example. Production needs one of its own. */
+const SAMPLE_SECRETS = [DEFAULT_DEV_CRON_SECRET, 'dev-cron-secret-change-in-prod'];
 
 function expectedCronSecret(): string | null {
   const configured = process.env.CRON_SECRET?.trim() || process.env.REVALIDATION_SECRET?.trim();
   const isProd = process.env.VERCEL_ENV === 'production';
   if (isProd) {
     const cronOnly = process.env.CRON_SECRET?.trim();
-    if (!cronOnly || cronOnly === DEFAULT_DEV_CRON_SECRET) return null;
+    if (!cronOnly || SAMPLE_SECRETS.includes(cronOnly)) return null;
     return cronOnly;
   }
   return configured || DEFAULT_DEV_CRON_SECRET;

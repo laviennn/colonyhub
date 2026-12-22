@@ -12,6 +12,7 @@ export const maxDuration = 60;
  * that retry on a server error then call again, which is safe because every job can be repeated.
  */
 async function handleTrigger(request: Request) {
+  const now = new Date();
   const correlationId = crypto.randomUUID();
   const access = authorizeCron(request);
   if (!access.ok) return refuseCron(access, 'business-daily', correlationId);
@@ -24,7 +25,7 @@ async function handleTrigger(request: Request) {
 
   const summary = await recordWorkerRun(
     'business-daily',
-    async () => ({ correlationId, ...(await runDailyJobs(DAILY_JOBS, new Date())) }),
+    async () => ({ correlationId, ...(await runDailyJobs(DAILY_JOBS, now)) }),
     ({ failedJobs }) => failedJobs.length > 0,
   );
   const ok = summary.failedJobs.length === 0;

@@ -1,9 +1,13 @@
+import fs from 'node:fs';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { GET, POST } from '@/app/api/cron/publish-scheduled/route';
 import { openLocalStore } from './accounts-fixture';
 
 const URL = 'http://cc.test/api/cron/publish-scheduled';
 const DEV_SECRET = 'colonyhub-dev-cron-secret';
+const EXAMPLE_SECRET = fs
+  .readFileSync(new globalThis.URL('../../../../../.env.example', import.meta.url), 'utf8')
+  .match(/^CRON_SECRET=(.+)$/m)![1]!;
 
 let cleanUp: () => void;
 beforeAll(() => {
@@ -36,6 +40,8 @@ it.each<[string, Env, Record<string, string>, number]>([
   ['the right bearer in production', { CRON_SECRET: 'rahasia', VERCEL_ENV: 'production' }, bearer('rahasia'), 200],
   ['the development secret in production', { VERCEL_ENV: 'production' }, bearer(DEV_SECRET), 503],
   ['a configured development secret in production', { CRON_SECRET: DEV_SECRET, VERCEL_ENV: 'production' }, bearer(DEV_SECRET), 503],
+  ['the example value in production', { CRON_SECRET: EXAMPLE_SECRET, VERCEL_ENV: 'production' }, bearer(EXAMPLE_SECRET), 503],
+  ['the example value outside production', { CRON_SECRET: EXAMPLE_SECRET }, bearer(EXAMPLE_SECRET), 200],
   ['only a revalidation secret in production', { REVALIDATION_SECRET: 'cadangan', VERCEL_ENV: 'production' }, bearer('cadangan'), 503],
 ])('answers %s', async (_name, env, headers, status) => {
   for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
