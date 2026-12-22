@@ -63,14 +63,36 @@ function parseEmail(input: string): string | null {
   return emailSchema.safeParse(input).data ?? null;
 }
 
+/** Dates, prices and IP addresses consist of the same characters as a phone number. */
+const OTHER_NUMBERS = [
+  /^\d{1,2}[\s.-]\d{1,2}[\s.-](19|20)\d{2}$/, // 08-01-2027
+  /^[1-9]\d{0,2}(\.\d{3})+$/, // 25.000.000
+  /^[1-9]\d{0,2}(\.(0|[1-9]\d{0,2})){3}$/, // 192.168.1.1
+];
+
+/**
+ * Without a + only Indonesian numbers are read (0812, 62812 or 812): the country of any other number
+ * would be a guess, and a wrong guess sends a message to a stranger.
+ */
 function parseWhatsapp(input: string): string | null {
-  const number = input
+  const typed = input
     // WhatsApp copies numbers with invisible direction marks and non-breaking hyphens.
     .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
     .replace(/[\u2010-\u2015]/g, '-')
     .trim()
-    .replace(/^00/, '+')
-    // "+62 (0)812" and "62 0812": the 0 is only dialled inside Indonesia.
+    .replace(/^00/, '+');
+  const digits = typed.replace(/\D/g, '');
+
+  let number = typed;
+  if (!/^\(?\+/.test(typed)) {
+    if (OTHER_NUMBERS.some((pattern) => pattern.test(typed))) return null;
+    // Letters and other signs are still in `typed`, so the check below refuses them.
+    if (/^8[1-9]\d{7,11}$/.test(digits)) number = `62${typed}`;
+    else if (!/^(0|62)/.test(digits)) return null;
+  }
+  number = number
+    // "+44 (0)20" and "62 0812": that 0 is only dialled inside the country itself.
+    .replace(/^(\(?\+\d{1,3}\)?[\s.-]*)\(0\)/, '$1')
     .replace(/^(\(?\+?62\)?[\s.-]*)\(?0\)?/, '$1');
   try {
     return normalizeWhatsappNumber(number);
@@ -171,7 +193,11 @@ export const quickLeadSchema = z
     contact: z
       .string()
       .trim()
-      .refine((text) => parseContact(text) !== null, 'Isi satu alamat email atau satu nomor WhatsApp.'),
+      .max(254, 'Paling panjang 254 karakter.')
+      .refine(
+        (text) => parseContact(text) !== null,
+        'Isi satu alamat email atau satu nomor WhatsApp. Nomor luar negeri diawali tanda +.',
+      ),
     source: z.enum(LEAD_SOURCES),
     sourceDetail: line(200)
       .transform((text) => text || undefined)
@@ -195,7 +221,7 @@ export const clientInputSchema = z
     taxId: clearable(line(40)),
     firstSource: z.enum(LEAD_SOURCES),
     firstSourceDetail: clearable(line(200)),
-    ownerId: idSchema.nullable().optional(),
+    ownerId: clearable(idSchema),
     notes: clearable(paragraph(5000)),
   })
   .strict();
@@ -206,8 +232,13 @@ export const contactInputSchema = z
     name: requiredLine(160),
     roleTitle: clearable(line(100)),
     email: clearable(parsedWith(parseEmail, 'Alamat email tidak valid.')),
-    /** Takes a number as people type it and gives international digits. */
-    whatsappDigits: clearable(parsedWith(parseWhatsapp, 'Nomor WhatsApp tidak valid.')),
+    /**
+     * Takes a number as people type it and gives international digits. Put a stored number in a form
+     * with `formatWhatsappDisplay`: without its + a foreign one is refused or read as Indonesian.
+     */
+    whatsappDigits: clearable(
+      parsedWith(parseWhatsapp, 'Nomor WhatsApp tidak valid. Nomor luar negeri diawali tanda +.'),
+    ),
     isPrimary: z.boolean().optional(),
     isBilling: z.boolean().optional(),
   })
@@ -223,8 +254,8 @@ export const leadPatchSchema = z
     stage: z.enum(LEAD_STAGES).optional(),
     receivedOn: isoDateSchema.optional(),
     nextAction: clearable(line(200)),
-    nextActionOn: isoDateSchema.nullable().optional(),
-    ownerId: idSchema.nullable().optional(),
+    nextActionOn: clearable(isoDateSchema),
+    ownerId: clearable(idSchema),
     lostReason: requiredLine(500).optional(),
   })
   .strict()
@@ -265,7 +296,7 @@ export const renewalInputSchema = z
     autoRenew: z.boolean().optional(),
     /** How many days before `expiresOn` to remind. */
     remindDays: z
-      .array(z.number().int().min(0).max(365))
+      .array(z.number().int().min(1).max(365))
       .min(1)
       .max(10)
       .refine((days) => new Set(days).size === days.length, 'Hari pengingat tidak boleh berulang.')

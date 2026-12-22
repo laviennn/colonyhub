@@ -1,6 +1,3 @@
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { is } from 'drizzle-orm';
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core';
 import postgres from 'postgres';
@@ -8,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { assertDisposableDatabase, dropBusinessTestSchema, resetBusinessTestDatabase } from '../business/testing';
 import { MIGRATIONS_DIR, runMigrations } from '../migrate';
 import * as schema from '../schema';
+import { migrateThrough } from './migrate-through';
 
 const databaseUrl = process.env.BUSINESS_TEST_DATABASE_URL ?? '';
 
@@ -20,18 +18,6 @@ describe.skipIf(!databaseUrl)('migration 0005', () => {
         SELECT relname FROM pg_class
         WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' AND NOT relrowsecurity`
     ).map((row) => row.relname);
-
-  async function migrateTo0004(): Promise<void> {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'colonyhub-migrations-'));
-    try {
-      for (const file of fs.readdirSync(MIGRATIONS_DIR).filter((name) => /^000[0-4]_.*\.sql$/.test(name))) {
-        fs.copyFileSync(path.join(MIGRATIONS_DIR, file), path.join(dir, file));
-      }
-      await runMigrations({ databaseUrl, dir });
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
-  }
 
   beforeAll(() => {
     assertDisposableDatabase(databaseUrl);
@@ -49,7 +35,7 @@ describe.skipIf(!databaseUrl)('migration 0005', () => {
   });
 
   it('keeps a projects table that was created by hand, with its rows', async () => {
-    await migrateTo0004();
+    await migrateThrough(databaseUrl, '0004');
     await sql.unsafe(`
       CREATE TABLE projects (
         id uuid PRIMARY KEY DEFAULT gen_random_uuid(), slug text NOT NULL UNIQUE, title text NOT NULL,
@@ -67,7 +53,7 @@ describe.skipIf(!databaseUrl)('migration 0005', () => {
   });
 
   it('keeps existing accounts active and accepts the statements of the previous deployment', async () => {
-    await migrateTo0004();
+    await migrateThrough(databaseUrl, '0004');
     const oldStatements = async (email: string) => {
       const [user] = await sql`
         INSERT INTO users (email, password_hash, display_name) VALUES (${email}, 'scrypt:a:b', 'Contoh') RETURNING id`;
@@ -86,7 +72,7 @@ describe.skipIf(!databaseUrl)('migration 0005', () => {
   });
 
   it('gives up quickly when a table is in use, and can be run again', async () => {
-    await migrateTo0004();
+    await migrateThrough(databaseUrl, '0004');
     await sql.begin(async (tx) => {
       await tx`SELECT count(*) FROM users`;
       const started = Date.now();

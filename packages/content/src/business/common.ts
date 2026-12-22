@@ -33,8 +33,18 @@ function assertIsoDate(date: IsoDate): void {
   if (!isIsoDate(date)) throw new RangeError('Expected a date as YYYY-MM-DD.');
 }
 
-export const isoDateSchema: z.ZodType<IsoDate> = z.string().refine(isIsoDate, 'Tanggal tidak valid.');
-export const periodSchema: z.ZodType<Period> = z.string().refine(isPeriod, 'Bulan tidak valid.');
+/** A year outside this range is a typing mistake, and Postgres has no year 0000 at all. */
+function isPlausibleYear(value: string): boolean {
+  const year = Number(value.slice(0, 4));
+  return year >= 2000 && year <= 2100;
+}
+
+export const isoDateSchema: z.ZodType<IsoDate> = z
+  .string()
+  .refine((value) => isIsoDate(value) && isPlausibleYear(value), 'Tanggal tidak valid.');
+export const periodSchema: z.ZodType<Period> = z
+  .string()
+  .refine((value) => isPeriod(value) && isPlausibleYear(value), 'Bulan tidak valid.');
 
 export function todayJakarta(now: Date = new Date()): IsoDate {
   return new Date(now.getTime() + JAKARTA_OFFSET_MS).toISOString().slice(0, 10);

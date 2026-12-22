@@ -73,6 +73,14 @@ describe('business dates', () => {
     }
     expect(periodSchema.parse('2027-12')).toBe('2027-12');
   });
+
+  it('accepts dates and months from 2000 to 2100, so a mistyped year is noticed', () => {
+    for (const good of ['2000-01-01', '2100-12-31']) expect(isoDateSchema.parse(good)).toBe(good);
+    for (const bad of ['0000-01-01', '0202-01-08', '1999-12-31', '2101-01-01', '9999-12-31']) {
+      expect(isoDateSchema.safeParse(bad).success, bad).toBe(false);
+      expect(periodSchema.safeParse(bad.slice(0, 7)).success, bad).toBe(false);
+    }
+  });
 });
 
 describe('business lists', () => {

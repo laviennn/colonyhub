@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { formatWhatsappDisplay } from '../public-site-settings';
 import {
   LEAD_STAGES,
   accessRecordInputSchema,
@@ -67,6 +68,10 @@ describe('parseContact', () => {
       '62 0812 3456 7890',
       '0062 812 3456 7890',
       '\u202a+62\u00a0812\u20113456\u20117890\u202c',
+      '812-3456-7890',
+      '81234567890',
+      '(+62) 812 3456 7890',
+      '081.234.567.890',
     ]) {
       expect(parseContact(typed), JSON.stringify(typed)).toEqual({ whatsappDigits: '6281234567890' });
     }
@@ -74,6 +79,45 @@ describe('parseContact', () => {
 
   it('keeps the country code of a number from abroad', () => {
     expect(parseContact('+65 9123 4567')).toEqual({ whatsappDigits: '6591234567' });
+    expect(parseContact('0065 9123 4567')).toEqual({ whatsappDigits: '6591234567' });
+    expect(parseContact('+81 90-1234-5678')).toEqual({ whatsappDigits: '819012345678' });
+    expect(parseContact('(+81) 90-1234-5678')).toEqual({ whatsappDigits: '819012345678' });
+  });
+
+  it('reads a stored number back as formatWhatsappDisplay shows it', () => {
+    for (const whatsappDigits of ['6281234567890', '6591234567', '819012345678', '442079460958']) {
+      expect(parseContact(formatWhatsappDisplay(whatsappDigits))).toEqual({ whatsappDigits });
+    }
+  });
+
+  it('drops a 0 in brackets, which is only dialled inside that country', () => {
+    expect(parseContact('+44 (0)20 7946 0958')).toEqual({ whatsappDigits: '442079460958' });
+    expect(parseContact('0044 (0) 20 7946 0958')).toEqual({ whatsappDigits: '442079460958' });
+  });
+
+  it('does not take a foreign number without its +, because the country would be a guess', () => {
+    expect(parseContact('9123 4567')).toBeNull();
+    expect(parseContact('6591234567')).toBeNull();
+  });
+
+  it('does not take a date, a price or an IP address for a number', () => {
+    for (const typed of [
+      '2027-01-08',
+      '20270108',
+      '08-01-2027',
+      '08.01.2027',
+      '08 01 2027',
+      '25.000.000',
+      '62.000.000',
+      '850.000.000',
+      '1.000.000.000',
+      '192.168.1.1',
+      '192.168.100.200',
+      '62.210.150.100',
+      '81.100.100.100',
+    ]) {
+      expect(parseContact(typed), typed).toBeNull();
+    }
   });
 
   it('reads an email address in lower case', () => {
@@ -178,6 +222,10 @@ describe('quickLeadSchema', () => {
     expect(refused(quickLeadSchema, { ...quickLead, units: [] })).toEqual([]);
   });
 
+  it('limits the length of the contact', () => {
+    expect(refused(quickLeadSchema, { ...quickLead, contact: `0812${' '.repeat(300)}34567890` })).toEqual(['contact']);
+  });
+
   it('accepts an existing client by id only', () => {
     expect(refused(quickLeadSchema, { ...quickLead, clientId: CLIENT_ID })).toEqual([]);
     expect(refused(quickLeadSchema, { ...quickLead, clientId: '1' })).toEqual(['clientId']);
@@ -193,10 +241,11 @@ describe('leadPatchSchema', () => {
   });
 
   it('keeps apart what is missing and what is cleared', () => {
-    expect(leadPatchSchema.parse({ nextAction: '', nextActionOn: null })).toEqual({
-      nextAction: null,
-      nextActionOn: null,
-    });
+    const cleared = { nextAction: null, nextActionOn: null, ownerId: null };
+    expect(leadPatchSchema.parse(cleared)).toEqual(cleared);
+    expect(leadPatchSchema.parse({ nextAction: '', nextActionOn: '', ownerId: '' })).toEqual(cleared);
+    expect(clientInputSchema.parse({ ...client, ownerId: '' })).toEqual({ ...client, ownerId: null });
+    expect(refused(leadPatchSchema, { nextActionOn: '2027-02-30', ownerId: '1' })).toEqual(['nextActionOn', 'ownerId']);
   });
 
   it('refuses an unknown stage and a patch that changes nothing', () => {
@@ -210,6 +259,8 @@ describe('clientInputSchema and contactInputSchema', () => {
     expect(
       contactInputSchema.parse({ ...contact, email: ' Budi@Contoh.test', whatsappDigits: '0812 3456 7890' }),
     ).toEqual({ ...contact, email: 'budi@contoh.test', whatsappDigits: '6281234567890' });
+    expect(contactInputSchema.parse({ ...contact, whatsappDigits: '812-3456-7890' }).whatsappDigits).toBe('6281234567890');
+    expect(refused(contactInputSchema, { ...contact, whatsappDigits: '2027-01-08' })).toEqual(['whatsappDigits']);
     expect(contactInputSchema.parse({ ...contact, email: '', whatsappDigits: null })).toEqual({
       ...contact,
       email: null,
@@ -242,7 +293,10 @@ describe('renewalInputSchema', () => {
 
   it('refuses reminder days that cannot work and amounts that are not whole Rupiah', () => {
     expect(refused(renewalInputSchema, { ...renewal, remindDays: [30, 14, 7], cost: 250_000 })).toEqual([]);
-    expect(refused(renewalInputSchema, { ...renewal, remindDays: [-1] })).toEqual(['remindDays.0']);
+    expect(refused(renewalInputSchema, { ...renewal, remindDays: [0, 366, 365, 1] })).toEqual([
+      'remindDays.0',
+      'remindDays.1',
+    ]);
     expect(refused(renewalInputSchema, { ...renewal, remindDays: [7, 7] })).toEqual(['remindDays']);
     expect(refused(renewalInputSchema, { ...renewal, remindDays: [] })).toEqual(['remindDays']);
     expect(refused(renewalInputSchema, { ...renewal, cost: 1.5 })).toEqual(['cost']);

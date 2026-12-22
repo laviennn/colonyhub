@@ -132,7 +132,9 @@ CREATE TABLE "renewals" (
     CONSTRAINT "renewals_payer_check" CHECK ("payer" IN ('klien', 'colonyhub')),
   "auto_renew" boolean NOT NULL DEFAULT false,
   "remind_days" integer[] NOT NULL DEFAULT '{30,14,7}'
-    CONSTRAINT "renewals_remind_days_check" CHECK (0 <= ALL ("remind_days")),
+    CONSTRAINT "renewals_remind_days_check" CHECK (
+      1 <= ALL ("remind_days") AND 365 >= ALL ("remind_days") AND array_position("remind_days", NULL) IS NULL
+    ),
   "status" text NOT NULL DEFAULT 'aktif'
     CONSTRAINT "renewals_status_check" CHECK ("status" IN ('aktif', 'dihentikan')),
   "revision" integer NOT NULL DEFAULT 1,

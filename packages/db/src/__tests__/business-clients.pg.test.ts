@@ -10,7 +10,13 @@ import {
   leads,
   renewals,
 } from '../business/schema';
-import { assertDisposableDatabase, resetBusinessTestDatabase } from '../business/testing';
+import {
+  assertDisposableDatabase,
+  dropBusinessTestSchema,
+  resetBusinessTestDatabase,
+} from '../business/testing';
+import { MIGRATIONS_DIR, runMigrations } from '../migrate';
+import { migrateThrough } from './migrate-through';
 
 const databaseUrl = process.env.BUSINESS_TEST_DATABASE_URL ?? '';
 const TABLES = [clients, clientContacts, leads, leadActivities, clientAccessRecords, renewals];
@@ -124,7 +130,10 @@ describe.skipIf(!databaseUrl)('migration 0006', () => {
     await expect(renewal({ payer: 'vendor' })).rejects.toThrow(/renewals_payer_check/);
     await expect(renewal({ status: 'jeda' })).rejects.toThrow(/renewals_status_check/);
     await expect(renewal({ cost: -1 })).rejects.toThrow(/renewals_cost_check/);
-    await expect(renewal({ remind_days: [7, -1] })).rejects.toThrow(/renewals_remind_days_check/);
+    for (const days of [[7, 0], [-1], [366], [7, null], [null]]) {
+      await expect(renewal({ remind_days: days }), String(days)).rejects.toThrow(/renewals_remind_days_check/);
+    }
+    await renewal({ remind_days: [365, 1] });
   });
 
   it('stores WhatsApp numbers as international digits only', async () => {
@@ -173,21 +182,31 @@ describe.skipIf(!databaseUrl)('migration 0006', () => {
 
   it('has the columns, types, defaults, foreign keys and indexes that schema.ts describes', async () => {
     const dialect = new PgDialect();
+    // Postgres leaves out the table name and the quotes.
+    const textOf = (expression: SQL) =>
+      dialect.sqlToQuery(expression).sql.replace(/"\w+"\."(\w+)"/g, '$1');
     for (const table of TABLES) {
       const config = getTableConfig(table);
       const columns = await sql`
         SELECT a.attname AS name, format_type(a.atttypid, a.atttypmod) AS type, a.attnotnull AS required,
-          a.atthasdef AS "hasDefault"
-        FROM pg_attribute a
+          pg_get_expr(d.adbin, d.adrelid) AS default
+        FROM pg_attribute a LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
         WHERE a.attrelid = ${config.name}::regclass AND a.attnum > 0 AND NOT a.attisdropped
         ORDER BY a.attname`;
+      for (const column of columns) {
+        const described = config.columns.find((candidate) => candidate.name === column.name)?.default;
+        if (column.default === null || is(described, SQL)) continue;
+        // A constant: compare its value, not how Postgres writes it.
+        const [row] = await sql.unsafe(`SELECT ${column.default} AS value`);
+        column.default = row!.value;
+      }
       expect([...columns], config.name).toEqual(
         config.columns
           .map((column) => ({
             name: column.name,
             type: column.getSQLType(),
             required: column.notNull,
-            hasDefault: column.hasDefault,
+            default: is(column.default, SQL) ? textOf(column.default) : (column.default ?? null),
           }))
           .sort((a, b) => (a.name < b.name ? -1 : 1)),
       );
@@ -209,8 +228,11 @@ describe.skipIf(!databaseUrl)('migration 0006', () => {
       );
 
       const indexes = await sql`
-        SELECT c.relname AS name, i.indisunique AS unique, i.indpred IS NOT NULL AS partial,
-          ARRAY(SELECT pg_get_indexdef(i.indexrelid, n, true) FROM generate_series(1, i.indnkeyatts) n) AS columns
+        SELECT c.relname AS name, i.indisunique AS unique, pg_get_expr(i.indpred, i.indrelid) AS predicate,
+          ARRAY(
+            SELECT pg_get_indexdef(i.indexrelid, n, true) || CASE i.indoption[n - 1] & 1 WHEN 1 THEN ' desc' ELSE '' END
+            FROM generate_series(1, i.indnkeyatts) n
+          ) AS columns
         FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
         WHERE i.indrelid = ${config.name}::regclass AND NOT i.indisprimary
         ORDER BY c.relname`;
@@ -219,15 +241,38 @@ describe.skipIf(!databaseUrl)('migration 0006', () => {
           .map(({ config: index }) => ({
             name: index.name,
             unique: index.unique,
-            partial: index.where !== undefined,
-            columns: index.columns.map((column) =>
-              is(column, SQL)
-                ? dialect.sqlToQuery(column).sql.replace(/"\w+"\."(\w+)"/g, '$1')
-                : (column as { name: string }).name,
-            ),
+            predicate: index.where ? textOf(index.where) : null,
+            columns: index.columns.map((column) => {
+              if (is(column, SQL)) return textOf(column);
+              const { name, indexConfig } = column as { name: string; indexConfig: { order?: string } };
+              return indexConfig.order === 'desc' ? `${name} desc` : name;
+            }),
           }))
           .sort((a, b) => (a.name! < b.name! ? -1 : 1)),
       );
     }
   });
+});
+
+describe.skipIf(!databaseUrl)('applying migration 0006', () => {
+  afterAll(() => resetBusinessTestDatabase(databaseUrl));
+
+  it('gives up quickly while someone writes to users, and can be run again', async () => {
+    await dropBusinessTestSchema(databaseUrl);
+    await migrateThrough(databaseUrl, '0005');
+    const sql = postgres(databaseUrl, { max: 1, prepare: false, onnotice: () => {} });
+    try {
+      await sql.begin(async (tx) => {
+        await tx`
+          INSERT INTO users (email, password_hash, display_name) VALUES ('tim@contoh.test', 'scrypt:a:b', 'Tim Contoh')`;
+        const started = Date.now();
+        await expect(runMigrations({ databaseUrl, dir: MIGRATIONS_DIR })).rejects.toThrow(/lock timeout/);
+        expect(Date.now() - started).toBeLessThan(5000);
+      });
+    } finally {
+      await sql.end();
+    }
+    const { applied } = await runMigrations({ databaseUrl, dir: MIGRATIONS_DIR });
+    expect(applied[0]).toBe('0006_clients_leads.sql');
+  }, 15_000);
 });
