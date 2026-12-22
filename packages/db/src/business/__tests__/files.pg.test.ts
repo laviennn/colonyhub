@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import { beforeEach, afterAll, describe, expect, it, vi } from 'vitest';
+import postgres from 'postgres';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   attachFile,
   businessAudit,
@@ -307,6 +308,86 @@ describe.skipIf(!databaseUrl)('stored files', () => {
       expect(await removeExpiredFiles(new Date(), working)).toEqual({ removed: 1, failed: 0 });
       expect(working.remove).toHaveBeenCalledWith('private', stuck.pathname);
       expect(await getPostgresDb().select().from(storedFiles)).toHaveLength(0);
+    });
+
+    it('never touches the object of a file that a record still points at', async () => {
+      const [used, loose] = [await register(), await register()];
+      const db = getPostgresDb();
+      await db.execute('CREATE TABLE contoh_catatan (proof_file_id uuid REFERENCES stored_files (id) ON DELETE RESTRICT)');
+      await db.execute(`INSERT INTO contoh_catatan VALUES ('${used.id}')`);
+      const store = fakeStore();
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        expect(await removeExpiredFiles(later(2 * DAY_MS), store)).toEqual({ removed: 1, failed: 1 });
+      } finally {
+        logged.mockRestore();
+      }
+      expect(store.remove.mock.calls).toEqual([['private', loose.pathname]]);
+      expect((await db.select().from(storedFiles)).map((row) => row.id)).toEqual([used.id]);
+    });
+
+    it('removes a file once when two runs overlap', async () => {
+      const file = await register();
+      const store = fakeStore();
+      const runs = await Promise.all([1, 2].map(() => removeExpiredFiles(later(2 * DAY_MS), store)));
+      expect(runs.reduce((sum, run) => sum + run.removed, 0)).toBe(1);
+      expect(runs.every((run) => run.failed === 0)).toBe(true);
+      expect(store.remove.mock.calls).toEqual([['private', file.pathname]]);
+    });
+
+    describe('at the same moment as attachFile', () => {
+      let second: postgres.Sql;
+      beforeAll(() => {
+        second = postgres(databaseUrl, { max: 1, onnotice: () => {} });
+      });
+      afterAll(() => second.end());
+
+      /** Waits until that many connections stand in line for a lock, so the overlap is certain. */
+      async function waitForBlocked(count: number): Promise<void> {
+        await vi.waitFor(
+          async () => {
+            const [row] = await getPostgresDb().execute<{ blocked: number }>(
+              `SELECT count(*)::int AS blocked FROM pg_stat_activity
+               WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0`,
+            );
+            expect(row!.blocked).toBe(count);
+          },
+          { timeout: 5_000, interval: 10 },
+        );
+      }
+
+      it('keeps the file when attachFile came first', async () => {
+        const file = await register();
+        const ownerId = crypto.randomUUID();
+        const store = fakeStore();
+        let cleanUp!: ReturnType<typeof removeExpiredFiles>;
+        await getPostgresDb().transaction(async (tx) => {
+          expect(await attachFile(tx, { fileId: file.id, ownerType: 'expense', ownerId, actor })).toBe(true);
+          cleanUp = removeExpiredFiles(later(2 * DAY_MS), store);
+          await waitForBlocked(1);
+        });
+        expect(await cleanUp).toEqual({ removed: 0, failed: 0 });
+        expect(store.remove).not.toHaveBeenCalled();
+        expect(await findStoredFile(file.id)).toMatchObject({ ownerType: 'expense', ownerId, deletedAt: null });
+      });
+
+      it('refuses attachFile when the cleanup came first', async () => {
+        const [file, held] = [await register(), await register()];
+        const store = fakeStore();
+        let cleanUp!: ReturnType<typeof removeExpiredFiles>;
+        let attached!: Promise<boolean>;
+        // Holding the second row stops the cleanup right after it marked the first one.
+        await second.begin(async (sql) => {
+          await sql`SELECT 1 FROM stored_files WHERE id = ${held.id} FOR UPDATE`;
+          cleanUp = removeExpiredFiles(later(2 * DAY_MS), store);
+          await waitForBlocked(1);
+          attached = attach({ fileId: file.id, ownerId: crypto.randomUUID(), actor });
+          await waitForBlocked(2);
+        });
+        expect(await attached).toBe(false);
+        expect(await cleanUp).toEqual({ removed: 2, failed: 0 });
+        expect(await getPostgresDb().select().from(storedFiles)).toHaveLength(0);
+      });
     });
 
     it('answers a late retry of a removed upload with not_found', async () => {

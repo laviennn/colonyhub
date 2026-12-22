@@ -6,6 +6,7 @@ export default defineConfig({
   // tsconfig keeps JSX for Next.js; the tests need it compiled.
   esbuild: { jsx: 'automatic' },
   test: {
+    setupFiles: ['src/lib/__tests__/no-blob.setup.ts'],
     // The Postgres tests share one database and reset its schema.
     fileParallelism: false,
   },

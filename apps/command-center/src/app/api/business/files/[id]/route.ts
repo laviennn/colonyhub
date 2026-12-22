@@ -1,4 +1,4 @@
-import { canReadFile, findStoredFile } from '@colonyhub/db';
+import { canReadFile, downloadName, findStoredFile } from '@colonyhub/db';
 import { businessRoute } from '@/lib/business-route';
 import { getFileStore } from '@/lib/file-store';
 
@@ -18,7 +18,7 @@ export const GET = businessRoute({
         'X-Content-Type-Options': 'nosniff',
         // The type found in the content at upload, which is never one that can run a script.
         'Content-Type': file.contentType,
-        'Content-Disposition': contentDisposition(file.originalName),
+        'Content-Disposition': contentDisposition(downloadName(file)),
       },
     });
   },

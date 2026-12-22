@@ -28,17 +28,22 @@ export class FileStoreUnavailableError extends Error {
 type BlobCredentials = { token: string } | { storeId: string };
 
 /**
- * One Blob store is either private or public, so each has its own variables. The SDK's own
- * BLOB_READ_WRITE_TOKEN is not used: it cannot be right for both.
+ * One Blob store is either private or public, so each has its own variables, and a file may never end
+ * up in, or be looked for in, any other store. An explicit token always wins in the SDK. A store id only
+ * counts when the SDK also finds an OIDC token; without one it silently takes BLOB_READ_WRITE_TOKEN and
+ * the store that belongs to it. So a store id next to that variable is refused, even while OIDC works.
  */
 function blobCredentials(store: StoreKind): BlobCredentials | null {
   const { env } = process;
-  const [token, storeId] =
+  const [token, storeId] = (
     store === 'private'
       ? [env.BLOB_PRIVATE_READ_WRITE_TOKEN, env.BLOB_PRIVATE_STORE_ID]
-      : [env.BLOB_PUBLIC_READ_WRITE_TOKEN, env.BLOB_PUBLIC_STORE_ID];
+      : [env.BLOB_PUBLIC_READ_WRITE_TOKEN, env.BLOB_PUBLIC_STORE_ID]
+  ).map((value) => value?.trim());
   if (token) return { token };
-  return storeId ? { storeId } : null;
+  if (!storeId) return null;
+  if (env.BLOB_READ_WRITE_TOKEN?.trim()) throw new FileStoreUnavailableError();
+  return { storeId };
 }
 
 /** Vercel Blob when it is configured, otherwise a local folder. On Vercel there is no such fallback. */
@@ -76,8 +81,12 @@ const blobStore: FileStore = {
     return { url: store === 'public' ? url : null };
   },
   async read(pathname, store = 'private') {
-    const found = await blob.get(pathname, { ...requireCredentials(store), access: store });
-    return found?.statusCode === 200 ? { stream: found.stream, contentType: found.blob.contentType } : null;
+    const abortSignal = AbortSignal.timeout(TIMEOUT_MS);
+    const found = await blob.get(pathname, { ...requireCredentials(store), access: store, abortSignal });
+    if (found?.statusCode !== 200) return null;
+    // At most 4 MB. Read here, so that the time limit covers Blob and not a slow phone on the other end.
+    const bytes = await new Response(found.stream).arrayBuffer();
+    return { stream: new Response(bytes).body!, contentType: found.blob.contentType };
   },
   async remove(store, pathname) {
     await blob.del(pathname, { ...requireCredentials(store), abortSignal: AbortSignal.timeout(TIMEOUT_MS) });

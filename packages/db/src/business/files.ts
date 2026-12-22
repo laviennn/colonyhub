@@ -50,6 +50,12 @@ function cleanName(name: string, contentType: FileContentType): string {
   return /^\.*$/.test(base) ? `berkas.${EXTENSIONS[contentType]}` : [...base].slice(0, MAX_NAME_LENGTH).join('');
 }
 
+/** The name for a saved copy. Its extension says what the content is, whatever the uploader typed. */
+export function downloadName(file: Pick<StoredFileRecord, 'originalName' | 'contentType'>): string {
+  const stem = file.originalName.replace(/[. ]+$/, '').replace(/\.[a-z][a-z0-9]{0,4}$/i, '') || 'berkas';
+  return `${stem}.${EXTENSIONS[file.contentType as FileContentType] ?? 'bin'}`;
+}
+
 export type RegisterFileInput = {
   operationId: string;
   store: StoreKind;
@@ -155,8 +161,10 @@ export function canReadFile(user: UserRecord, file: StoredFileRecord): boolean {
 
 /**
  * Removes the files that have had no owner for 24 hours. The row is marked as deleted first, so nobody
- * can read or attach it any more, then the object goes, then the row. Whatever breaks in between, the
- * marked row still holds the pathname and the next run finishes the work.
+ * can read or attach it any more. Then, in one transaction per file, the row is deleted and the object
+ * removed. The row goes first, so a record that still points at the file stops the removal before the
+ * object is touched. When the object cannot be removed, the marked row comes back with its pathname and
+ * the next run tries again.
  */
 export async function removeExpiredFiles(
   now: Date,
@@ -177,9 +185,12 @@ export async function removeExpiredFiles(
   let [removed, failed] = [0, 0];
   for (const file of marked) {
     try {
-      await store.remove(file.store, file.pathname);
-      const gone = await db.delete(storedFiles).where(eq(storedFiles.id, file.id)).returning({ id: storedFiles.id });
-      removed += gone.length;
+      removed += await db.transaction(async (tx) => {
+        const gone = await tx.delete(storedFiles).where(eq(storedFiles.id, file.id)).returning({ id: storedFiles.id });
+        // No row means that another run has just removed this file.
+        if (gone.length > 0) await store.remove(file.store, file.pathname);
+        return gone.length;
+      });
     } catch (error) {
       failed += 1;
       const name = error instanceof Error ? error.name : 'unknown';

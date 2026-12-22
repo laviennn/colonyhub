@@ -43,7 +43,6 @@ describe.skipIf(!databaseUrl)('file routes', () => {
     vi.stubEnv('COLONYHUB_FILES_DIR', path.join(dir, 'files'));
     vi.stubEnv('DATABASE_URL', databaseUrl);
     vi.stubEnv('BUSINESS_SUITE_ENABLED', '1');
-    for (const name of ['VERCEL', 'BLOB_PRIVATE_READ_WRITE_TOKEN', 'BLOB_PUBLIC_READ_WRITE_TOKEN']) vi.stubEnv(name, '');
     session.token = undefined;
   });
   afterEach(() => {
@@ -277,6 +276,22 @@ describe.skipIf(!databaseUrl)('file routes', () => {
           `filename*=UTF-8''struk%20%22makan%22%3B%20siang%3B%20filename%3Dx.html%20%C3%A9.pdf`,
       });
       expect(Buffer.from(await response.arrayBuffer()).equals(PDF)).toBe(true);
+    });
+
+    it.each([
+      ['nota.html', PDF, 'nota.pdf'],
+      ['struk.exe', JPEG, 'struk.jpg'],
+      ['struk.JPEG', JPEG, 'struk.jpg'],
+      ['nota v1.2', PDF, 'nota v1.2.pdf'],
+      ['IMG_0001', JPEG, 'IMG_0001.jpg'],
+      ['.html', PDF, 'berkas.pdf'],
+      ['nota.pdf.', PDF, 'nota.pdf'],
+    ])('offers %s for saving with the extension of its content', async (name, content, expected) => {
+      await signIn({ finance: { create: true } });
+      const response = await read(await uploaded('pengeluaran', content, { name }));
+      expect(response.headers.get('content-disposition')).toBe(
+        `inline; filename="${expected}"; filename*=UTF-8''${encodeURIComponent(expected)}`,
+      );
     });
 
     it('answers 404 for an unknown id and for an object that is gone', async () => {

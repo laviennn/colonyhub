@@ -52,8 +52,9 @@ export function FileUpload({
 
   const send = async (attempt: Attempt) => {
     setState({ step: 'busy', message: 'Mengunggah berkas…' });
+    let response: Response;
     try {
-      const response = await fetch(`/api/business/files/upload/${purpose}`, {
+      response = await fetch(`/api/business/files/upload/${purpose}`, {
         method: 'POST',
         headers: {
           'Content-Type': attempt.file.type,
@@ -63,24 +64,25 @@ export function FileUpload({
         body: attempt.file,
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-      const answer = await response.json().catch(() => null);
-      if (response.ok && answer?.ok) {
-        setSaved(answer.value);
-        setState({ step: 'idle' });
-        onUploaded?.(answer.value);
-        return;
-      }
-      const canRetry = response.status >= 500 || response.status === 429;
-      setState({
+    } catch {
+      const message = `Koneksi terputus. ${attempt.file.name} belum tersimpan.`;
+      return setState({ step: 'error', message, retry: attempt });
+    }
+    const answer = await response.json().catch(() => null);
+    if (!response.ok || !answer?.ok) {
+      const canRetry = response.ok || response.status >= 500 || response.status === 429;
+      return setState({
         step: 'error',
         message:
           (answer?.error ?? 'Berkas belum tersimpan. Coba lagi.') +
           (answer?.correlationId ? ` Kode: ${answer.correlationId}` : ''),
         retry: canRetry ? attempt : undefined,
       });
-    } catch {
-      setState({ step: 'error', message: `Koneksi terputus. ${attempt.file.name} belum tersimpan.`, retry: attempt });
     }
+    setSaved(answer.value);
+    setState({ step: 'idle' });
+    // Last and outside any catch: the file is saved, so an error in the form is the form's own.
+    onUploaded?.(answer.value);
   };
 
   const choose = async (chosen: File) => {

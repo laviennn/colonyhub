@@ -15,11 +15,6 @@ let dir: string;
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'colonyhub-files-'));
   vi.stubEnv('COLONYHUB_FILES_DIR', path.join(dir, 'files'));
-  for (const name of ['VERCEL', 'BLOB_READ_WRITE_TOKEN', 'BLOB_STORE_ID']) vi.stubEnv(name, '');
-  for (const store of ['PRIVATE', 'PUBLIC']) {
-    vi.stubEnv(`BLOB_${store}_READ_WRITE_TOKEN`, '');
-    vi.stubEnv(`BLOB_${store}_STORE_ID`, '');
-  }
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -135,12 +130,17 @@ describe('Vercel Blob', () => {
   });
 
   it('reads from the right store, and null means the object is gone', async () => {
-    const stream = new Response('isi').body;
-    blob.get.mockResolvedValue({ statusCode: 200, stream, blob: { contentType: 'image/jpeg' } });
-    expect(await getFileStore().read(PATHNAME)).toEqual({ stream, contentType: 'image/jpeg' });
-    expect(blob.get).toHaveBeenLastCalledWith(PATHNAME, { access: 'private', token: 'token-privat' });
+    blob.get.mockImplementation(async () => ({
+      statusCode: 200,
+      stream: new Response(BYTES).body,
+      blob: { contentType: 'image/jpeg' },
+    }));
+    const found = await getFileStore().read(PATHNAME);
+    expect(found?.contentType).toBe('image/jpeg');
+    expect(await contentOf(found?.stream)).toEqual(BYTES);
+    expect(blob.get.mock.lastCall![1]).toMatchObject({ access: 'private', token: 'token-privat' });
     await getFileStore().read(PATHNAME, 'public');
-    expect(blob.get).toHaveBeenLastCalledWith(PATHNAME, { access: 'public', token: 'token-publik' });
+    expect(blob.get.mock.lastCall![1]).toMatchObject({ access: 'public', token: 'token-publik' });
     blob.get.mockResolvedValue(null);
     expect(await getFileStore().read(PATHNAME)).toBeNull();
   });
