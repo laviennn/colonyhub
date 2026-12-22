@@ -16,6 +16,7 @@ import {
   type MutationFailure,
   type UserRecord,
 } from '@colonyhub/db';
+import { FileStoreUnavailableError } from '@/lib/file-store';
 import { isSameOriginMutation, readBodyBytes, readJsonBody } from '@/lib/request-guard';
 import { requireApiUser } from '@/lib/session';
 
@@ -54,9 +55,20 @@ export type RouteHandler = (request: Request, context: { params: Promise<RoutePa
 type BusinessRouteOptions<S extends z.ZodTypeAny> = (
   | Access
   | { authorize: (input: { params: RouteParams }) => Promise<Access | null> }
+  | {
+      /** What the audit calls the record when someone is refused. */
+      recordType: string;
+      /**
+       * For reading a record that says itself who may see it, instead of one permission for the route.
+       * Null means it does not exist. route-coverage.test.ts lists the routes that may use this.
+       */
+      allow: (input: { params: RouteParams; user: UserRecord }) => Promise<boolean | null>;
+    }
 ) & {
   also?: Access[];
+  /** Without a schema the handler gets the raw body in `request`, for example an uploaded file. */
   schema?: S;
+  /** The body is never read any further than this, whatever its Content-Length says. */
   maxBytes?: number;
   /** Params called `id` or ending in `Id` that are not uuids. All others get a 404 unless they are one. */
   textParams?: readonly string[];
@@ -93,6 +105,9 @@ export function businessRoute<S extends z.ZodTypeAny = z.ZodUndefined>(
       if (error instanceof BusinessStoreUnavailableError) {
         return refuse(503, 'database_required', 'Butuh database. Bagian ini belum terhubung ke PostgreSQL.');
       }
+      if (error instanceof FileStoreUnavailableError) {
+        return refuse(503, 'file_store_required', 'Penyimpanan berkas belum disiapkan. Hubungi superadmin.');
+      }
       logFailure(request, correlationId, error);
       return refuse(500, 'unexpected', 'Terjadi galat di server. Coba lagi, atau sebutkan kode ini saat melapor.', {
         correlationId,
@@ -125,13 +140,19 @@ async function guardAndHandle<S extends z.ZodTypeAny>(
   );
   if (malformed) return refuse(404, 'not_found', 'Data tidak ditemukan.');
 
-  const access = 'authorize' in options ? await options.authorize({ params }) : options;
-  if (!access) return refuse(404, 'not_found', 'Data tidak ditemukan.');
-  const missing = [access, ...(options.also ?? [])].filter(
-    ({ menu, action }) => !hasMenuPermission(user, menu, action),
-  );
-  if (missing.length > 0) {
-    await recordDenied(actor, missing, params);
+  const required = [...(options.also ?? [])];
+  let isAllowed: boolean | null = true;
+  if ('allow' in options) {
+    isAllowed = await options.allow({ params, user });
+  } else {
+    const access = 'authorize' in options ? await options.authorize({ params }) : options;
+    if (access) required.unshift(access);
+    else isAllowed = null;
+  }
+  if (isAllowed === null) return refuse(404, 'not_found', 'Data tidak ditemukan.');
+  const missing = required.filter(({ menu, action }) => !hasMenuPermission(user, menu, action));
+  if (!isAllowed || missing.length > 0) {
+    await recordDenied(actor, 'allow' in options ? options.recordType : missing[0]!.menu, missing, params);
     return refuse(403, 'forbidden', 'Peran Anda belum punya izin untuk ini.');
   }
 
@@ -239,7 +260,12 @@ function toResponse(result: BusinessResult): Response {
   }
 }
 
-async function recordDenied(actor: Actor, missing: Access[], params: RouteParams): Promise<void> {
+async function recordDenied(
+  actor: Actor,
+  entityType: string,
+  missing: Access[],
+  params: RouteParams,
+): Promise<void> {
   if (!hasDatabaseUrl()) return;
   // Enough to see that someone keeps trying, without letting them fill the table.
   const budget = await consumeRateLimit(`business-denied:${actor.userId}`, AUDITED_DENIALS_PER_MINUTE, 60);
@@ -248,7 +274,7 @@ async function recordDenied(actor: Actor, missing: Access[], params: RouteParams
     writeAudit(tx, {
       actor,
       action: 'access.denied',
-      entityType: missing[0]!.menu,
+      entityType,
       // A text param can hold anything, so only a real id is kept.
       entityId: params.id && isUuid(params.id) ? params.id : null,
       fields: missing.map(({ menu, action }) => `${menu}:${action}`),

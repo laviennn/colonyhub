@@ -11,6 +11,8 @@ import { describe, expect, it } from 'vitest';
  * A folder counts as business unless it is listed here, so a new one cannot be forgotten.
  */
 const CORE_API = ['account', 'articles', 'auth', 'cron', 'roles', 'settings', 'site-settings', 'tracking', 'users'];
+/** Reads whose permission depends on the record, so they may use `allow` instead of a menu and action. */
+const RECORD_ROUTES = ['api/business/files/[id]/route.ts'];
 const CORE_PAGES = ['', 'account', 'articles', 'changelog', 'login', 'settings', 'site-settings', 'tracking'];
 
 const APP_DIR = fileURLToPath(new URL('../../app', import.meta.url));
@@ -135,12 +137,16 @@ function checkFile(file: string, source: string): Problem[] {
     return node !== undefined && ts.isArrayLiteralExpression(node) && node.elements.every(isPair);
   };
 
-  const isGuarded = (expression: ts.Expression | undefined) => {
+  const isGuarded = (name: string, expression: ts.Expression | undefined) => {
     if (!guardImported || !expression || !ts.isCallExpression(expression)) return false;
     if (!ts.isIdentifier(expression.expression) || expression.expression.text !== guard) return false;
     const options = plainProperties(expression.arguments[0]);
     if (!options) return false;
     if (options.has('also') && !isKnownList(options.get('also')!)) return false;
+    if (options.has('allow')) {
+      const isOnlyGuard = !['authorize', 'menu', 'action'].some((option) => options.has(option));
+      return name === 'GET' && RECORD_ROUTES.includes(file) && isOnlyGuard;
+    }
     if (options.has('authorize')) return isRoute && isKnownAuthorize(options.get('authorize'));
     return options.has('menu') && options.has('action');
   };
@@ -149,7 +155,7 @@ function checkFile(file: string, source: string): Problem[] {
   const check = (name: string, expression: ts.Expression | undefined) => {
     if (isRoute ? !HTTP_METHODS.has(name) : name !== 'default' && name !== 'generateMetadata') return;
     exported += 1;
-    if (!isGuarded(expression)) {
+    if (!isGuarded(name, expression)) {
       report(`${name} must be exported as ${guard}(...), with every permission written out in this file`);
     }
   };
@@ -270,6 +276,16 @@ describe('the check itself', () => {
           handler,
         });`),
     ).toEqual([]);
+  });
+
+  it('accepts allow only for reading in the routes listed for it', () => {
+    const source = (method: string, extra = '') =>
+      `${ROUTE}export const ${method} = businessRoute({ recordType: 'file', allow: async () => true, ${extra}handler });`;
+    const listed = 'api/business/files/[id]/route.ts';
+    expect(checkFile(listed, source('GET'))).toEqual([]);
+    expect(checkFile(listed, source('DELETE'))).toHaveLength(1);
+    expect(checkFile(listed, source('GET', "menu: 'finance', action: 'view', "))).toHaveLength(1);
+    expect(checkFile('api/business/contoh/route.ts', source('GET'))).toHaveLength(1);
   });
 
   it.each([

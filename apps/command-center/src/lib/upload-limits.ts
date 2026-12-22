@@ -1,0 +1,15 @@
+/** Shared by the browser and the server. Vercel refuses request bodies above 4.5 MB. */
+export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+export const UPLOAD_TYPES = [...IMAGE_TYPES, 'application/pdf'];
+
+export type UploadPurpose = 'pengeluaran' | 'pembayaran' | 'honor-kol' | 'portofolio';
+
+export type UploadedFile = {
+  id: string;
+  /** The public address. Null for private files, and for the local folder. */
+  url: string | null;
+  originalName: string;
+  contentType: string;
+  byteSize: number;
+};

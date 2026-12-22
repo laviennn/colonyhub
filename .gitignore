@@ -13,3 +13,4 @@ playwright-report/
 test-results/
 *.tsbuildinfo
 .colonyhub-local-data.json
+.colonyhub-files/

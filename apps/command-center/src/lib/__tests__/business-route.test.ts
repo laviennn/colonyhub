@@ -242,6 +242,44 @@ describe('permissions', () => {
   });
 });
 
+describe('allow, for records whose reader depends on the record', () => {
+  let cleanUp: () => void;
+  beforeAll(() => {
+    cleanUp = openLocalStore();
+  });
+  afterAll(() => cleanUp());
+
+  it('asks with the params and the user, and refuses anything but true', async () => {
+    const handler = vi.fn(async () => ({ ok: true as const, value: null }));
+    const allow = vi.fn(async (): Promise<boolean | null> => true);
+    const route = businessRoute({ recordType: 'file', allow, handler });
+    const get = () => route(request(undefined, { method: 'GET' }), context({ id }));
+    const id = crypto.randomUUID();
+
+    expect((await get()).status).toBe(401);
+    expect(allow).not.toHaveBeenCalled();
+
+    const { token, user } = await signInWith({});
+    session.token = token;
+    expect((await get()).status).toBe(503);
+    expect(allow).toHaveBeenCalledWith({ params: { id }, user: expect.objectContaining({ id: user.id }) });
+    allow.mockResolvedValue(false);
+    expect((await get()).status).toBe(403);
+    allow.mockResolvedValue(null);
+    expect((await get()).status).toBe(404);
+
+    // A superadmin gets no way around it.
+    session.token = (await signInWith('superadmin')).token;
+    allow.mockResolvedValue(false);
+    expect((await get()).status).toBe(403);
+
+    allow.mockResolvedValue(true);
+    session.token = (await signInWith({}, { mustChangePassword: true })).token;
+    expect((await get()).status).toBe(403);
+    expect(handler).not.toHaveBeenCalled();
+  });
+});
+
 describe('ids in the address', () => {
   let cleanUp: () => void;
   beforeAll(() => {
