@@ -17,7 +17,7 @@ export function formatRupiah(amount: number): string {
 
 /** Reads a typed amount such as `Rp 1.500.000`. Anything that could mean two amounts gives null. */
 export function parseRupiah(input: string): number | null {
-  const match = /^(?:rp\.?\s*)?(\d{1,3}(?:\.\d{3})+|\d+)$/i.exec(input.trim());
+  const match = /^(?:rp\.?\s*)?([1-9]\d{0,2}(?:\.\d{3})+|\d+)$/i.exec(input.trim());
   if (!match) return null;
   const amount = Number(match[1]!.replaceAll('.', ''));
   return Number.isSafeInteger(amount) ? amount : null;

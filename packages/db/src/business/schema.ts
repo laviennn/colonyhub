@@ -8,6 +8,8 @@ export const businessOperations = pgTable('business_operations', {
   operationId: text('operation_id').primaryKey(),
   actorId: uuid('actor_id').references(() => users.id, { onDelete: 'restrict' }),
   kind: text('kind').notNull(),
+  /** SHA-256 of what was sent, so the same id cannot stand for two different changes. */
+  inputHash: text('input_hash').notNull(),
   entityId: uuid('entity_id'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 });

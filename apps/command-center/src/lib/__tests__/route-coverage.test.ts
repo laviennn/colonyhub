@@ -51,20 +51,107 @@ function checkFile(file: string, source: string): Problem[] {
       ts.isNamedImports(statement.importClause.namedBindings) &&
       statement.importClause.namedBindings.elements.some((item) => item.name.text === guard && !item.propertyName),
   );
+  // Constants of this file by name. A name used twice, or one that can change, is not followed.
+  const constants = new Map<string, ts.Node | null>();
+  const collect = (node: ts.Node): void => {
+    const isConst =
+      ts.isVariableDeclaration(node) &&
+      ts.isVariableDeclarationList(node.parent) &&
+      (node.parent.flags & ts.NodeFlags.BlockScoped) === ts.NodeFlags.Const;
+    if ((ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node)) && node.name && ts.isIdentifier(node.name)) {
+      const value = ts.isFunctionDeclaration(node) ? node : isConst ? (node.initializer ?? null) : null;
+      constants.set(node.name.text, constants.has(node.name.text) ? null : value);
+    }
+    ts.forEachChild(node, collect);
+  };
+  collect(tree);
+
+  /** Drops parentheses and type syntax, and follows a name to its constant. */
+  const resolve = (node: ts.Node | undefined, depth = 0): ts.Node | undefined => {
+    if (!node || depth > 10) return undefined;
+    if (
+      ts.isParenthesizedExpression(node) ||
+      ts.isAsExpression(node) ||
+      ts.isSatisfiesExpression(node) ||
+      ts.isNonNullExpression(node)
+    ) {
+      return resolve(node.expression, depth + 1);
+    }
+    if (ts.isIdentifier(node)) return resolve(constants.get(node.text) ?? undefined, depth + 1);
+    return node;
+  };
+  /** The options written out by name, or undefined if a spread or computed name could change them. */
+  const plainProperties = (node: ts.Node | undefined) => {
+    if (!node || !ts.isObjectLiteralExpression(node)) return undefined;
+    const entries = new Map<string, ts.ObjectLiteralElementLike>();
+    for (const property of node.properties) {
+      if (!property.name || !(ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))) return undefined;
+      if (entries.has(property.name.text)) return undefined;
+      entries.set(property.name.text, property);
+    }
+    return entries;
+  };
+  const valueOf = (property: ts.ObjectLiteralElementLike | undefined) =>
+    property && ts.isPropertyAssignment(property)
+      ? property.initializer
+      : property && ts.isShorthandPropertyAssignment(property)
+        ? property.name
+        : property;
+  const isPair = (node: ts.Node | undefined) => {
+    const properties = plainProperties(resolve(node));
+    return Boolean(properties?.has('menu') && properties.has('action'));
+  };
+  /** True when every permission this expression can give is written in this file; checkPair reads those. */
+  const isKnownAccess = (expression: ts.Node | undefined, depth = 0): boolean => {
+    const node = resolve(expression);
+    if (!node || depth > 10) return false;
+    if (node.kind === ts.SyntaxKind.NullKeyword || isPair(node)) return true;
+    if (ts.isConditionalExpression(node)) {
+      return isKnownAccess(node.whenTrue, depth + 1) && isKnownAccess(node.whenFalse, depth + 1);
+    }
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken) {
+      return isKnownAccess(node.left, depth + 1) && isKnownAccess(node.right, depth + 1);
+    }
+    if (ts.isElementAccessExpression(node) || ts.isPropertyAccessExpression(node)) {
+      const entries = plainProperties(resolve(node.expression));
+      return Boolean(entries?.size) && [...entries!.values()].every((entry) => isKnownAccess(valueOf(entry), depth + 1));
+    }
+    return false;
+  };
+  const isKnownAuthorize = (property: ts.ObjectLiteralElementLike | undefined) => {
+    const node = resolve(valueOf(property));
+    if (!node || !ts.isFunctionLike(node) || !('body' in node) || !node.body) return false;
+    if (!ts.isBlock(node.body)) return isKnownAccess(node.body);
+    const answers: (ts.Expression | undefined)[] = [];
+    const findReturns = (child: ts.Node): void => {
+      if (ts.isReturnStatement(child)) answers.push(child.expression);
+      else if (!ts.isFunctionLike(child)) ts.forEachChild(child, findReturns);
+    };
+    ts.forEachChild(node.body, findReturns);
+    return answers.length > 0 && answers.every((answer) => isKnownAccess(answer));
+  };
+  const isKnownList = (property: ts.ObjectLiteralElementLike) => {
+    const node = resolve(valueOf(property));
+    return node !== undefined && ts.isArrayLiteralExpression(node) && node.elements.every(isPair);
+  };
+
   const isGuarded = (expression: ts.Expression | undefined) => {
     if (!guardImported || !expression || !ts.isCallExpression(expression)) return false;
     if (!ts.isIdentifier(expression.expression) || expression.expression.text !== guard) return false;
-    const options = expression.arguments[0];
-    if (!options || !ts.isObjectLiteralExpression(options)) return false;
-    const names = options.properties.map((property) => property.name?.getText(tree));
-    return (names.includes('menu') && names.includes('action')) || (isRoute && names.includes('authorize'));
+    const options = plainProperties(expression.arguments[0]);
+    if (!options) return false;
+    if (options.has('also') && !isKnownList(options.get('also')!)) return false;
+    if (options.has('authorize')) return isRoute && isKnownAuthorize(options.get('authorize'));
+    return options.has('menu') && options.has('action');
   };
 
   let exported = 0;
   const check = (name: string, expression: ts.Expression | undefined) => {
     if (isRoute ? !HTTP_METHODS.has(name) : name !== 'default' && name !== 'generateMetadata') return;
     exported += 1;
-    if (!isGuarded(expression)) report(`${name} must be exported as ${guard}(...)`);
+    if (!isGuarded(expression)) {
+      report(`${name} must be exported as ${guard}(...), with every permission written out in this file`);
+    }
   };
   for (const statement of tree.statements) {
     const modifiers = ts.canHaveModifiers(statement) ? (ts.getModifiers(statement) ?? []) : [];
@@ -78,9 +165,13 @@ function checkFile(file: string, source: string): Problem[] {
         report('export * can hide a handler');
       }
     } else if (ts.isVariableStatement(statement) && has(ts.SyntaxKind.ExportKeyword)) {
+      const isConst = (statement.declarationList.flags & ts.NodeFlags.BlockScoped) === ts.NodeFlags.Const;
       for (const declaration of statement.declarationList.declarations) {
-        if (ts.isIdentifier(declaration.name)) check(declaration.name.text, declaration.initializer);
-        else report('write each export by its own name');
+        if (ts.isIdentifier(declaration.name)) {
+          check(declaration.name.text, isConst ? declaration.initializer : undefined);
+        } else {
+          report('write each export by its own name');
+        }
       }
     } else if (
       (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) &&
@@ -159,6 +250,28 @@ describe('the check itself', () => {
     ).toEqual([]);
   });
 
+  it('accepts an authorize whose every answer is written in the file', () => {
+    expect(
+      route(`${ROUTE}
+        const KINDS = { artikel: { menu: 'insights', action: 'publish' }, pelacak: { menu: 'tracking', action: 'edit' } } as const satisfies Record<string, Access>;
+        const ALSO: Access[] = [{ menu: 'settings', action: 'delete' }];
+        async function authorize({ params }) {
+          const link = await findLink(params.id);
+          if (!link) return null;
+          const access = KINDS[link.kind];
+          return access ?? null;
+        }
+        export const POST = businessRoute({ authorize, also: ALSO, handler });
+        export const DELETE = businessRoute({
+          async authorize({ params }) {
+            const items = (await list()).filter((item) => { return item.open; });
+            return items.length > 0 ? KINDS.artikel : null;
+          },
+          handler,
+        });`),
+    ).toEqual([]);
+  });
+
   it.each([
     ['a function', 'export async function GET() {}'],
     ['a function next to a guarded one', `${ROUTE}export const GET = businessRoute({ menu: 'insights', action: 'view' });\nexport function DELETE() {}`],
@@ -180,6 +293,19 @@ describe('the check itself', () => {
     ['an unknown pair in also', `${ROUTE}export const GET = businessRoute({ menu: 'insights', action: 'view', also: [{ menu: 'uang', action: 'view' }], handler });`],
     ['an unknown pair in can', `${ROUTE}export const GET = businessRoute({ menu: 'insights', action: 'view', handler: async ({ can }) => can('uang', 'view') });`],
     ['a computed menu', `${ROUTE}export const GET = businessRoute({ menu: MENU, action: 'view', handler });`],
+    ['a spread that can replace the permission', `${ROUTE}export const GET = businessRoute({ menu: 'insights', action: 'view', ...other });`],
+    ['a computed option', `${ROUTE}export const GET = businessRoute({ menu: 'insights', action: 'view', ['menu']: other });`],
+    ['a handler that can be replaced', `${ROUTE}export let GET = businessRoute({ menu: 'insights', action: 'view', handler });\nGET = open;`],
+    ['an authorize from another file', `${ROUTE}import { pick } from './pick';\nexport const GET = businessRoute({ authorize: pick, handler });`],
+    ['an authorize by the same name from another file', `${ROUTE}import { authorize } from './pick';\nexport const GET = businessRoute({ authorize, handler });`],
+    ['an authorize made by a function', `${ROUTE}export const GET = businessRoute({ authorize: makeAuthorize('insights'), handler });`],
+    ['an authorize that passes on an unknown answer', `${ROUTE}import { pick } from './pick';\nexport const GET = businessRoute({ authorize: async ({ params }) => pick(params.id), handler });`],
+    ['an authorize that uses a list from another file', `${ROUTE}import { KINDS } from './kinds';\nexport const GET = businessRoute({ authorize: async ({ params }) => KINDS[params.kind] ?? null, handler });`],
+    ['an authorize list with an imported entry', `${ROUTE}import { REPORT } from './kinds';\nconst KINDS = { artikel: { menu: 'insights', action: 'view' }, laporan: REPORT };\nexport const GET = businessRoute({ authorize: async ({ params }) => KINDS[params.kind], handler });`],
+    ['an authorize with one unknown branch', `${ROUTE}export const GET = businessRoute({ authorize: async ({ params }) => { if (params.kind === 'x') return other; return { menu: 'insights', action: 'view' }; }, handler });`],
+    ['an authorize answer with a spread', `${ROUTE}export const GET = businessRoute({ authorize: async () => ({ menu: 'insights', action: 'view', ...other }), handler });`],
+    ['an also from another file', `${ROUTE}import { ALSO } from './also';\nexport const GET = businessRoute({ menu: 'insights', action: 'view', also: ALSO, handler });`],
+    ['an also with an imported entry', `${ROUTE}export const GET = businessRoute({ menu: 'insights', action: 'view', also: [EXTRA], handler });`],
   ])('rejects a route with %s', (_name, source) => {
     expect(route(source).length).toBeGreaterThan(0);
   });
@@ -190,6 +316,7 @@ describe('the check itself', () => {
     ['a page from another file', "export { default } from './view';"],
     ['the wrong guard', `${ROUTE}export default businessRoute({ menu: 'insights', action: 'view' });`],
     ['metadata read before the guard', `${PAGE}export async function generateMetadata() {}\nexport default businessPage({ menu: 'insights', action: 'view' }, render);`],
+    ['a spread that can replace the permission', `${PAGE}export default businessPage({ menu: 'insights', action: 'view', ...other }, render);`],
     ['an unknown menu', `${PAGE}export default businessPage({ menu: 'uang', action: 'view' }, render);`],
     ['authorize instead of a permission', `${PAGE}export default businessPage({ authorize }, render);`],
   ])('rejects a page with %s', (_name, source) => {

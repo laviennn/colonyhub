@@ -242,6 +242,50 @@ describe('permissions', () => {
   });
 });
 
+describe('ids in the address', () => {
+  let cleanUp: () => void;
+  beforeAll(() => {
+    cleanUp = openLocalStore();
+  });
+  afterAll(() => cleanUp());
+
+  const handler = vi.fn(async () => ({ ok: true as const, value: null }));
+  const authorize = vi.fn(async () => ({ menu: 'insights', action: 'view' as const }));
+  const get = () => request(undefined, { method: 'GET' });
+  const id = crypto.randomUUID();
+
+  it('answers 404 for anything but a uuid, after the session and before the record is looked up', async () => {
+    const route = businessRoute({ authorize, handler });
+    const bad: Record<string, string>[] = [
+      { id: '7' },
+      { id: '' },
+      { id: `${id}x` },
+      { id: "' OR 1=1" },
+      { id, recordId: 'x' },
+      { recordId: 'undefined' },
+    ];
+    for (const params of bad) expect((await route(get(), context(params))).status).toBe(401);
+    session.token = (await signInWith({})).token;
+    for (const params of bad) {
+      const response = await route(get(), context(params));
+      expect(response.status, JSON.stringify(params)).toBe(404);
+      expect((await response.json()).code).toBe('not_found');
+    }
+    expect(authorize).not.toHaveBeenCalled();
+    expect((await route(get(), context({ id, recordId: id.toUpperCase() }))).status).toBe(403);
+  });
+
+  it('leaves other params alone, and the ones a route lists as text', async () => {
+    session.token = (await signInWith({ insights: { view: true } })).token;
+    const PASSED = 503;
+    const route = businessRoute({ authorize, handler });
+    expect((await route(get(), context({ purpose: 'bukti', grid: 'x', idea: 'y' }))).status).toBe(PASSED);
+    const withText = businessRoute({ authorize, handler, textParams: ['providerId'] });
+    expect((await withText(get(), context({ id, providerId: 'abc' }))).status).toBe(PASSED);
+    expect((await withText(get(), context({ id: 'abc', providerId: 'abc' }))).status).toBe(404);
+  });
+});
+
 describe.skipIf(!databaseUrl)('with Postgres', () => {
   beforeEach(async () => {
     await resetBusinessTestDatabase(databaseUrl);
@@ -254,6 +298,7 @@ describe.skipIf(!databaseUrl)('with Postgres', () => {
   it('hands the handler the parsed input, the params, the user and an actor for the audit', async () => {
     const signedIn = await signInWith({ insights: { edit: true } });
     session.token = signedIn.token;
+    const id = crypto.randomUUID();
     const route = businessRoute({
       menu: 'insights',
       action: 'edit',
@@ -269,14 +314,14 @@ describe.skipIf(!databaseUrl)('with Postgres', () => {
         },
       }),
     });
-    const response = await route(request({ name: ' Contoh ', lain: 1 }), context({ id: '7' }));
+    const response = await route(request({ name: ' Contoh ', lain: 1 }), context({ id }));
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('private, no-store');
     const { ok, value } = await response.json();
     expect(ok).toBe(true);
     expect(value).toEqual({
       input: { name: 'Contoh' },
-      params: { id: '7' },
+      params: { id },
       userId: signedIn.user.id,
       actor: { userId: signedIn.user.id, label: signedIn.user.email, correlationId: expect.any(String) },
       can: [true, false],
@@ -365,6 +410,7 @@ describe.skipIf(!databaseUrl)('with Postgres', () => {
         { menu: 'settings', action: 'delete' },
       ],
       schema,
+      textParams: ['id'],
       handler,
     });
     const id = crypto.randomUUID();
@@ -384,6 +430,35 @@ describe.skipIf(!databaseUrl)('with Postgres', () => {
         fields: ['tracking:edit', 'settings:delete'],
       });
       expect(row.correlationId).toMatch(/^[0-9a-f-]{36}$/);
+    }
+  });
+
+  it('audits only the first five refusals of a person in a minute, and keeps refusing', async () => {
+    const route = businessRoute({ menu: 'insights', action: 'view', handler: async () => ({ ok: true, value: null }) });
+    const denied = async (userId: string) =>
+      (await getPostgresDb().select().from(businessAudit)).filter(
+        (row) => row.result === 'denied' && row.actorId === userId,
+      ).length;
+    const attempt = async () => (await route(request(undefined, { method: 'GET' }), context())).status;
+    const people = [await signInWith({}), await signInWith({})];
+    const minute = 60_000;
+    vi.useFakeTimers({ now: Date.now() - (Date.now() % minute), toFake: ['Date'] });
+    try {
+      session.token = people[0]!.token;
+      const statuses = await Promise.all(Array.from({ length: 12 }, attempt));
+      expect(statuses).toEqual(Array(12).fill(403));
+      expect(await denied(people[0]!.user.id)).toBe(5);
+
+      session.token = people[1]!.token;
+      expect(await attempt()).toBe(403);
+      expect(await denied(people[1]!.user.id)).toBe(1);
+
+      vi.setSystemTime(Date.now() + minute);
+      session.token = people[0]!.token;
+      expect(await attempt()).toBe(403);
+      expect(await denied(people[0]!.user.id)).toBe(6);
+    } finally {
+      vi.useRealTimers();
     }
   });
 

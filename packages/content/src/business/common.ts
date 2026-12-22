@@ -58,8 +58,8 @@ export function periodRange(period: Period): { start: IsoDate; end: IsoDate } {
 /** That day of the month, or the last day when the month is shorter. */
 export function clampDay(period: Period, day: number): IsoDate {
   assertPeriod(period);
-  const clamped = Math.min(Math.max(day, 1), daysInMonth(period));
-  return `${period}-${String(clamped).padStart(2, '0')}`;
+  if (!Number.isInteger(day) || day < 1) throw new RangeError('Expected a day of the month from 1.');
+  return `${period}-${String(Math.min(day, daysInMonth(period))).padStart(2, '0')}`;
 }
 
 /** The last millisecond of that day in Jakarta. */

@@ -46,6 +46,12 @@ describe('business dates', () => {
     expect(periodRange('2026-12')).toEqual({ start: '2026-12-01', end: '2026-12-31' });
   });
 
+  it('refuses a day that is not a whole number from 1', () => {
+    for (const bad of [1.5, 0, -1, 30.5, Number.NaN, Infinity]) {
+      expect(() => clampDay('2027-02', bad), String(bad)).toThrow(RangeError);
+    }
+  });
+
   it('ends a day at midnight in Jakarta', () => {
     const end = endOfDayJakarta('2027-01-31');
     expect(end.toISOString()).toBe('2027-01-31T16:59:59.999Z');
@@ -146,7 +152,8 @@ describe('rupiah', () => {
     expect(parseRupiah('1500000')).toBe(1_500_000);
     expect(parseRupiah(' rp1.500 ')).toBe(1_500);
     expect(parseRupiah('0')).toBe(0);
-    for (const bad of ['1.500,50', '1,500,000', '1.5', '-1', '1,5 juta', '', 'Rp', '1.5000', '1500.000', '1e6', '9'.repeat(20)]) {
+    expect(parseRupiah('100.000')).toBe(100_000);
+    for (const bad of ['0.500', '00.500', '012.500', '0.000', 'Rp0.500', '1.500,50', '1,500,000', '1.5', '-1', '1,5 juta', '', 'Rp', '1.5000', '1500.000', '1e6', '9'.repeat(20)]) {
       expect(parseRupiah(bad), bad).toBeNull();
     }
   });

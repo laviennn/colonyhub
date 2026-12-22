@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS "business_operations" (
   "operation_id" text PRIMARY KEY,
   "actor_id" uuid REFERENCES "users"("id") ON DELETE RESTRICT,
   "kind" text NOT NULL,
+  "input_hash" text NOT NULL,
   "entity_id" uuid,
   "created_at" timestamptz NOT NULL DEFAULT now()
 );

@@ -32,6 +32,7 @@ it('needs a database', async () => {
       actor: actorFor(null),
       operationId: 'tanpa-database',
       kind: 'contoh.buat',
+      input: {},
       run: async () => ({ entityId: crypto.randomUUID() }),
       load: async () => null,
     });
@@ -90,7 +91,7 @@ describe.skipIf(!databaseUrl)('runMutation', () => {
 
   async function loadFile(tx: BusinessTx, entityId: string) {
     const [row] = await tx.select().from(storedFiles).where(eq(storedFiles.id, entityId));
-    return { id: row!.id, name: row!.originalName };
+    return row ? { id: row.id, name: row.originalName } : null;
   }
 
   const create = (overrides: Partial<Parameters<typeof runMutation>[0]> & { actor?: Actor } = {}) => {
@@ -99,6 +100,7 @@ describe.skipIf(!databaseUrl)('runMutation', () => {
       actor,
       operationId: 'operasi-0001',
       kind: 'contoh.buat',
+      input: { id: null, name: 'contoh.png' },
       run: (tx) => insertFile(tx, actor, 'contoh.png'),
       load: loadFile,
       ...overrides,
@@ -151,6 +153,7 @@ describe.skipIf(!databaseUrl)('runMutation', () => {
         actorId: userId,
         kind: 'contoh.buat',
         entityId: files[0]!.id,
+        inputHash: expect.stringMatching(/^[0-9a-f]{64}$/),
       }),
     ]);
   });
@@ -229,6 +232,89 @@ describe.skipIf(!databaseUrl)('runMutation', () => {
     expect(await create({ actor: actorFor(null, 'klien') })).toMatchObject(reused);
     const { files, audit, operations } = await stored();
     expect([files.length, audit.length, operations.length]).toEqual([1, 1, 1]);
+  });
+
+  it('refuses an operation id that arrives again with another input or target', async () => {
+    const input = { id: 'a', body: { name: 'Contoh', lines: [{ amount: 1, unit: 'social' }, { amount: 2 }], note: null } };
+    const first = await create({ input });
+    expect(first).toMatchObject({ ok: true, replayed: false });
+
+    for (const other of [
+      { ...input, id: 'b' },
+      { ...input, body: { ...input.body, name: 'Contoh lain' } },
+      { ...input, body: { ...input.body, lines: [...input.body.lines].reverse() } },
+      { ...input, body: { ...input.body, lines: [{ amount: '1', unit: 'social' }, { amount: 2 }] } },
+      { id: 'a', body: { name: 'Contoh', lines: input.body.lines } },
+      { ...input, extra: true },
+      [input],
+      null,
+    ]) {
+      expect(await create({ input: other }), JSON.stringify(other)).toMatchObject({
+        ok: false,
+        reason: 'invalid',
+        code: 'operation_reused',
+      });
+    }
+
+    // The same content still replays, whatever the order of its keys or the fields left undefined.
+    const same = {
+      body: { note: null, lines: [{ unit: 'social', amount: 1 }, { amount: 2, unit: undefined }], name: 'Contoh' },
+      id: 'a',
+      extra: undefined,
+    };
+    expect(await create({ input: same })).toEqual({ ...first, replayed: true });
+    const { files, audit, operations } = await stored();
+    expect([files.length, audit.length, operations.length]).toEqual([1, 1, 1]);
+  });
+
+  it('stores one of five different inputs that arrive with the same id at the same moment', async () => {
+    const names = ['a.png', 'b.png', 'c.png', 'd.png', 'e.png'];
+    let runs = 0;
+    const results = await Promise.all(
+      names.map((name) => {
+        const actor = actorFor(userId);
+        return create({
+          actor,
+          input: { name },
+          run: async (tx) => {
+            runs += 1;
+            await waitForBlocked(4);
+            return insertFile(tx, actor, name);
+          },
+        });
+      }),
+    );
+    expect(runs).toBe(1);
+    const winner = results.findIndex((result) => result.ok);
+    expect(results[winner]).toMatchObject({ replayed: false, value: { name: names[winner] } });
+    const refused = results.filter((_, index) => index !== winner);
+    expect(refused.map((result) => !result.ok && result.reason === 'invalid' && result.code)).toEqual(
+      Array(4).fill('operation_reused'),
+    );
+    const { files, audit, operations } = await stored();
+    expect(files.map((file) => file.originalName)).toEqual([names[winner]]);
+    expect([audit.length, operations.length]).toEqual([1, 1]);
+  });
+
+  it('refuses an input it cannot tell apart from another one', async () => {
+    for (const input of [undefined, new Map([['a', 1]]), { total: Number.NaN }, { bytes: new Uint8Array(2) }, { f() {} }]) {
+      await expect(create({ input })).rejects.toThrow(TypeError);
+    }
+    expect(await stored()).toEqual({ files: [], audit: [], operations: [] });
+  });
+
+  it('answers not_found when the record of a replay has been removed since', async () => {
+    const first = await create();
+    if (!first.ok) throw new Error('The first attempt failed.');
+    await getPostgresDb().delete(storedFiles);
+    expect(await create()).toEqual({ ok: false, reason: 'not_found' });
+    expect(await create({ load: async () => undefined })).toEqual({ ok: false, reason: 'not_found' });
+    expect((await stored()).operations).toHaveLength(1);
+  });
+
+  it('stores nothing when load cannot find what run has just written', async () => {
+    await expect(create({ load: async () => null })).rejects.toThrow('contoh.buat');
+    expect(await stored()).toEqual({ files: [], audit: [], operations: [] });
   });
 
   it('refuses a reused id while the first operation is still running', async () => {

@@ -21,6 +21,7 @@ import { requireApiUser } from '@/lib/session';
 
 const DEFAULT_MAX_BYTES = 64 * 1024;
 const MUTATIONS_PER_MINUTE = 60;
+const AUDITED_DENIALS_PER_MINUTE = 5;
 
 export type Access = { menu: MenuKey; action: MenuAction };
 
@@ -57,6 +58,8 @@ type BusinessRouteOptions<S extends z.ZodTypeAny> = (
   also?: Access[];
   schema?: S;
   maxBytes?: number;
+  /** Params called `id` or ending in `Id` that are not uuids. All others get a 404 unless they are one. */
+  textParams?: readonly string[];
   handler: BusinessHandler<S>;
 };
 
@@ -115,6 +118,12 @@ async function guardAndHandle<S extends z.ZodTypeAny>(
   if (isMutation && !isSameOriginMutation(request)) {
     return refuse(403, 'foreign_origin', 'Permintaan dari situs lain ditolak.');
   }
+
+  // Postgres fails on a malformed uuid, and authorize would be the first to ask it.
+  const malformed = Object.entries(params).some(
+    ([name, value]) => /^id$|Id$/.test(name) && !options.textParams?.includes(name) && !isUuid(value),
+  );
+  if (malformed) return refuse(404, 'not_found', 'Data tidak ditemukan.');
 
   const access = 'authorize' in options ? await options.authorize({ params }) : options;
   if (!access) return refuse(404, 'not_found', 'Data tidak ditemukan.');
@@ -232,12 +241,15 @@ function toResponse(result: BusinessResult): Response {
 
 async function recordDenied(actor: Actor, missing: Access[], params: RouteParams): Promise<void> {
   if (!hasDatabaseUrl()) return;
+  // Enough to see that someone keeps trying, without letting them fill the table.
+  const budget = await consumeRateLimit(`business-denied:${actor.userId}`, AUDITED_DENIALS_PER_MINUTE, 60);
+  if (!budget.allowed) return;
   await getBusinessDb().transaction((tx) =>
     writeAudit(tx, {
       actor,
       action: 'access.denied',
       entityType: missing[0]!.menu,
-      // Any text can stand in the address, so only a real id is kept.
+      // A text param can hold anything, so only a real id is kept.
       entityId: params.id && isUuid(params.id) ? params.id : null,
       fields: missing.map(({ menu, action }) => `${menu}:${action}`),
       result: 'denied',
