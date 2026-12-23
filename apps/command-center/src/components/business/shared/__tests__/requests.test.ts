@@ -116,6 +116,18 @@ describe('createSender', () => {
     });
   });
 
+  it('hands on how much is unfinished, and confirms it with a new id', async () => {
+    const send = createSender();
+    const close = { method: 'POST' as const, url: '/api/business/projects/1/close', body: { expectedRevision: 1 } };
+    const openItems = { deliverables: 2, milestones: 1 };
+    fetchMock.mockResolvedValueOnce(json(422, { ok: false, code: 'open_items', error: 'Masih ada', openItems }));
+    expect(await send(close)).toMatchObject({ ok: false, code: 'open_items', openItems });
+    fetchMock.mockResolvedValueOnce(json(422, { ok: false, code: 'x', error: 'Tidak bisa' }));
+    expect(await send({ ...close, body: { ...close.body, confirmOpenItems: openItems } })).not.toHaveProperty('openItems');
+    expect(sent(1)).toMatchObject({ confirmOpenItems: openItems });
+    expect(sent(1).operationId).not.toBe(sent(0).operationId);
+  });
+
   it('survives an answer that is not JSON', async () => {
     fetchMock.mockResolvedValueOnce(new Response('<html>', { status: 502 }));
     expect(await createSender()(save)).toMatchObject({ ok: false, status: 502, code: 'unreadable' });

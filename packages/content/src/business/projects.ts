@@ -53,6 +53,11 @@ export function teamLoadState(active: number, max: number): TeamLoadState {
   return active === max ? 'penuh' : 'longgar';
 }
 
+/** Whether this work has to go to someone else, because the person who has it stopped. */
+export function needsNewAssignee(assignee: TeamStatus | null, work: DeliverableStatus): boolean {
+  return assignee === 'nonaktif' && work !== 'selesai';
+}
+
 /** One project on the board. It never holds an amount. */
 export type ProjectCard = {
   id: string;
@@ -238,8 +243,14 @@ export const PROJECT_MESSAGES = {
   lead_not_found: 'Prospek ini tidak ada pada klien yang dipilih.',
   member_not_found: 'Anggota tim ini tidak ada. Pilih yang lain.',
   member_inactive: 'Anggota tim ini nonaktif. Pilih yang masih aktif.',
+  member_deactivate_separately: 'Nonaktifkan anggota tim lewat tombol Nonaktifkan, bukan lewat formulir ini.',
+  member_deactivated: 'Anggota tim ini sudah nonaktif.',
+  account_not_found: 'Akun ini tidak ada atau nonaktif. Pilih yang lain.',
+  account_taken: 'Akun ini sudah tertaut ke anggota tim lain.',
+  rate_incomplete: 'Isi tarif dan satuannya, atau kosongkan keduanya.',
   review_needs_request: 'Status Review terisi sendiri saat hasilnya dikirim ke klien untuk disetujui.',
   unit_not_in_project: 'Unit ini tidak ada di proyek ini. Pilih yang lain, atau tambahkan dulu ke proyeknya.',
+  unit_in_use: 'Unit ini masih dipakai deliverable di proyek ini. Pindahkan deliverable-nya ke unit lain atau hapus dulu.',
   milestone_completed: 'Milestone ini sudah selesai.',
   milestone_open: 'Milestone ini belum selesai.',
   milestone_locked: 'Milestone yang sudah selesai tidak bisa diubah atau dihapus. Buka lagi dulu.',

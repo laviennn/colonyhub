@@ -319,6 +319,27 @@ describe.skipIf(!databaseUrl)('proposal and client link routes', () => {
       }
     });
 
+    it('shows and takes amounts without finance:view, because whoever writes a proposal needs them', async () => {
+      await as({ proposals: every });
+      const amount = 7_654_321;
+      const priced = draft({
+        lines: [{ ...draft().lines[0]!, amount }],
+        installments: [{ ...draft().installments[0]!, amount }],
+      });
+      const made = await call(list.POST, { body: { input: input({ draft: priced }) } });
+      expect(made.status).toBe(201);
+      const { id } = made.body.value;
+      const change = { expectedRevision: 1, patch: input({ draft: priced }) };
+      const answers = [
+        made.body.value.draftJson,
+        (await call(proposal.PATCH, { id, body: change })).body.value.draftJson,
+        (await call(proposal.GET, { id })).body.value.proposal.draftJson,
+        (await call(send.POST, { id, body: { expectedRevision: 2 } })).body.value.proposal.draftJson,
+        (await call(cancel.POST, { id: (await make()).id, body: { expectedRevision: 1 } })).body.value.draftJson,
+      ];
+      expect(answers.map(({ lines }) => lines[0].amount)).toEqual([amount, amount, amount, amount, 10_000_000]);
+    });
+
     it('lets a role that may only publish proposals handle a proposal link, not a report link', async () => {
       const sent = await makeSent();
       const report = await addReportLink();

@@ -1,4 +1,4 @@
-import { randomUuid } from '@colonyhub/content/business';
+import { randomUuid, type OpenItems } from '@colonyhub/content/business';
 import { SEARCH_HEADER } from '@/lib/search-header';
 
 export type Refusal = {
@@ -10,6 +10,8 @@ export type Refusal = {
   /** Messages by field name, as the form knows them, so without `input.` or `patch.draft.`. `_` is the whole form. */
   issues: Record<string, string>;
   correlationId?: string;
+  /** With `open_items`: what is unfinished, to show and to send back as `confirmOpenItems`. */
+  openItems?: OpenItems;
 };
 export type Answer<T> = { ok: true; value: T } | Refusal;
 
@@ -66,6 +68,7 @@ export async function askBusiness<T>(
       status,
       issues: Object.fromEntries(issues),
       correlationId: answer.correlationId,
+      ...(answer.openItems && { openItems: answer.openItems }),
     });
   } catch {
     return refusal('offline', offline);

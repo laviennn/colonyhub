@@ -3,7 +3,7 @@ import { z } from '@colonyhub/content/business';
 import { BusinessStoreUnavailableError, businessAudit, getPostgresDb, type MutationResult } from '@colonyhub/db';
 import { resetBusinessTestDatabase } from '@colonyhub/db/business/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { businessRoute, refuse, type Access } from '@/lib/business-route';
+import { businessRoute, refuse, type Access, type RouteHandler } from '@/lib/business-route';
 import { signInWith, openLocalStore } from './accounts-fixture';
 
 const databaseUrl = process.env.BUSINESS_TEST_DATABASE_URL ?? '';
@@ -462,6 +462,50 @@ describe.skipIf(!databaseUrl)('with Postgres', () => {
     expect(await send(finance)).toEqual({
       status: 403,
       body: { ok: false, code: 'finance_required', error: 'Butuh izin Finance.' },
+    });
+  });
+
+  describe('money', () => {
+    const stored = { title: 'Tayang', amount: 7_654_321, member: { name: 'Rina', defaultRate: 7_654_321, rateUnit: 'jam' } };
+    const visible = { title: 'Tayang', member: { name: 'Rina' } };
+    const milestone = z.object({ title: z.string(), amount: z.number().nullable().optional() }).strict();
+    const handler = vi.fn(async (): Promise<MutationResult<unknown>> => ({ ok: true, value: stored, replayed: false }));
+    const options = { menu: 'insights', action: 'edit', schema: z.object({ input: milestone }).strict(), handler } as const;
+    const ask = async (route: RouteHandler, input: object) => {
+      const response = await route(request({ input }), context());
+      return { status: response.status, body: await response.json() };
+    };
+    beforeEach(() => handler.mockClear());
+
+    it('leaves every answer unless the user has finance:view, without the route doing anything', async () => {
+      const route = businessRoute(options);
+      session.token = (await signInWith({ insights: { edit: true }, finance: { edit: true } })).token;
+      expect((await ask(route, { title: 'Tayang' })).body).toEqual({ ok: true, value: visible, replayed: false });
+      handler.mockResolvedValueOnce({ ok: true, value: [stored], replayed: true });
+      expect((await ask(route, { title: 'Tayang' })).body).toEqual({ ok: true, value: [visible], replayed: true });
+      session.token = (await signInWith({ insights: { edit: true }, finance: { view: true } })).token;
+      expect((await ask(route, { title: 'Tayang', amount: 1 })).body.value).toEqual(stored);
+    });
+
+    it('is refused in a request before the handler runs, also when it would clear an amount', async () => {
+      const route = businessRoute(options);
+      session.token = (await signInWith({ insights: { edit: true } })).token;
+      for (const amount of [1, null]) {
+        expect(await ask(route, { title: 'Tayang', amount })).toMatchObject({ status: 403, body: { ok: false, code: 'finance_required' } });
+      }
+      expect(handler).not.toHaveBeenCalled();
+      // What the storage finds out later is the same refusal.
+      handler.mockResolvedValueOnce({ ok: false, reason: 'invalid', code: 'finance_required', message: 'Butuh izin Finance.' });
+      expect(await ask(route, { title: 'Tayang' })).toEqual({
+        status: 403,
+        body: { ok: false, code: 'finance_required', error: 'Butuh izin Finance.' },
+      });
+    });
+
+    it('passes both ways where a route says that its amounts are open', async () => {
+      const route = businessRoute({ ...options, openAmounts: true });
+      session.token = (await signInWith({ insights: { edit: true } })).token;
+      expect(await ask(route, { title: 'Tayang', amount: 1 })).toMatchObject({ status: 200, body: { value: stored } });
     });
   });
 

@@ -37,7 +37,7 @@ import {
   type ClientRecord,
 } from './client-lock';
 import { setClientStage } from './leads';
-import { isUsableFilter, LIST_LIMIT, limitedList, type LimitedList } from './lists';
+import { isUsableFilter, LIST_LIMIT, limitedList, matchesText, type LimitedList } from './lists';
 import { milestoneMoneyFields } from './money-access';
 import { firstPeriod, planProject, type ProjectPlan } from './project-plan';
 import {
@@ -101,9 +101,15 @@ const isClosed = ({ status }: ProjectRecord) => (CLOSED_PROJECT_STATUSES as read
  * the nearest date first. Projects that are over come the latest first.
  */
 export async function listProjectBoard(
-  filter: { unit?: UnitSlug; leadMemberId?: string; status?: ProjectStatus | readonly ProjectStatus[] } = {},
+  filter: {
+    unit?: UnitSlug;
+    leadMemberId?: string;
+    status?: ProjectStatus | readonly ProjectStatus[];
+    /** Looked for in the names of the project and its client only: readers may not have `clients:view`. */
+    q?: string;
+  } = {},
 ): Promise<LimitedList<ProjectCard>> {
-  const { unit, leadMemberId, status = OPEN_PROJECT_STATUSES } = filter;
+  const { unit, leadMemberId, status = OPEN_PROJECT_STATUSES, q } = filter;
   if (!isUsableFilter({ ids: [leadMemberId] })) return limitedList<ProjectCard>([]);
   const statuses = typeof status === 'string' ? [status] : [...status];
   const areOver = statuses.every((each) => each === 'selesai' || each === 'batal');
@@ -139,6 +145,7 @@ export async function listProjectBoard(
         inArray(clientProjects.status, statuses),
         unit ? arrayContains(clientProjects.units, [unit]) : undefined,
         leadMemberId ? eq(clientProjects.leadMemberId, leadMemberId) : undefined,
+        matchesText(q, clientProjects.name, clients.name),
       ),
     )
     .orderBy(areOver ? desc(clientProjects.closedOn) : asc(clientProjects.dueOn), asc(clientProjects.name), asc(clientProjects.id))
@@ -343,6 +350,21 @@ export async function createProject(
   });
 }
 
+/** Whether a unit that is not among `next` still has a deliverable. The caller holds the project. */
+async function isUnitInUse(tx: BusinessTx, project: ProjectRecord, next: UnitSlug[]): Promise<boolean> {
+  const [used] = await tx
+    .select({ id: projectDeliverables.id })
+    .from(projectDeliverables)
+    .where(
+      and(
+        eq(projectDeliverables.projectId, project.id),
+        inArray(projectDeliverables.unit, project.units.filter((unit) => !next.includes(unit))),
+      ),
+    )
+    .limit(1);
+  return used !== undefined;
+}
+
 /** Any stage can follow any other, because a card can be put in the wrong place. */
 export async function updateProject(
   id: string,
@@ -366,6 +388,7 @@ export async function updateProject(
       if (project.revision !== expectedRevision) return conflict(project.revision);
       const due = dueOn === undefined ? project.dueOn : dueOn;
       if (due !== null && due < (startOn ?? project.startOn)) return refusal('due_before_start');
+      if (units && (await isUnitInUse(tx, project, units))) return refusal('unit_in_use');
       const refused = leadMemberId && leadMemberId !== project.leadMemberId ? await refuseMember(tx, leadMemberId) : null;
       if (refused) return refused;
       await tx
@@ -685,7 +708,6 @@ export function saveDeliverable(
       input,
       values: { unit, title, status, assigneeId, dueOn, linkUrl, sort },
       prepare: async (tx, { project, stored }) => {
-        // One that is there keeps its unit, also when the project has lost it since.
         if (unit !== stored?.unit && !project.units.includes(unit)) return refusal('unit_not_in_project');
         if (status === 'review' && stored?.status !== 'review') return refusal('review_needs_request');
         const refused = assigneeId && assigneeId !== stored?.assigneeId ? await refuseMember(tx, assigneeId) : null;

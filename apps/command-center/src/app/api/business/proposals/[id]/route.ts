@@ -6,6 +6,7 @@ import { PROPOSAL_MAX_BYTES } from '@/lib/upload-limits';
 export const GET = businessRoute({
   menu: 'proposals',
   action: 'view',
+  openAmounts: true,
   handler: async ({ params }) => {
     const detail = await getProposal(params.id!);
     return detail ? { ok: true, value: detail } : { ok: false, reason: 'not_found' };
@@ -16,6 +17,7 @@ export const GET = businessRoute({
 export const PATCH = businessRoute({
   menu: 'proposals',
   action: 'edit',
+  openAmounts: true,
   schema: changeBody(proposalInputSchema),
   maxBytes: PROPOSAL_MAX_BYTES,
   handler: async ({ params, input, actor }) =>
