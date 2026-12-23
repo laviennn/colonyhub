@@ -193,6 +193,12 @@ export async function listPublishedWork(locale: Locale): Promise<PublicWorkItem[
   return rows.map((row) => publicItem(row, workBody(row)!.published!, locale));
 }
 
+/** For the menu, which has no Work link until there is work. */
+export async function hasPublishedWork(): Promise<boolean> {
+  const rows = await getBusinessDb().select({ id: projects.id }).from(projects).where(isPublished).limit(1);
+  return rows.length > 0;
+}
+
 export async function getPublishedWork(locale: Locale, slug: string): Promise<PublicWorkDetail | null> {
   const [row] = await getBusinessDb().select().from(projects).where(and(eq(projects.slug, slug), isPublished));
   if (!row) return null;
@@ -205,7 +211,6 @@ export async function getPublishedWork(locale: Locale, slug: string): Promise<Pu
     execution,
     outcomes: outcomes.map(({ text, source }) => ({ text, source })),
     gallery: work.gallery.map((image) => publicImage(image, locale)),
-    updatedAt: row.updatedAt.toISOString(),
   };
 }
 
@@ -526,7 +531,8 @@ export async function publishPortfolio(
           bodyJson: { draft: body.draft, published } satisfies WorkBody,
           status: 'published',
           permissionsApproved: true,
-          publishedAt: work.publishedAt ?? now,
+          // Of this version, for the site map and the order on the site.
+          publishedAt: now,
           withdrawnAt: null,
           withdrawReason: null,
           revision: work.revision + 1,

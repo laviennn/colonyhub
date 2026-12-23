@@ -8,7 +8,8 @@
     "./styles/tokens.css": "./src/styles/tokens.css",
     "./styles/base.css": "./src/styles/base.css",
     "./styles/homepage.css": "./src/styles/homepage.css",
-    "./styles/pages.css": "./src/styles/pages.css"
+    "./styles/pages.css": "./src/styles/pages.css",
+    "./styles/work.css": "./src/styles/work.css"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

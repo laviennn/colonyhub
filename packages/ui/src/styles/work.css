@@ -1,0 +1,25 @@
+/* The Work pages. Only they load this file, so the other pages stay as they are. */
+.work-client { font-weight: 500; }
+.work-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 16px 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--mist);
+}
+.work-facts dt { font: 500 0.75rem/1.4 var(--f-mono); color: var(--slate); }
+.work-facts dd { margin: 4px 0 0; font-weight: 500; overflow-wrap: anywhere; }
+.work-image { display: block; width: 100%; height: auto; border-radius: 20px; background: var(--mist); }
+.work-hero-image { padding-bottom: clamp(48px, 7vw, 96px); }
+.work-text { white-space: pre-line; max-width: 68ch; font-size: 1.0625rem; line-height: 1.65; overflow-wrap: anywhere; }
+.work-note { padding: 14px 18px; border-radius: 14px; background: var(--mist); max-width: 68ch; }
+.work-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.work-gallery li:only-child { grid-column: 1 / -1; }
+.work-outcomes { display: grid; }
+.work-outcomes li { padding-block: 20px; border-top: 1px solid var(--mist); overflow-wrap: anywhere; }
+.work-outcomes strong { display: block; font: 600 clamp(1.25rem, 2vw, 1.625rem)/1.3 var(--f-display); letter-spacing: -0.02em; }
+.work-outcomes span { display: block; margin-top: 6px; font-size: 0.9375rem; color: var(--slate); }
+
+@media (max-width: 767px) {
+  .work-gallery { grid-template-columns: 1fr; }
+}

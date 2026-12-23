@@ -48,6 +48,7 @@ export {
   createPortfolioFromProject,
   getPortfolio,
   getPublishedWork,
+  hasPublishedWork,
   listPortfolio,
   listPublishedWork,
   publishPortfolio,

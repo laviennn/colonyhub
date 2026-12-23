@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import {
   COLONY_UNITS,
+  WORK_PAGE,
   buildMailtoHref,
   localePath,
   resolveCtaHref,
@@ -9,6 +10,7 @@ import {
 } from '@colonyhub/content';
 import { ManageConsentButton } from '@/components/ManageConsentButton';
 import { getPublicSettings } from '@/lib/public-settings';
+import { siteHasWork } from '@/lib/work';
 
 type SiteFooterProps = {
   locale: Locale;
@@ -16,7 +18,7 @@ type SiteFooterProps = {
 };
 
 export async function SiteFooter({ locale, dict }: SiteFooterProps) {
-  const settings = await getPublicSettings();
+  const [settings, hasWork] = await Promise.all([getPublicSettings(), siteHasWork()]);
   const waHref = resolveCtaHref(settings, 'footer_whatsapp', locale);
   const instagram = settings.social.instagram;
 
@@ -38,6 +40,11 @@ export async function SiteFooter({ locale, dict }: SiteFooterProps) {
         <div>
           <p className="f-title">{dict.ft.company}</p>
           <ul>
+            {hasWork ? (
+              <li>
+                <Link href={localePath(locale, '/work')}>{WORK_PAGE[locale].nav}</Link>
+              </li>
+            ) : null}
             <li>
               <Link href={localePath(locale, '/approach')}>{dict.nav.approach}</Link>
             </li>

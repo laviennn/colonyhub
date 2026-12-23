@@ -53,14 +53,16 @@ export type ClientPublicSettings = {
   email: string;
   whatsappDisplay: string;
   cta: Record<CtaSlotKey, ClientCta>;
+  /** Only there when the menu has a Work link. */
+  hasWork?: true;
 };
 
-export function toClientSettings(settings: ResolvedPublicSettings, locale: Locale): ClientPublicSettings {
+export function toClientSettings(settings: ResolvedPublicSettings, locale: Locale, hasWork = false): ClientPublicSettings {
   const cta = Object.fromEntries(
     CTA_SLOT_KEYS.map((slot) => {
       const href = resolveCtaHref(settings, slot, locale);
       return [slot, { label: settings.cta[slot].locales[locale].label, href, external: isExternalCtaHref(href) }];
     }),
   ) as Record<CtaSlotKey, ClientCta>;
-  return { email: settings.contact.email, whatsappDisplay: settings.contact.whatsappDisplay, cta };
+  return { email: settings.contact.email, whatsappDisplay: settings.contact.whatsappDisplay, cta, ...(hasWork && { hasWork }) };
 }

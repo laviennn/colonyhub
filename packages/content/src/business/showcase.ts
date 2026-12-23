@@ -243,10 +243,11 @@ export type PublicWorkItem = {
   title: string;
   summary: string;
   heroImage: PublicImage;
+  /** When this version came on the site. */
   publishedAt: string;
 };
 export type PublicWorkDetail = PublicWorkItem &
-  Pick<WorkText, 'challenge' | 'approach' | 'execution' | 'outcomes'> & { gallery: PublicImage[]; updatedAt: string };
+  Pick<WorkText, 'challenge' | 'approach' | 'execution' | 'outcomes'> & { gallery: PublicImage[] };
 
 /* ---------------------------------------------------------------- testimonials */
 
