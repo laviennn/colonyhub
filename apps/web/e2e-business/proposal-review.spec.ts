@@ -1,4 +1,4 @@
-import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
+import type { Browser, BrowserContext, Locator, Page, Route } from '@playwright/test';
 import { UNIT_SLUGS, type ProposalDraft } from '@colonyhub/content/business';
 import { startWeb } from '../e2e/own-server';
 import type { Data } from './data';
@@ -7,6 +7,10 @@ import { SERVER_ENV, WEB_URL } from './settings';
 
 /** The page that a client opens with a link, so nobody is signed in here. */
 test.use({ role: null });
+
+/** Every test comes from an address of its own, or together they would reach the limit per address. */
+let visitor = 0;
+test.beforeEach(({ context }) => context.setExtraHTTPHeaders({ 'x-forwarded-for': `198.51.100.${(visitor += 1)}` }));
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const TRACKERS = /googletagmanager|google-analytics|gtag|fbevents|facebook|G-UJI|GTM-UJI/i;
@@ -209,11 +213,16 @@ test.describe('Reading', () => {
       seen.push(await page.locator('body').innerText());
       for (const { title } of [expired, revoked, replaced]) expect(await page.content()).not.toContain(title);
     };
-    await visit(unknownToken(), 404);
-    await visit('bukan-token', 404);
+    const links = [unknownToken(), 'bukan-token', expired.rawToken, revoked.rawToken, replaced.rawToken];
+    for (const link of links) await visit(link, 200);
     await visit(`${expired.rawToken}/lagi`, 404);
-    for (const { rawToken } of [expired, revoked, replaced]) await visit(rawToken, 200);
     expect(new Set(seen).size).toBe(1);
+    // Without a script too: a client with an old link is no exception, because a new token makes it unknown.
+    for (const link of links) {
+      const html = await (await fetch(pageOf(link))).text();
+      expect(html).toContain('<html lang="en"');
+      for (const text of Object.values(CLOSED)) expect(/<main[\s\S]*<\/main>/.exec(html)?.[0]).toContain(text);
+    }
 
     const refusals = await Promise.all(
       [unknownToken(), expired.rawToken, revoked.rawToken, replaced.rawToken].map(async (token) => {
@@ -233,7 +242,7 @@ test.describe('Reading', () => {
       'unknown answer': await post(unknownToken(), body('setuju')),
       'open mark': await post(rawToken, { opened: true }),
     };
-    expect(Object.values(answers).map(({ status }) => status)).toEqual([200, 404, 403, 404, 204]);
+    expect(Object.values(answers).map(({ status }) => status)).toEqual([200, 200, 403, 404, 204]);
     for (const [name, { headers }] of Object.entries(answers)) {
       expect(Object.fromEntries(headers), name).toMatchObject({
         'referrer-policy': 'no-referrer',
@@ -299,6 +308,32 @@ test('with GA4, GTM and Meta Pixel on and all cookies accepted, nothing leaves t
   }
 });
 
+test('an address with a language in front leads to the page, never through the site', async ({ data }) => {
+  const { rawToken } = await sent(data);
+  for (const locale of ['id', 'en']) {
+    const response = await fetch(`${WEB_URL}/${locale}/review/${rawToken}`, { redirect: 'manual' });
+    expect(response.status).toBe(308);
+    expect(new URL(response.headers.get('location')!, WEB_URL).href).toBe(pageOf(rawToken));
+    expect(Object.fromEntries(response.headers), locale).toMatchObject({
+      'referrer-policy': 'no-referrer',
+      'x-robots-tag': 'noindex, nofollow, noarchive',
+      'cache-control': 'private, no-store',
+      'content-security-policy': expect.stringContaining("default-src 'self'"),
+    });
+  }
+});
+
+test('the browser inside Telegram is a person, its preview is not', async ({ data }) => {
+  const { id, rawToken } = await sent(data);
+  const firstOpenedAt = async () => (await data.proposal(id))!.links[0]!.firstOpenedAt;
+  await post(rawToken, { opened: true }, { 'user-agent': 'TelegramBot (like TwitterBot)' });
+  expect(await firstOpenedAt()).toBeNull();
+  const inApp =
+    'Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36 Telegram-Android/11.3.3 (Samsung SM-A546E; Android 14; SDK 34; HIGH)';
+  await post(rawToken, { opened: true }, { 'user-agent': inApp });
+  expect(await firstOpenedAt()).not.toBeNull();
+});
+
 test.describe('Answering', () => {
   test('approving from a phone changes the proposal, the lead and the client', async ({ page, browser, data }) => {
     await page.setViewportSize({ width: 375, height: 667 });
@@ -308,7 +343,7 @@ test.describe('Answering', () => {
     await page.getByRole('link', { name: 'Ke bagian jawaban' }).click();
     await fillIn(page, 'Setujui');
     const answer = answerOf(page);
-    for (const text of ['Jawaban AndaSetujui', proposal.title, 'versi 1', 'Total sekali bayarRp10.000.000', 'pukul 24.00 WIB', 'Budi Contoh', 'Anda menyetujui versi proposal ini']) {
+    for (const text of ['Jawaban AndaSetujui', proposal.title, 'versi 1', 'Total sekali bayarRp10.000.000', 'pukul 24.00 WIB', 'Budi Contoh', 'Anda menyetujui seluruh isi versi proposal ini']) {
       await expect(answer).toContainText(text);
     }
     expect((await data.proposal(proposal.id))!.proposal.status).toBe('terkirim');
@@ -457,6 +492,96 @@ test.describe('Answering', () => {
     expect((await data.proposal(id))!.links[0]!.decisions).toHaveLength(1);
   });
 
+  const DOUBT = { id: 'belum bisa memastikan', en: 'cannot tell whether' };
+  const DENIAL = /tidak tercatat|belum terkirim|tidak terkirim|not recorded|not sent/i;
+  const alertOf = (page: Page) => answerOf(page).locator('.rv-confirm').getByRole('alert');
+  for (const locale of ['id', 'en'] as const) {
+    const [choice, press] = locale === 'id' ? ['Setujui', 'Setujui proposal ini'] : ['Approve', 'Approve this proposal'];
+    for (const [status, code] of [[429, 'rate_limited'], [404, 'closed'], [403, 'cross_origin'], [400, 'invalid'], [503, 'unavailable'], [0, 'offline']] as const) {
+      test(`after a lost answer, ${status || code} never denies it (${locale})`, async ({ page, data }) => {
+        const { id, rawToken } = await sent(data, { draft: { locale } });
+        await open(page, pageOf(rawToken));
+        const refuse = (route: Route) =>
+          status === 0 ? route.abort() : route.fulfill({ status, json: { ok: false, code, retryAfterSeconds: 120, fields: [] } });
+        await page.route('**/api/review/*', refuse);
+        await loseNextAnswer(page, '**/api/review/*');
+        await fillIn(page, choice);
+        await button(page, press).click();
+        await expect(alertOf(page)).toContainText(/Aman diulang|safe to repeat/);
+        await button(page, press).click();
+        await expect(button(page, press).or(alertOf(page).locator('p:focus'))).toBeVisible();
+        await expect(alertOf(page)).toContainText(status === 0 || status === 503 ? /memastikan|could not confirm/ : DOUBT[locale]);
+        await expect(alertOf(page)).toContainText(locale === 'id' ? /hubungi/i : /contact/i);
+        expect(await answerOf(page).innerText()).not.toMatch(DENIAL);
+        expect((await data.proposal(id))!.links[0]!.decisions).toHaveLength(1);
+
+        // Back at the fields the doubt is still there, and what is on record ends it.
+        await button(page, locale === 'id' ? 'Ubah jawaban' : 'Change my answer').click();
+        await expect(answerOf(page).locator('form')).toContainText(DOUBT[locale]);
+        await page.unroute('**/api/review/*', refuse);
+        await answerOf(page).locator('button[type="submit"]').click();
+        await button(page, press).click();
+        await expect(answerOf(page)).toContainText(locale === 'id' ? 'sudah masuk' : 'had already arrived');
+        await expect(answerOf(page)).not.toContainText(DOUBT[locale]);
+      });
+    }
+  }
+
+  test('a field the server cannot read after a lost answer leaves the doubt in view', async ({ page, data }) => {
+    const { rawToken } = await sent(data);
+    await open(page, pageOf(rawToken));
+    await page.route('**/api/review/*', (route) =>
+      route.fulfill({ status: 400, json: { ok: false, code: 'invalid', fields: ['decisions.0.name'] } }),
+    );
+    await loseNextAnswer(page, '**/api/review/*');
+    await fillIn(page, 'Setujui');
+    await button(page, 'Setujui proposal ini').click();
+    await expect(alertOf(page)).toContainText('Aman diulang');
+    await button(page, 'Setujui proposal ini').click();
+    await expect(answerOf(page).locator('[name="name"]')).toBeFocused();
+    await expect(answerOf(page).locator('form')).toContainText(DOUBT.id);
+    expect(await answerOf(page).innerText()).not.toMatch(DENIAL);
+  });
+
+  test('after a lost request for changes that a colleague already acted on, nothing is denied', async ({ page, data }) => {
+    const { id, rawToken } = await sent(data);
+    await open(page, pageOf(rawToken));
+    await loseNextAnswer(page, '**/api/review/*');
+    await fillIn(page, 'Minta revisi', 'Tolong tiga termin');
+    await button(page, 'Kirim permintaan revisi').click();
+    await expect(alertOf(page)).toContainText('Aman diulang');
+    await data.changeProposal(id, { summary: 'Tiga termin' });
+    await button(page, 'Kirim permintaan revisi').click();
+    await expect(alertOf(page)).toContainText('sudah tidak bisa dijawab di sini');
+    await expect(alertOf(page)).toContainText(DOUBT.id);
+    await expect(alertOf(page).locator('p')).toBeFocused();
+    expect(await answerOf(page).innerText()).not.toMatch(DENIAL);
+    await expect(answerOf(page)).toContainText('Tolong tiga termin');
+    expect((await data.proposal(id))!.links[0]!.decisions).toMatchObject([{ decision: 'revisi', note: 'Tolong tiga termin' }]);
+  });
+
+  for (const locale of ['id', 'en'] as const) {
+    test(`an approval names every part of the page, and only those (${locale})`, async ({ page, data }) => {
+      const choice = locale === 'id' ? 'Setujui' : 'Approve';
+      const large = await sent(data, { draft: largeDraft(locale) });
+      await open(page, pageOf(large.rawToken));
+      await fillIn(page, choice);
+      await expect(answerOf(page)).toContainText(
+        locale === 'id'
+          ? 'Anda menyetujui seluruh isi versi proposal ini sesuai yang tertulis di halaman ini, termasuk ringkasan, cakupan pekerjaan, hal yang tidak termasuk, harga, ketentuan pembayaran, tahapan pekerjaan, dan hal yang kami asumsikan.'
+          : 'you approve everything in this version of the proposal as it is written on this page, including the summary, the work, what is not included, the prices, the payment terms, the milestones and what we are assuming.',
+      );
+      const small = await sent(data, { draft: { locale, summary: '', exclusions: [] } });
+      await open(page, pageOf(small.rawToken));
+      await fillIn(page, choice);
+      await expect(answerOf(page)).toContainText(
+        locale === 'id'
+          ? 'termasuk cakupan pekerjaan, harga, dan ketentuan pembayaran.'
+          : 'including the work, the prices and the payment terms.',
+      );
+    });
+  }
+
   test('without a connection the text stays and can be sent afterwards', async ({ page, context, data }) => {
     const { rawToken } = await sent(data);
     await open(page, pageOf(rawToken));
@@ -494,7 +619,11 @@ test.describe('Answering', () => {
       await change(data, proposal);
       await button(page, 'Kirim permintaan revisi').click();
       const answer = answerOf(page);
-      await expect(answer.getByRole('alert').last()).toContainText('sudah tidak bisa dijawab di sini');
+      const message = answer.getByRole('alert').locator('p');
+      await expect(message).toContainText('sudah tidak bisa dijawab di sini');
+      await expect(message).toContainText('Jawaban Anda tidak tercatat');
+      // The button that had the focus is gone.
+      await expect(message).toBeFocused();
       await expect(button(answer, 'Kirim permintaan revisi')).toHaveCount(0);
       await expect(answer).toContainText('Tolong tiga termin');
       await button(answer, 'Ubah jawaban').click();
@@ -592,6 +721,7 @@ test('with the business suite switched off there is no page and no API, and the 
       });
       expect(response.status).toBe(404);
     }
+    expect((await fetch(`${server.url}/api/review/${rawToken}`)).status).toBe(404);
     expect((await data.proposal(id))!).toMatchObject({ proposal: { status: 'terkirim' }, links: [{ firstOpenedAt: null }] });
     // Next puts the tags of the head in a changing order, so compare what is shown and which scripts load.
     const [off, on] = await Promise.all(

@@ -51,6 +51,11 @@ export async function POST(request: Request, { params }: Context) {
   }
 }
 
+/** Nothing to read here. With the switch off there is no API at all, for any method that reads. */
+export function GET() {
+  return isBusinessSuiteEnabled() ? refuse(405, 'method_not_allowed', {}, { Allow: 'POST' }) : closed();
+}
+
 async function answer(rawToken: string, body: unknown) {
   const parsed = reviewSubmissionSchema.safeParse(body);
   if (!parsed.success) {

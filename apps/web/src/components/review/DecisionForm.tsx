@@ -84,11 +84,14 @@ export function DecisionForm({
   const [isChecking, setIsChecking] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [failure, setFailure] = useState<{ text: string; isFinal: boolean } | null>(null);
+  /** An earlier attempt may have been stored. Only an answer from the server that is on record ends this. */
+  const [isInDoubt, setIsInDoubt] = useState(false);
   const isBusy = useRef(false);
   const form = useRef<HTMLFormElement>(null);
   const section = useRef<HTMLElement>(null);
   const confirmHeading = useRef<HTMLHeadingElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
+  const failureText = useRef<HTMLParagraphElement>(null);
   const justSent = Boolean(recorded?.notice);
 
   // The browser may have kept a choice from before, or taken one while the script was loading.
@@ -105,6 +108,10 @@ export function DecisionForm({
   useEffect(() => {
     if (justSent) goTo(resultHeading.current);
   }, [justSent]);
+  // The button that was pressed is gone then.
+  useEffect(() => {
+    if (failure?.isFinal) failureText.current?.focus();
+  }, [failure]);
 
   function show(found: Errors) {
     setErrors(found);
@@ -161,11 +168,14 @@ export function DecisionForm({
         return show(found);
       }
     }
-    const { failures } = copy;
+    if (outcome.kind === 'unknown') {
+      setIsInDoubt(true);
+      return setFailure({ text: copy.failures.unknown, isFinal: false });
+    }
+    const texts = isInDoubt ? copy.inDoubt : copy.failures;
     if (outcome.kind === 'limited') {
-      setFailure({ text: fill(failures.limited, { minutes: Math.ceil(outcome.seconds / 60) }), isFinal: false });
-    } else if (outcome.kind === 'unknown') setFailure({ text: failures.unknown, isFinal: false });
-    else setFailure({ text: outcome.kind === 'closed' ? failures.closed : failures.refused, isFinal: true });
+      setFailure({ text: fill(texts.limited, { minutes: Math.ceil(outcome.seconds / 60) }), isFinal: false });
+    } else setFailure({ text: outcome.kind === 'closed' ? texts.closed : texts.refused, isFinal: true });
   }
 
   const fallback = (
@@ -217,6 +227,7 @@ export function DecisionForm({
       <div className={isChecking ? 'rv-step is-closed' : 'rv-step'} inert={isChecking}>
         <form ref={form} onSubmit={check} noValidate>
           <p>{copy.intro}</p>
+          {isInDoubt ? <p className="rv-notice-line">{copy.inDoubt.note}</p> : null}
           <fieldset>
             <legend>{copy.legend}</legend>
             {DECISIONS.map((decision) => (
@@ -321,7 +332,13 @@ export function DecisionForm({
               ))}
             </dl>
             <p>{copy.meaning[draft.decision]}</p>
-            <div role="alert">{failure ? <p className="rv-error">{failure.text}</p> : null}</div>
+            <div role="alert">
+              {failure ? (
+                <p ref={failureText} tabIndex={-1} className="rv-error">
+                  {failure.text}
+                </p>
+              ) : null}
+            </div>
             <div className="rv-buttons">
               {failure?.isFinal ? (
                 <a className="btn btn--lime btn--lg" href="#contact">

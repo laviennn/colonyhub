@@ -28,16 +28,16 @@ export type OpenReview = {
 };
 
 /**
- * What the page shows for a link, read once per request. `unknown` and `closed` look the same to a
- * visitor. Reading changes nothing: messengers open links for a preview.
+ * What the page shows for a link, read once per request. `closed` is also a link that does not exist, such
+ * as an old one after a new token was made, and `off` is the switch. Reading changes nothing: messengers
+ * open links for a preview.
  */
 export const readReview = cache(
-  async (token: string): Promise<OpenReview | { status: 'unknown' | 'closed' | 'failed' }> => {
-    if (!isBusinessSuiteEnabled()) return { status: 'unknown' };
+  async (token: string): Promise<OpenReview | { status: 'off' | 'closed' | 'failed' }> => {
+    if (!isBusinessSuiteEnabled()) return { status: 'off' };
     try {
       const found = await getReviewByToken(token);
-      if (!found) return { status: 'unknown' };
-      if (found.link.kind !== 'proposal' || !found.link.snapshot) return { status: 'closed' };
+      if (found?.link.kind !== 'proposal' || !found.link.snapshot) return { status: 'closed' };
       const { locale, firstOpenedAt, kind, snapshot } = found.link;
       return {
         status: 'open',

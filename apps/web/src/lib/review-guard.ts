@@ -20,9 +20,12 @@ export async function reviewRateLimit(
 }
 
 const PREVIEW_AGENTS =
-  /bot\b|crawl|spider|preview|facebookexternalhit|facebookcatalog|meta-external|^whatsapp|telegram|slack|skypeuri|embedly/i;
+  /bot\b|crawl|spider|preview|facebookexternalhit|facebookcatalog|meta-external|^whatsapp|skypeuri|embedly/i;
 
-/** Programs that open a link to show or scan it. A person's browser inside those apps has another name. */
+/**
+ * Programs that open a link to show or scan it. Those of Telegram and Slack are called a bot; the bare name
+ * of such an app is not enough, because the browser inside it has that too, with a person in front of it.
+ */
 export function isLinkPreview(request: Request): boolean {
   const purpose = request.headers.get('sec-purpose') ?? request.headers.get('purpose') ?? '';
   return /prefetch|prerender/i.test(purpose) || PREVIEW_AGENTS.test(request.headers.get('user-agent') ?? '');

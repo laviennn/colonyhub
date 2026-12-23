@@ -7,10 +7,10 @@ import { readReview } from '@/lib/review';
 export default async function ReviewPage({ params }: { params: Promise<{ token: string }> }) {
   const review = await readReview((await params).token);
   if (review.status !== 'open') {
-    // The page of a 404 is only drawn once its script runs. A closed link is what a client can really run
-    // into, so it is answered here, in full and in the same words.
+    if (review.status === 'off') notFound();
+    // Not a 404, also when the link does not exist: Next draws that page only once its script runs, and a
+    // client with an old link has to be able to read this.
     if (review.status === 'closed') return <BothLanguages copy={CLOSED_COPY} />;
-    if (review.status === 'unknown') notFound();
     // Shown by error.tsx. The cause is logged where it happened.
     throw new Error('The document could not be read.');
   }

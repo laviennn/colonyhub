@@ -35,7 +35,10 @@ const nextConfig: NextConfig = {
     globalNotFound: true,
   },
   async headers() {
-    return ['/review/:path*', '/api/review/:path*'].map((source) => ({ source, headers: REVIEW_HEADERS }));
+    return ['/review/:path*', '/:locale(en|id)/review/:path*', '/api/review/:path*'].map((source) => ({
+      source,
+      headers: REVIEW_HEADERS,
+    }));
   },
   async redirects() {
     return [
@@ -45,8 +48,9 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       {
-        source: '/en/:path*',
-        destination: '/:path*',
+        // Not the client pages: a redirect from here is sent without the headers above, so a route does it.
+        source: '/en/:first((?!review/)[^/]+)/:path*',
+        destination: '/:first/:path*',
         permanent: true,
       },
     ];

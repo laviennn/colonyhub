@@ -110,7 +110,7 @@
   align-content: start;
 }
 .rv-answer > p { margin-bottom: 12px; }
-.rv-answer h2:focus, .rv-answer h3:focus, .rv-contact:focus { outline: none; }
+.rv-answer h2:focus, .rv-answer h3:focus, .rv-answer p:focus, .rv-contact:focus { outline: none; }
 
 /* Both steps stay in the page, so what was typed stays too. Only the open one has a height. */
 .rv-step { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--t-base) var(--ease); }

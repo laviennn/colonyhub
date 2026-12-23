@@ -13,7 +13,7 @@ import {
 } from '@colonyhub/content/business';
 import { COLONY_UNITS } from '@colonyhub/content';
 import type { RecordedAnswer } from '@/lib/review';
-import { fill, REVIEW_COPY, type ReviewCopy } from './copy';
+import { fill, listed, REVIEW_COPY, type ReviewCopy } from './copy';
 import { AnswerProvider, AnswerStatus, DecisionForm } from './DecisionForm';
 import { OpenedMark } from './OpenedMark';
 
@@ -37,7 +37,7 @@ export function ProposalReview({
   answers: RecordedAnswer[];
   isFirstVisit: boolean;
 }) {
-  const { proposal: text, form } = REVIEW_COPY[locale];
+  const { proposal: text, parts, form } = REVIEW_COPY[locale];
   const { content, number, versionNo, clientName } = snapshot;
   const { lines, monthly } = content;
   const day = (date: string) => clientDate(date, locale);
@@ -49,6 +49,27 @@ export function ProposalReview({
   ]
     .filter((total) => total.lines.length > 0)
     .map((total) => ({ label: total.label, ...sumOf(total.lines, text) }));
+  // Decides both which sections there are and what an approval says it covers. Work and prices always are.
+  const has = {
+    summary: content.summary !== '',
+    exclusions: content.exclusions.length > 0,
+    installments: content.installments.length > 0,
+    monthly: monthly !== null && perMonth.length > 0,
+    milestones: content.milestones.length > 0,
+    assumptions: content.assumptions !== '',
+  };
+  const approved = listed(
+    [
+      has.summary && parts.summary,
+      parts.scope,
+      has.exclusions && parts.exclusions,
+      parts.price,
+      (has.installments || has.monthly) && parts.payment,
+      has.milestones && parts.milestones,
+      has.assumptions && parts.assumptions,
+    ].filter((part) => part !== false),
+    locale,
+  );
   const validUntil = `${day(snapshot.validUntil)}, ${text.endOfDay}`;
 
   return (
@@ -85,7 +106,7 @@ export function ProposalReview({
         </aside>
 
         <div className="rv-body">
-          {content.summary ? (
+          {has.summary ? (
             <Section id="summary" title={text.summary}>
               <p className="rv-text">{content.summary}</p>
             </Section>
@@ -100,7 +121,7 @@ export function ProposalReview({
             ))}
           </Section>
 
-          {content.exclusions.length > 0 ? (
+          {has.exclusions ? (
             <Section id="exclusions" title={text.exclusions}>
               <Bullets rows={content.exclusions} />
               <p className="rv-hint">{text.exclusionsIntro}</p>
@@ -116,7 +137,7 @@ export function ProposalReview({
             {lines.some(({ kind }) => kind === 'titipan') ? <p className="rv-hint">{text.passthroughMeaning}</p> : null}
           </Section>
 
-          {content.installments.length > 0 ? (
+          {has.installments ? (
             <Section id="installments" title={text.installments}>
               <ul className="rv-rows">
                 {content.installments.map(({ label, amount, milestoneId, dueOn }, index) => {
@@ -137,7 +158,7 @@ export function ProposalReview({
             </Section>
           ) : null}
 
-          {monthly && perMonth.length > 0 ? (
+          {monthly && has.monthly ? (
             <Section id="monthly" title={text.monthlyTerms}>
               <dl className="rv-facts">
                 <Fact term={text.startsOn}>{monthly.startsOn ? day(monthly.startsOn) : ON_APPROVAL[locale]}</Fact>
@@ -150,7 +171,7 @@ export function ProposalReview({
             </Section>
           ) : null}
 
-          {content.milestones.length > 0 ? (
+          {has.milestones ? (
             <Section id="milestones" title={text.milestones}>
               <ul className="rv-rows">
                 {content.milestones.map(({ title, dueOn }, index) => (
@@ -162,7 +183,7 @@ export function ProposalReview({
             </Section>
           ) : null}
 
-          {content.assumptions ? (
+          {has.assumptions ? (
             <Section id="assumptions" title={text.assumptions}>
               <p className="rv-text">{content.assumptions}</p>
             </Section>
@@ -170,7 +191,7 @@ export function ProposalReview({
 
           <DecisionForm
             itemRef={MAIN_ITEM}
-            copy={form}
+            copy={{ ...form, meaning: { ...form.meaning, setuju: fill(form.meaning.setuju, { parts: approved }) } }}
             subject={[
               { term: 'Proposal', text: content.title },
               { term: text.number, text: `${number}, ${text.version.toLowerCase()} ${versionNo}` },
