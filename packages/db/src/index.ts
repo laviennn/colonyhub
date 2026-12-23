@@ -23,4 +23,5 @@ export * from './business/expenses';
 export * from './business/invoices';
 export * from './business/payments';
 export * from './business/proposals';
+export * from './business/retainers';
 export * from './business/reviews';
