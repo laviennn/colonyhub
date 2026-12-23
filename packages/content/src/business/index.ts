@@ -13,3 +13,4 @@ export * from './proposals';
 export * from './reviews';
 export * from './uuid';
 export { formatWhatsappDisplay } from '../whatsapp';
+export * from './social';

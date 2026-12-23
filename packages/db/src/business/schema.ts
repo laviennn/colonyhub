@@ -45,6 +45,18 @@ import type {
   TeamStatus,
   UnitSlug,
 } from '@colonyhub/content/business';
+import type {
+  CampaignFund,
+  CampaignStatus,
+  ContentChannel,
+  ContentFormat,
+  ContentStatus,
+  KolRate,
+  KolStatus,
+  PlacementResult,
+  PlacementStatus,
+  PlatformAccount,
+} from '@colonyhub/content/business';
 import { users } from '../schema';
 
 /**
@@ -583,4 +595,112 @@ export const projectCycles = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('project_cycles_period_uidx').on(t.projectId, t.period)],
+);
+
+/** Planned content for the channels of a client. */
+export const contentItems = pgTable(
+  'content_items',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => clients.id, { onDelete: 'restrict' }),
+    projectId: uuid('project_id').references(() => clientProjects.id, { onDelete: 'restrict' }),
+    channel: text('channel').$type<ContentChannel>().notNull(),
+    format: text('format').$type<ContentFormat>().notNull(),
+    title: text('title').notNull(),
+    brief: text('brief'),
+    caption: text('caption'),
+    assetUrl: text('asset_url'),
+    status: text('status').$type<ContentStatus>().notNull().default('ide'),
+    plannedOn: date('planned_on'),
+    /** In Jakarta time, as HH:MM. */
+    plannedTime: text('planned_time'),
+    publishedUrl: text('published_url'),
+    /** What the client asked for when it did not approve. */
+    clientNote: text('client_note'),
+    assigneeId: uuid('assignee_id').references(() => teamMembers.id, { onDelete: 'restrict' }),
+    /** Rises when something the client approves changes, so an answer to the old text no longer counts. */
+    reviewRevision: integer('review_revision').notNull().default(1),
+    /** The latest link this was sent with. An answer through an earlier one no longer counts. */
+    reviewLinkId: uuid('review_link_id').references(() => reviewLinks.id, { onDelete: 'restrict' }),
+    revision: integer('revision').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index('content_items_client_planned_idx').on(t.clientId, t.plannedOn),
+    index('content_items_status_planned_idx').on(t.status, t.plannedOn),
+  ],
+);
+
+/** Creators. Email, number and notes only leave the server for `kol:view`: see kol.ts. */
+export const kols = pgTable('kols', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  name: text('name').notNull(),
+  platforms: jsonb('platforms').$type<PlatformAccount[]>().notNull().default([]),
+  niches: text('niches').array().notNull().default([]),
+  city: text('city'),
+  email: text('email'),
+  whatsappDigits: text('whatsapp_digits'),
+  rates: jsonb('rates').$type<KolRate[]>().notNull().default([]),
+  notes: text('notes'),
+  status: text('status').$type<KolStatus>().notNull().default('aktif'),
+  anonymizedAt: timestamp('anonymized_at', { withTimezone: true }),
+  revision: integer('revision').notNull().default(1),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const kolCampaigns = pgTable(
+  'kol_campaigns',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => clients.id, { onDelete: 'restrict' }),
+    projectId: uuid('project_id').references(() => clientProjects.id, { onDelete: 'restrict' }),
+    name: text('name').notNull(),
+    brief: text('brief').notNull().default(''),
+    startsOn: date('starts_on'),
+    endsOn: date('ends_on'),
+    budget: bigint('budget', { mode: 'number' }),
+    fund: text('fund').$type<CampaignFund>().notNull(),
+    status: text('status').$type<CampaignStatus>().notNull().default('rencana'),
+    revision: integer('revision').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('kol_campaigns_client_idx').on(t.clientId)],
+);
+
+/** The work of one creator in a campaign. */
+export const kolPlacements = pgTable(
+  'kol_placements',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    campaignId: uuid('campaign_id')
+      .notNull()
+      .references(() => kolCampaigns.id, { onDelete: 'restrict' }),
+    kolId: uuid('kol_id')
+      .notNull()
+      .references(() => kols.id, { onDelete: 'restrict' }),
+    deliverable: text('deliverable').notNull(),
+    /** Null only while it is offered or when it was cancelled. */
+    agreedFee: bigint('agreed_fee', { mode: 'number' }),
+    status: text('status').$type<PlacementStatus>().notNull().default('ditawarkan'),
+    dueOn: date('due_on'),
+    postUrl: text('post_url'),
+    results: jsonb('results').$type<PlacementResult[]>().notNull().default([]),
+    /** The expense that paid the fee. Set when, and only when, the status is `dibayar`. */
+    expenseId: uuid('expense_id'),
+    revision: integer('revision').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index('kol_placements_campaign_idx').on(t.campaignId),
+    index('kol_placements_kol_idx').on(t.kolId),
+    uniqueIndex('kol_placements_expense_uidx').on(t.expenseId),
+  ],
 );
