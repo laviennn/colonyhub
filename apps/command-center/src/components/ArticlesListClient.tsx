@@ -56,7 +56,7 @@ export function ArticlesListClient({ initialArticles }: { initialArticles: CmsAr
 
       {filtered.length === 0 ? (
         <div className="cc-card" style={{ textAlign: 'center', padding: '40px 20px' }}>
-          <p style={{ color: 'var(--slate)', marginBottom: 16 }}>
+          <p style={{ color: 'var(--cc-text-muted)', marginBottom: 16 }}>
             No articles match the selected filter yet.
           </p>
           <Link href="/articles/new" className="cc-btn cc-btn--lime">
@@ -84,7 +84,7 @@ export function ArticlesListClient({ initialArticles }: { initialArticles: CmsAr
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
                 <span className={`cc-badge cc-badge--${article.status}`}>{article.status}</span>
-                <span aria-hidden="true" style={{ color: 'var(--slate)' }}>
+                <span aria-hidden="true" style={{ color: 'var(--cc-text-muted)' }}>
                   →
                 </span>
               </div>

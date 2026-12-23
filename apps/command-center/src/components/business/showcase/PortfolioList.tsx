@@ -55,20 +55,22 @@ export function PortfolioList({
       {tabs}
       <div className="cc-toolbar" role="search" aria-label="Cari karya">
         <SearchField label="Cari karya" placeholder="Cari judul atau klien" value={filters.q} onChange={(value) => setFilter('q', value)} />
-        <FilterSelect
-          label="Status karya"
-          all="Semua status"
-          options={WORK_STATUS_LABELS}
-          value={filters.status}
-          onChange={(value) => setFilter('status', value)}
-        />
-        <FilterSelect
-          label="Jenis karya"
-          all="Semua jenis"
-          options={WORK_KIND_LABELS}
-          value={filters.kind}
-          onChange={(value) => setFilter('kind', value)}
-        />
+        <div className="cc-toolbar-filters">
+          <FilterSelect
+            label="Status karya"
+            all="Semua status"
+            options={WORK_STATUS_LABELS}
+            value={filters.status}
+            onChange={(value) => setFilter('status', value)}
+          />
+          <FilterSelect
+            label="Jenis karya"
+            all="Semua jenis"
+            options={WORK_KIND_LABELS}
+            value={filters.kind}
+            onChange={(value) => setFilter('kind', value)}
+          />
+        </div>
       </div>
       <div aria-busy={list.loading} className="cc-stack">
         <p role="status" className="cc-sr">

@@ -399,10 +399,9 @@ export function ArticleEditorClient({
         <div>
           <Link
             href="/articles"
-            className="mono"
-            style={{ fontSize: '0.78rem', color: 'var(--indigo)', display: 'inline-block', marginBottom: 6 }}
+            className="cc-text-link cc-back-link"
           >
-            ← Back to Insights
+            Back to Insights
           </Link>
           <h1>{mode === 'create' ? 'New Insight Article' : title || 'Edit Article'}</h1>
           {initialArticle ? (
@@ -411,7 +410,7 @@ export function ArticleEditorClient({
                 {initialArticle.status}
               </span>
               <span className="cc-badge">{initialArticle.locale.toUpperCase()}</span>
-              <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--slate)' }}>
+              <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--cc-text-muted)' }}>
                 /insights/{initialArticle.slug}
               </span>
             </div>
@@ -520,8 +519,7 @@ export function ArticleEditorClient({
       <div className="cc-editor-grid">
         {/* Left Column: Writing Canvas */}
         <div
-          className={`cc-card ${mobileTab === 'meta' ? 'cc-editor-panel--hidden-mobile' : ''}`}
-          style={{ display: 'grid', gap: 18 }}
+          className={`cc-card cc-ss-stack ${mobileTab === 'meta' ? 'cc-editor-panel--hidden-mobile' : ''}`}
         >
           <div className="cc-field">
             <label htmlFor="ed-title">Title *</label>
@@ -671,7 +669,7 @@ export function ArticleEditorClient({
           </div>
 
           {/* References */}
-          <div style={{ display: 'grid', gap: 10, paddingTop: 12, borderTop: '1px solid var(--mist)' }}>
+          <div style={{ display: 'grid', gap: 10, paddingTop: 12, borderTop: '1px solid var(--cc-border)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <strong style={{ fontSize: '0.875rem' }}>Sources & References</strong>
               <button
@@ -718,8 +716,7 @@ export function ArticleEditorClient({
 
         {/* Right Column: Metadata, Translation Pairing & SEO */}
         <aside
-          className={`cc-card ${mobileTab === 'write' ? 'cc-editor-panel--hidden-mobile' : ''}`}
-          style={{ display: 'grid', gap: 16 }}
+          className={`cc-card cc-ss-stack ${mobileTab === 'write' ? 'cc-editor-panel--hidden-mobile' : ''}`}
         >
           <h2 className="cc-card-title">Publishing & SEO</h2>
 
@@ -749,7 +746,7 @@ export function ArticleEditorClient({
               }}
               placeholder="article-url-slug"
             />
-            <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--slate)' }}>
+            <span className="cc-hint">
               Changing a published slug automatically records a 308 redirect.
             </span>
           </div>
@@ -788,9 +785,9 @@ export function ArticleEditorClient({
               style={{
                 marginTop: 6,
                 padding: 10,
-                borderRadius: 'var(--r-sm)',
-                background: 'var(--cloud)',
-                border: '1px solid var(--mist)',
+                borderRadius: 'var(--cc-r-sm)',
+                background: 'var(--cc-surface-subtle)',
+                border: '1px solid var(--cc-border)',
                 display: 'grid',
                 gap: 6,
               }}
@@ -803,7 +800,7 @@ export function ArticleEditorClient({
                 height={180}
                 style={{ width: '100%', height: 'auto', borderRadius: 8, display: 'block', aspectRatio: '16 / 9', objectFit: 'cover' }}
               />
-              <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--slate)' }}>
+              <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--cc-text-muted)' }}>
                 Cover asset: {resolveCoverAsset({ seriesKey }).coverKey} (tags never change cover)
               </span>
             </div>
@@ -824,9 +821,9 @@ export function ArticleEditorClient({
             <div
               style={{
                 padding: 12,
-                borderRadius: 'var(--r-sm)',
-                background: 'var(--cloud)',
-                border: '1px solid var(--mist)',
+                borderRadius: 'var(--cc-r-sm)',
+                background: 'var(--cc-surface-subtle)',
+                border: '1px solid var(--cc-border)',
                 display: 'grid',
                 gap: 10,
               }}
@@ -834,12 +831,12 @@ export function ArticleEditorClient({
               <strong style={{ fontSize: '0.8125rem' }}>
                 Scheduled Publishing (WIB · Asia/Jakarta)
               </strong>
-              <p className="mono" style={{ fontSize: '0.74rem', color: 'var(--slate)', margin: 0 }}>
+              <p className="mono" style={{ fontSize: '0.74rem', color: 'var(--cc-text-muted)', margin: 0 }}>
                 Working rev {revision} · Live:{' '}
                 {publishedSnapshot ? `${publishedSnapshot.slug} (${formatWibDateTime(publishedSnapshot.publishedAt)})` : 'none'}
               </p>
               {scheduledAtIso && scheduledSnapshot ? (
-                <p className="mono" style={{ fontSize: '0.74rem', color: 'var(--indigo)', margin: 0 }}>
+                <p className="mono" style={{ fontSize: '0.74rem', color: 'var(--cc-accent-link)', margin: 0 }}>
                   Scheduled: {formatWibDateTime(scheduledAtIso)} (snapshot rev {scheduledSnapshot.revision}, {scheduledSnapshot.coverKey})
                 </p>
               ) : null}
@@ -877,12 +874,12 @@ export function ArticleEditorClient({
                   </div>
                 </>
               ) : (
-                <p style={{ fontSize: '0.78rem', color: 'var(--slate)', margin: 0 }}>
+                <p style={{ fontSize: '0.78rem', color: 'var(--cc-text-muted)', margin: 0 }}>
                   Scheduling requires <span className="mono">insights:publish</span> permission.
                 </p>
               )}
-              <div style={{ paddingTop: 6, borderTop: '1px solid var(--mist)', display: 'grid', gap: 4 }}>
-                <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--slate)' }}>
+              <div style={{ paddingTop: 6, borderTop: '1px solid var(--cc-border)', display: 'grid', gap: 4 }}>
+                <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--cc-text-muted)' }}>
                   Public RSS feed (published only, separate from private preview):
                 </span>
                 <a
@@ -890,7 +887,7 @@ export function ArticleEditorClient({
                   target="_blank"
                   rel="noopener noreferrer"
                   className="mono"
-                  style={{ fontSize: '0.74rem', color: 'var(--indigo)' }}
+                  style={{ fontSize: '0.74rem', color: 'var(--cc-accent-link)' }}
                 >
                   {getRssFeedPath(locale)} ↗
                 </a>
@@ -929,9 +926,9 @@ export function ArticleEditorClient({
             <div
               style={{
                 padding: 12,
-                borderRadius: 'var(--r-sm)',
-                background: 'var(--cloud)',
-                border: '1px solid var(--mist)',
+                borderRadius: 'var(--cc-r-sm)',
+                background: 'var(--cc-surface-subtle)',
+                border: '1px solid var(--cc-border)',
                 display: 'grid',
                 gap: 8,
               }}
@@ -977,7 +974,7 @@ export function ArticleEditorClient({
             </div>
           </div>
 
-          <div className="cc-field" style={{ paddingTop: 10, borderTop: '1px solid var(--mist)' }}>
+          <div className="cc-field" style={{ paddingTop: 10, borderTop: '1px solid var(--cc-border)' }}>
             <label htmlFor="ed-seo-title">SEO Title Override</label>
             <input
               id="ed-seo-title"

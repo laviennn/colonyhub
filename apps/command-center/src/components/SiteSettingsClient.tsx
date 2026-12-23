@@ -642,7 +642,7 @@ export function SiteSettingsClient({
             </p>
           </div>
           <div className="cc-ss-stack">
-            <div className="cc-card">
+            <div className="cc-card cc-ss-stack">
               <h2 className="cc-card-title">Search result preview</h2>
               <div className="cc-ss-serp">
                 <p className="cc-ss-serp-url mono">{canonicalUrl(locale, pageDef.path)}</p>
@@ -650,7 +650,7 @@ export function SiteSettingsClient({
                 <p className="cc-ss-serp-desc">{seoNow.description}</p>
               </div>
             </div>
-            <div className="cc-card">
+            <div className="cc-card cc-ss-stack">
               <h2 className="cc-card-title">Share preview</h2>
               <div className="cc-ss-share">
                 <div className="cc-ss-share-img" aria-hidden="true">

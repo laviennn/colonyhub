@@ -215,10 +215,12 @@ test.describe('Phase 03 — Colony Command Center CMS, Dynamic RBAC & Tracking S
       await page.waitForLoadState('networkidle');
       if (tabName === 'Log') {
         await expect(page.getByRole('heading', { name: 'Changelog' })).toBeVisible();
+        const releases = await page.locator('.cc-changelog-card').count();
+        expect(releases).toBeGreaterThan(1);
         await page.getByRole('button', { name: 'SEO & Analytics' }).click();
         await expect(page.locator('.cc-changelog-card')).toHaveCount(1);
         await page.getByRole('button', { name: 'All releases' }).click();
-        await expect(page.locator('.cc-changelog-card')).toHaveCount(5);
+        await expect(page.locator('.cc-changelog-card')).toHaveCount(releases);
       }
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,

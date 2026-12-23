@@ -87,7 +87,7 @@ function ProfileFacts({ profile }: { profile: BusinessProfile }) {
         <Fact term="Catatan kaki, Indonesia">{documentFooter.id}</Fact>
         <Fact term="Catatan kaki, Inggris">{documentFooter.en}</Fact>
       </dl>
-      <div>
+      <div className="cc-stack cc-stack--tight">
         <h3 className="cc-section-title">Rekening</h3>
         {bankAccounts.length > 0 ? (
           <ul className="cc-list">

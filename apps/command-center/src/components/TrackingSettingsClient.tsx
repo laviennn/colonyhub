@@ -122,7 +122,7 @@ export function TrackingSettingsClient({
             disabled={!canEdit}
             onChange={(e) => setGa4MeasurementId(e.target.value)}
           />
-          <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--cc-text-muted)' }}>
+          <span className="cc-hint">
             Receives CTA clicks (cta_click, whatsapp_click, email_click, generate_lead),
             service_view, and article_view once Analytics consent is granted.
           </span>
@@ -143,7 +143,7 @@ export function TrackingSettingsClient({
             disabled={!canEdit}
             onChange={(e) => setGtmContainerId(e.target.value)}
           />
-          <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--cc-text-muted)' }}>
+          <span className="cc-hint">
             Loads GTM with Consent Mode v2 signals and receives dataLayer events automatically.
           </span>
         </div>
@@ -172,7 +172,7 @@ export function TrackingSettingsClient({
             disabled={!canEdit}
             onChange={(e) => setMetaPixelId(e.target.value)}
           />
-          <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--cc-text-muted)' }}>
+          <span className="cc-hint">
             Digits only (8–20 digits). Loads strictly after Marketing consent is granted and tracks
             PageView, ViewContent, and Contact events.
           </span>

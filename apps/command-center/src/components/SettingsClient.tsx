@@ -227,7 +227,6 @@ export function SettingsClient({
               onClick={() => selectRole(r)}
             >
               {r.name}
-              {r.isSystem ? ' ★' : ''}
             </button>
           ))}
         </div>
@@ -259,46 +258,29 @@ export function SettingsClient({
             </div>
           </div>
 
+          {isEditingSystemSuperAdmin ? (
+            <p className="cc-hint">This role always has full access to every menu. It cannot be changed.</p>
+          ) : null}
+
           {/* Menu Permission Matrix */}
-          <div style={{ display: 'grid', gap: 10 }}>
+          <div className="cc-perms">
             {MATRIX_MENUS.map((menu) => {
               const flags = permDraft[menu.key] ?? emptyMenuPermission();
               return (
                 <div
                   key={menu.key}
-                  style={{
-                    border: '1px solid var(--cc-border)',
-                    borderRadius: 'var(--cc-r-sm)',
-                    padding: '14px 16px',
-                    background: 'var(--cc-surface-subtle)',
-                    display: 'grid',
-                    gap: 10,
-                  }}
+                  className="cc-perm"
                 >
-                  <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
-                    <div>
-                      <strong style={{ fontSize: '0.92rem' }}>{menu.label}</strong>
-                      <span className="mono" style={{ fontSize: '0.72rem', color: 'var(--cc-text-muted)', marginLeft: 8 }}>
-                        {menu.href}
-                      </span>
-                    </div>
-                    {isEditingSystemSuperAdmin ? (
-                      <span className="cc-badge">Full access (*)</span>
-                    ) : null}
+                  <div>
+                    <strong>{menu.label}</strong>
+                    <span className="mono cc-perm-href">{menu.href}</span>
                   </div>
 
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
+                  <div className="cc-perm-actions">
                     {ALL_ACTIONS.filter((a) => menu.actions.includes(a)).map((action) => (
                       <label
                         key={action}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 6,
-                          fontSize: '0.84rem',
-                          fontWeight: 500,
-                          cursor: isSuperAdmin && !isEditingSystemSuperAdmin ? 'pointer' : 'default',
-                        }}
+                        style={{ cursor: isSuperAdmin && !isEditingSystemSuperAdmin ? 'pointer' : 'default' }}
                       >
                         <input
                           type="checkbox"

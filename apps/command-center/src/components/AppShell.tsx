@@ -155,8 +155,8 @@ export function AppShell({
             <div className="cc-user-name">{user.displayName}</div>
             <div className="cc-user-role">{user.roleName}</div>
           </Link>
-          <div style={{ display: 'grid', gap: 8 }}>
-            <ThemeToggle />
+          <div className="cc-sidebar-actions">
+            <ThemeToggle compact />
             <button
               type="button"
               className="cc-signout-btn"

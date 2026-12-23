@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { shiftPeriod, type Period } from '@colonyhub/content/business';
+import { ChevronIcon } from '@/components/icons';
 import { formatPeriod } from '../shared';
 import { financeHref, type FinanceParams } from './params';
 
@@ -21,7 +22,7 @@ export function PeriodPicker({ params, thisMonth }: { params: FinanceParams; thi
   return (
     <div role="group" aria-label="Bulan" className="cc-fin-period">
       <Link href={hrefOf(previous)} scroll={false} className="cc-btn cc-btn--ghost" aria-label={`Bulan sebelumnya, ${formatPeriod(previous)}`}>
-        ‹
+        <ChevronIcon direction="left" />
       </Link>
       <select
         className="cc-select"
@@ -37,11 +38,11 @@ export function PeriodPicker({ params, thisMonth }: { params: FinanceParams; thi
       </select>
       {isLatest ? (
         <button type="button" className="cc-btn cc-btn--ghost" disabled aria-label="Bulan berikutnya belum berjalan">
-          ›
+          <ChevronIcon direction="right" />
         </button>
       ) : (
         <Link href={hrefOf(next)} scroll={false} className="cc-btn cc-btn--ghost" aria-label={`Bulan berikutnya, ${formatPeriod(next)}`}>
-          ›
+          <ChevronIcon direction="right" />
         </Link>
       )}
     </div>

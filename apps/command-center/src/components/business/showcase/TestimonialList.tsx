@@ -170,7 +170,7 @@ function AskForm({
         <label htmlFor="ask-project">Proyek klien</label>
         <select
           id="ask-project"
-          className="cc-input"
+          className="cc-select"
           data-autofocus
           aria-required
           aria-invalid={errors.project ? true : undefined}

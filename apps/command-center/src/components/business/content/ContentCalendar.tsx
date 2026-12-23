@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useSyncExternalStore, useTransition } from 'react';
 import { contentCalendar, shiftPeriod, type Period } from '@colonyhub/content/business';
+import { ChevronIcon } from '@/components/icons';
 import { FilterSelect, formatPeriod, LimitNote, SidePanel, useNotice, type ListData } from '../shared';
 import { ContentAgenda, ContentRows } from './ContentAgenda';
 import { ContentItemForm } from './ContentItemForm';
@@ -83,12 +84,12 @@ export function ContentCalendar({
       <div className="cc-toolbar">
         <nav className="cc-month-nav" aria-label="Pilih bulan">
           <Link href={addressOf({ bulan: shiftPeriod(period, -1) })} className="cc-btn cc-btn--ghost">
-            <span aria-hidden="true">‹</span>
+            <ChevronIcon direction="left" />
             <span className="cc-sr">Bulan sebelumnya</span>
           </Link>
           <h2 aria-live="polite">{formatPeriod(period)}</h2>
           <Link href={addressOf({ bulan: shiftPeriod(period, 1) })} className="cc-btn cc-btn--ghost">
-            <span aria-hidden="true">›</span>
+            <ChevronIcon direction="right" />
             <span className="cc-sr">Bulan berikutnya</span>
           </Link>
         </nav>

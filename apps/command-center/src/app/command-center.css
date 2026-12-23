@@ -25,6 +25,10 @@
   --cc-pill-active-bg: var(--navy);
   --cc-pill-active-fg: var(--on-dark);
   --cc-focus-ring: rgba(63, 75, 184, 0.18);
+  /* A variable cannot be read inside an image, so this is --slate, and --on-dark-2 in the dark theme. */
+  --cc-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235A6178' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9.5 6 6 6-6'/%3E%3C/svg%3E");
+  /* Coral itself is too light for text on white. */
+  --cc-danger-text: color-mix(in srgb, var(--coral) 62%, var(--navy));
 
   --cc-r-sm: 12px;
   --cc-r-md: var(--r);
@@ -58,6 +62,8 @@ html[data-theme='dark'] {
   --cc-pill-active-bg: var(--on-dark);
   --cc-pill-active-fg: var(--navy);
   --cc-focus-ring: rgba(138, 148, 242, 0.28);
+  --cc-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23BFC3D9' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9.5 6 6 6-6'/%3E%3C/svg%3E");
+  --cc-danger-text: var(--coral);
 }
 
 body {
@@ -66,6 +72,7 @@ body {
   font-family: var(--f-body);
   min-height: 100dvh;
   -webkit-tap-highlight-color: transparent;
+  accent-color: var(--cc-accent-link);
 }
 
 .cc-shell a,
@@ -119,7 +126,7 @@ body {
 .cc-brand-sub {
   display: block;
   font-family: var(--f-mono);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   color: var(--periwinkle);
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -202,9 +209,9 @@ body {
 
 .cc-user-role {
   font-family: var(--f-mono);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   color: var(--lime);
   margin-top: 2px;
 }
@@ -231,6 +238,12 @@ body {
   width: 16px;
   height: 16px;
   flex-shrink: 0;
+}
+
+.cc-sidebar-actions {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 8px;
 }
 
 .cc-theme-btn--compact {
@@ -281,6 +294,8 @@ body {
   padding: 12px 6px;
   gap: 2px;
   overflow-y: auto;
+  /* The bar has a place of its own, so the rows stay in line with the account below. */
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   scroll-padding-block: 24px;
   /* The inherited color would switch off the always visible bar below, which shows that there is more. */
@@ -304,8 +319,8 @@ body {
 }
 
 .cc-sidebar--grouped .cc-nav-link {
-  min-height: 40px;
-  padding-block: 7px;
+  min-height: 36px;
+  padding-block: 5px;
   flex-shrink: 0;
 }
 
@@ -313,15 +328,15 @@ body {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin-top: 14px;
+  margin-top: 8px;
 }
 
 .cc-nav-group-title,
 .cc-sheet-group-title {
   font-family: var(--f-mono);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 500;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
@@ -388,6 +403,11 @@ body {
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 16px;
+}
+
+.cc-card-head > div:first-child:not(:last-child) {
+  flex: 1 1 0;
+  min-width: min(100%, 220px);
 }
 
 .cc-card-title {
@@ -491,12 +511,12 @@ body {
 
 .cc-btn--danger {
   background: var(--cc-surface);
-  color: var(--coral);
+  color: var(--cc-danger-text);
   border-color: var(--cc-border);
 }
 
 .cc-btn--danger:hover:not(:disabled) {
-  border-color: var(--coral);
+  border-color: var(--cc-danger-text);
 }
 
 .cc-btn--sm {
@@ -577,9 +597,27 @@ body {
 }
 
 /* ---------- Native List / Table Rows ---------- */
+/* One surface with lines between the rows. Inside a card the card is that surface. */
 .cc-list {
   display: grid;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  border: 1px solid var(--cc-border);
+  border-radius: var(--cc-r-md);
+  background: var(--cc-surface);
+}
+
+.cc-list:empty {
+  display: none;
+}
+
+.cc-list > * + * {
+  border-top: 1px solid var(--cc-border);
+}
+
+:is(.cc-card, .cc-panel) .cc-list {
+  border: 0;
+  border-radius: 0;
+  background: none;
 }
 
 .cc-list-row {
@@ -587,21 +625,51 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 14px 16px;
-  border: 1px solid var(--cc-border);
-  border-radius: var(--cc-r-sm);
-  background: var(--cc-surface);
-  transition: border-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
-  min-height: 60px;
+  padding: 16px 20px;
+  transition: background var(--t-fast) var(--ease);
+  min-height: 64px;
 }
 
-.cc-list-row:hover {
-  border-color: var(--cc-accent-link);
+.cc-list > :first-child:is(.cc-list-row),
+.cc-list > :first-child > .cc-list-row {
+  border-start-start-radius: calc(var(--cc-r-md) - 1px);
+  border-start-end-radius: calc(var(--cc-r-md) - 1px);
 }
 
-.cc-list-row--active {
-  border-color: var(--cc-border-strong);
+.cc-list > :last-child:is(.cc-list-row),
+.cc-list > :last-child > .cc-list-row {
+  border-end-start-radius: calc(var(--cc-r-md) - 1px);
+  border-end-end-radius: calc(var(--cc-r-md) - 1px);
+}
+
+:is(.cc-card, .cc-panel) .cc-list .cc-list-row {
+  padding: 14px 0;
+  border-radius: 0;
+}
+
+/* The room around the first and last row is already there: the gap to the title and the card's own edge. */
+:is(.cc-card, .cc-panel) .cc-list:not(:first-child) {
+  margin-top: -8px;
+}
+
+:is(.cc-card, .cc-panel) .cc-list:last-child {
+  margin-bottom: -12px;
+}
+
+:is(.cc-card, .cc-panel) .cc-list a.cc-list-row {
+  margin-inline: -12px;
+  padding-inline: 12px;
+}
+
+/* Only a row that opens something answers to the pointer. */
+a.cc-list-row:hover,
+.cc-list .cc-list-row--active {
   background: var(--cc-surface-subtle);
+}
+
+:is(.cc-card, .cc-panel) .cc-list .cc-list-row--active {
+  margin-inline: -12px;
+  padding-inline: 12px;
 }
 
 .cc-list-main {
@@ -622,15 +690,15 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  font-family: var(--f-mono);
-  font-size: 0.75rem;
+  gap: 6px 12px;
+  font-size: 0.8125rem;
   color: var(--cc-text-muted);
 }
 
 /* ---------- Forms & Editor ---------- */
 .cc-field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 
@@ -648,23 +716,114 @@ body {
   border-radius: var(--cc-r-sm);
   background: var(--cc-surface-subtle);
   color: var(--cc-text);
-  padding: 11px 14px;
+  padding: 10px 14px;
   font-family: var(--f-body);
   font-size: 0.9375rem;
-  min-height: 46px;
+  min-height: 44px;
   transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
 }
 
 html:not([data-theme='dark']) .cc-input,
 html:not([data-theme='dark']) .cc-select,
 html:not([data-theme='dark']) .cc-textarea {
-  background: #ffffff;
+  background-color: #ffffff;
+}
+
+/* The arrow of the browser sits against the edge and cannot be moved, so the select brings its own. */
+.cc-select {
+  appearance: none;
+  padding-right: 38px;
+  line-height: 1.4;
+  background-image: var(--cc-chevron);
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 16px 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+:is(.cc-input, .cc-select, .cc-textarea):disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* With a mouse the open list follows the theme where the browser can; a phone keeps its own picker. */
+@supports (appearance: base-select) {
+  @media (hover: hover) and (pointer: fine) {
+    .cc-select,
+    .cc-select::picker(select) {
+      appearance: base-select;
+    }
+
+    .cc-select {
+      align-items: center;
+      overflow: clip;
+      overflow-clip-margin: content-box;
+    }
+
+    .cc-select::picker-icon {
+      display: none;
+    }
+
+    .cc-select::picker(select) {
+      max-height: min(340px, 60dvh);
+      margin-block: 6px;
+      padding: 6px;
+      border: 1px solid var(--cc-border);
+      border-radius: var(--cc-r-sm);
+      background: var(--cc-surface);
+      color: var(--cc-text);
+      box-shadow: 0 12px 32px rgba(11, 18, 48, 0.14);
+      scrollbar-color: var(--cc-text-muted) transparent;
+    }
+
+    .cc-select option {
+      gap: 12px;
+      min-height: 38px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+
+    .cc-select option:is(:hover, :focus-visible) {
+      outline: none;
+      background: color-mix(in srgb, var(--cc-accent-link) 12%, transparent);
+    }
+
+    .cc-select option:checked {
+      font-weight: 600;
+    }
+
+    .cc-select option::checkmark {
+      order: 1;
+      margin-left: auto;
+      color: var(--cc-accent-link);
+    }
+  }
+}
+
+.cc-hint {
+  color: var(--cc-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.cc-back-link {
+  display: inline-block;
+  margin-bottom: 8px;
+}
+
+.cc-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
 }
 
 .cc-input::placeholder,
 .cc-textarea::placeholder {
   color: var(--cc-text-muted);
-  opacity: 0.72;
+  opacity: 0.86;
 }
 
 .cc-textarea {
@@ -699,12 +858,11 @@ html:not([data-theme='dark']) .cc-textarea {
 
 .cc-password-toggle {
   position: absolute;
-  right: 8px;
-  min-height: 32px;
+  right: 5px;
+  min-height: 34px;
   padding: 0 10px;
   border-radius: 8px;
-  font-family: var(--f-mono);
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   font-weight: 500;
   color: var(--cc-text-muted);
   background: var(--cc-surface);
@@ -1101,7 +1259,7 @@ html:not([data-theme='dark']) .cc-textarea {
     min-height: 48px;
     border-radius: var(--cc-r-sm);
     color: var(--cc-text-muted);
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     font-weight: 600;
     transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), transform 120ms var(--ease);
   }
@@ -1269,7 +1427,7 @@ html:not([data-theme='dark']) .cc-textarea {
     border: 1px solid var(--cc-border);
   }
 
-  .cc-editor-panel--hidden-mobile {
+  .cc-editor-grid > .cc-editor-panel--hidden-mobile {
     display: none;
   }
 
@@ -1359,6 +1517,7 @@ html:not([data-theme='dark']) .cc-textarea {
 
 .cc-ss-stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   align-content: start;
 }
@@ -1409,8 +1568,7 @@ html:not([data-theme='dark']) .cc-textarea {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  font-family: var(--f-mono);
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   color: var(--cc-text-muted);
 }
 
@@ -1740,8 +1898,52 @@ html[data-theme='dark'] .cc-ss-error {
 .cc-account-role {
   width: auto;
   min-width: 150px;
-  min-height: 38px;
-  padding: 6px 10px;
+  min-height: 36px;
+  padding-block: 5px;
+  font-size: 0.8125rem;
+}
+
+/* ---------- Settings > Roles: one line per menu ---------- */
+.cc-perms {
+  display: grid;
+  border-block: 1px solid var(--cc-border);
+}
+
+.cc-perm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  align-items: center;
+  gap: 6px 20px;
+  padding: 10px 0;
+}
+
+.cc-perm + .cc-perm {
+  border-top: 1px solid var(--cc-border);
+}
+
+.cc-perm strong {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.cc-perm-href {
+  margin-left: 8px;
+  color: var(--cc-text-muted);
+  font-size: 0.75rem;
+}
+
+/* Every action keeps its own column, so a row reads against the one above. */
+.cc-perm-actions {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.cc-perm-actions label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 0.84rem;
 }
 
 .cc-account-create,
@@ -1856,5 +2058,40 @@ html[data-theme='dark'] .cc-shell :focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .cc-user-card--link {
     transition: none;
+  }
+}
+
+/* ---------- Phones: every page, also the ones without business modules ---------- */
+@media (max-width: 768px) {
+  /* Below 16px iOS zooms into a field that gets the focus. */
+  :is(.cc-main, .cc-login-page) :is(.cc-input, .cc-select, .cc-textarea) {
+    font-size: 1rem;
+  }
+
+  .cc-main :is(.cc-btn, .cc-pill) {
+    min-height: 44px;
+  }
+
+  .cc-list-row {
+    padding-inline: 16px;
+  }
+
+  .cc-password-toggle::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
+  }
+
+  .cc-perm {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 14px 0 8px;
+  }
+
+  .cc-perm-actions {
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  }
+
+  .cc-perm-actions label {
+    min-height: 44px;
   }
 }

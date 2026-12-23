@@ -3,15 +3,6 @@
    Builds on the cc-* classes and --cc-* variables of command-center.css.
    ========================================================================== */
 
-:root {
-  /* Coral itself is too light for text on white. */
-  --cc-danger-text: color-mix(in srgb, var(--coral) 62%, var(--navy));
-}
-
-html[data-theme='dark'] {
-  --cc-danger-text: var(--coral);
-}
-
 /* ---------- Layout ---------- */
 .cc-biz {
   display: grid;
@@ -111,11 +102,6 @@ html[data-theme='dark'] {
   color: var(--cc-pill-active-fg);
 }
 
-.cc-biz .cc-btn--danger,
-.cc-panel .cc-btn--danger {
-  color: var(--cc-danger-text);
-}
-
 .cc-btn[aria-disabled='true'] {
   opacity: 0.55;
   cursor: progress;
@@ -144,8 +130,39 @@ html[data-theme='dark'] {
 }
 
 .cc-toolbar-select {
-  flex: 0 1 160px;
+  flex: 0 1 auto;
   width: auto;
+  min-width: 168px;
+  max-width: 260px;
+}
+
+.cc-toolbar-filters > .cc-pill {
+  min-height: 44px;
+  padding-inline: 18px;
+}
+
+/* A bar with only a search: the filters stay next to it. */
+.cc-toolbar[role='search'],
+.cc-toolbar[role='search'] .cc-toolbar-filters {
+  justify-content: flex-start;
+}
+
+/* Two views of the same thing: one control, not two filters. */
+.cc-views {
+  flex-wrap: nowrap;
+  gap: 4px;
+  padding: 3px;
+  border: 1.5px solid var(--cc-border);
+  border-radius: var(--cc-r-sm);
+  background: var(--cc-surface);
+}
+
+.cc-views .cc-pill {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 35px;
+  border: 0;
+  border-radius: 9px;
 }
 
 /* ---------- States ---------- */
@@ -1217,6 +1234,11 @@ html:has(.cc-biz .cc-form-actions) {
   gap: 8px;
 }
 
+.cc-month-nav .cc-btn {
+  width: 44px;
+  padding: 0;
+}
+
 .cc-month-nav h2 {
   min-width: 10.5ch;
   font-size: 1.0625rem;
@@ -1451,6 +1473,39 @@ html:has(.cc-biz .cc-form-actions) {
   .cc-toolbar-select {
     flex: 1 1 0;
     min-width: 0;
+    max-width: none;
+    padding-inline: 12px 32px;
+    background-position-x: right 12px;
+  }
+
+  .cc-views .cc-pill {
+    min-height: 44px;
+  }
+
+  .cc-toolbar-filters {
+    justify-content: flex-start;
+  }
+
+  .cc-facts--wide dd {
+    font-size: 0.9375rem;
+  }
+
+  .cc-facts--wide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+  }
+
+  .cc-today-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  /* 44px to tap, without moving what is around it. A border, because the text is cut at the padding. */
+  .cc-lead-name button,
+  .cc-row-button {
+    margin-block: -10px;
+    border-block: 10px solid transparent;
   }
 
   /* These choices are too long to stand next to each other. */
