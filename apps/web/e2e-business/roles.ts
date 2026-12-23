@@ -20,6 +20,11 @@ export const ROLES = {
   financeView: { finance: { view: true } },
   /** Makes drafts and expenses, and decides nothing. */
   financeCreate: { finance: { view: true, create: true, edit: true } },
+  /** Runs projects and the team without seeing any amount. */
+  projectsNoMoney: {
+    projects: { view: true, create: true, edit: true, publish: true, delete: true },
+    team: { view: true, create: true, edit: true, delete: true },
+  },
   /** Everything in Settings that a custom role can get. */
   settingsAll: { settings: { view: true, create: true, edit: true, delete: true } },
 } as const satisfies Record<string, Grants | 'superadmin'>;

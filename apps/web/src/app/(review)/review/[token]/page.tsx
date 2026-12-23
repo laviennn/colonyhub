@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { BothLanguages } from '@/components/review/BothLanguages';
 import { CLOSED_COPY } from '@/components/review/copy';
+import { DeliverableReview } from '@/components/review/DeliverableReview';
 import { ProposalReview } from '@/components/review/ProposalReview';
 import { readReview } from '@/lib/review';
 
@@ -14,8 +15,11 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
     // Shown by error.tsx. The cause is logged where it happened.
     throw new Error('The document could not be read.');
   }
-  const { locale, answers, isFirstVisit, document } = review;
-  return (
-    <ProposalReview snapshot={document.snapshot} locale={locale} answers={answers} isFirstVisit={isFirstVisit} />
+  const { document, locale, answers, isFirstVisit } = review;
+  const shared = { locale, answers, isFirstVisit };
+  return document.kind === 'proposal' ? (
+    <ProposalReview snapshot={document.snapshot} {...shared} />
+  ) : (
+    <DeliverableReview snapshot={document.snapshot} until={document.until} {...shared} />
   );
 }

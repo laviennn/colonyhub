@@ -8,17 +8,17 @@ export type PickedClient = { id: string; name: string };
 
 /** Finds a client by name. It asks for names only, so it also works for people who may not see clients. */
 export function ClientPicker({
+  url = '/api/business/proposals/clients',
   value,
   error,
   onChange,
-  url = '/api/business/proposals/clients',
   optional = false,
 }: {
+  /** The names for this module, because each asks for a permission of its own. */
+  url?: string;
   value: PickedClient | null;
   error?: string;
   onChange: (client: PickedClient | null) => void;
-  /** The names for this module, because each asks for a permission of its own. */
-  url?: string;
   optional?: boolean;
 }) {
   const id = useId();

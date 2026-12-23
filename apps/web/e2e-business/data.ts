@@ -3,6 +3,7 @@ import type {
   AccessRecordInput,
   BusinessProfileInput,
   ClientInput,
+  DeliverableInput,
   ExpenseInput,
   InvoiceDraftInput,
   InvoiceLineInput,
@@ -13,6 +14,7 @@ import type {
   QuickLeadInput,
   RenewalInput,
   ReviewDecision,
+  TeamMemberInput,
 } from '@colonyhub/content/business';
 import { MAIN_ITEM, shiftDate, todayJakarta } from '@colonyhub/content/business';
 import {
@@ -24,6 +26,7 @@ import {
   getInvoice,
   getLead,
   getPostgresDb,
+  getProject,
   getProposal,
   getRenewal,
   issueInvoice,
@@ -37,13 +40,16 @@ import {
   saveAccessRecord,
   saveBusinessProfile,
   saveClient,
+  saveDeliverable,
   saveExpense,
   saveInvoiceDraft,
   saveMilestone,
   saveProposal,
   saveRenewal,
+  saveTeamMember,
   sendProposal,
   submitReviewDecisions,
+  teamLoad,
   updateLead,
   voidPayment,
   type Actor,
@@ -225,6 +231,10 @@ export const data = {
     const input = { name: uniqueName('Proyek'), model: 'seed' as const, units: ['creative' as const], startOn: todayJakarta() };
     return done(createProject({ ...input, ...overrides, clientId }, actorOf('superadmin'), newOperation()));
   },
+  addDeliverable: (projectId: string, overrides: Partial<DeliverableInput> = {}) =>
+    done(
+      saveDeliverable({ projectId, unit: 'creative', title: uniqueName('Logo'), ...overrides }, actorOf('superadmin'), newOperation()),
+    ),
   addMilestone: (projectId: string, overrides: Partial<MilestoneInput> = {}) =>
     done(
       saveMilestone(
@@ -299,6 +309,12 @@ export const data = {
     return { first, second, third };
   },
   invoice: getInvoice,
+  addMember: (overrides: Partial<TeamMemberInput> = {}) =>
+    done(
+      saveTeamMember({ name: uniqueName('Rina'), kind: 'tim', units: ['creative'], ...overrides }, actorOf('superadmin'), newOperation()),
+    ),
+  project: getProject,
+  member: async (id: string) => (await teamLoad(todayJakarta(), { memberId: id })).items[0]!.member,
 
   /** Changes a proposal the way a colleague would while a test has it open. */
   async changeProposal(id: string, change: Partial<ProposalDraft>) {

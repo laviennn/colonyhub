@@ -30,6 +30,15 @@ export type ProposalSnapshot = {
   content: ProposalDraft;
 };
 
+/** What the client looks at to approve a deliverable. The last day is that of the link, which can be renewed. */
+export type DeliverableSnapshot = {
+  clientName: string;
+  projectName: string;
+  title: string;
+  linkUrl: string;
+  sentOn: IsoDate;
+};
+
 const composed = (text: string) => text.normalize('NFC');
 /**
  * Phones and computers write the same accent as one character or as two. Once more at the end, because
