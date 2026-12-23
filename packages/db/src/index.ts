@@ -28,3 +28,4 @@ export * from './business/proposals';
 export * from './business/retainers';
 export * from './business/finance-summary';
 export * from './business/reviews';
+export * from './business/attention';

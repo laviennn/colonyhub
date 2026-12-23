@@ -55,15 +55,52 @@ export async function recordWorkerRun<T extends Record<string, unknown>>(
   return summary;
 }
 
-/** The last run that finished, whether it went well or not. */
-export async function lastWorkerRun(job: WorkerJob): Promise<{ finishedAt: string; status: 'ok' | 'error' } | null> {
+/** The last run that finished, whether it went well or not, unless `onlyOk` asks for one that did. */
+export async function lastWorkerRun(
+  job: WorkerJob,
+  { onlyOk = false }: { onlyOk?: boolean } = {},
+): Promise<{ finishedAt: string; status: 'ok' | 'error' } | null> {
   const [run] = await getBusinessDb()
     .select({ finishedAt: workerRuns.finishedAt, status: workerRuns.status })
     .from(workerRuns)
-    .where(and(eq(workerRuns.job, job), isNotNull(workerRuns.finishedAt)))
+    .where(
+      and(eq(workerRuns.job, job), isNotNull(workerRuns.finishedAt), onlyOk ? eq(workerRuns.status, 'ok') : undefined),
+    )
     .orderBy(desc(workerRuns.startedAt))
     .limit(1);
   return run ? { finishedAt: run.finishedAt!.toISOString(), status: run.status } : null;
+}
+
+const DAILY_LIMIT_MS = 26 * 60 * 60 * 1000;
+
+/** The daily jobs run every morning, so more than 26 hours without a good run means that one is missing. */
+export async function isDailyWorkerLate(now: Date): Promise<boolean> {
+  const last = await lastWorkerRun('business-daily', { onlyOk: true });
+  return !last || now.getTime() - Date.parse(last.finishedAt) > DAILY_LIMIT_MS;
+}
+
+export type WorkerRunView = {
+  job: WorkerJob;
+  startedAt: string;
+  /** Null for a run that is still busy, or that was cut off. */
+  finishedAt: string | null;
+  status: 'ok' | 'error';
+  summary: Record<string, unknown>;
+};
+
+/** The latest run of each job that ever ran. */
+export async function latestWorkerRuns(): Promise<WorkerRunView[]> {
+  const rows = await getBusinessDb()
+    .selectDistinctOn([workerRuns.job])
+    .from(workerRuns)
+    .orderBy(workerRuns.job, desc(workerRuns.startedAt));
+  return rows.map(({ job, startedAt, finishedAt, status, summary }) => ({
+    job,
+    startedAt: startedAt.toISOString(),
+    finishedAt: finishedAt?.toISOString() ?? null,
+    status,
+    summary,
+  }));
 }
 
 /**

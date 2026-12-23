@@ -41,11 +41,14 @@ export function LeadBoard({
   people,
   today,
   access,
+  openedId,
 }: {
   initial: ListData<LeadItem>;
   people: Person[];
   today: string;
   access: ClientAccess;
+  /** The lead whose panel is open at the start, for a link to it from another page. */
+  openedId?: string;
 }) {
   const list = useFilteredList('/api/business/leads', initial, FILTERS);
   const { items, filters, setFilter } = list;
@@ -56,6 +59,11 @@ export function LeadBoard({
   );
   const [showClosed, setShowClosed] = useState(false);
   const [opened, setOpened] = useState<LeadItem | null>(null);
+  // After the first render, because a panel is not part of what the server sends.
+  useEffect(() => {
+    if (openedId) setOpened(initial.items.find(({ id }) => id === openedId) ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the address names another lead
+  }, [openedId]);
   const [moving, setMoving] = useState<LeadItem | null>(null);
   const [dragged, setDragged] = useState<LeadItem | null>(null);
   const [dropRefusal, setDropRefusal] = useState<Refusal | null>(null);

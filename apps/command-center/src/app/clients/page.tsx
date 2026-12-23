@@ -15,11 +15,12 @@ import { recentMonths } from '@/lib/periods';
 
 export const metadata: Metadata = { title: 'Prospek & Klien | colonyhub' };
 
-type Props = { searchParams: Promise<{ bagian?: string | string[] }> };
-type TabProps = { access: ClientAccess };
+type Props = { searchParams: Promise<{ bagian?: string | string[]; prospek?: string | string[] }> };
+type TabProps = { access: ClientAccess; leadId?: string };
 
 export default businessPage<Props>({ menu: 'clients', action: 'view' }, async ({ searchParams }, { user, can }) => {
-  const Tab = TABS[clientTab((await searchParams).bagian)];
+  const { bagian, prospek } = await searchParams;
+  const Tab = TABS[clientTab(bagian)];
   const access: ClientAccess = {
     create: can('clients', 'create'),
     edit: can('clients', 'edit'),
@@ -30,18 +31,18 @@ export default businessPage<Props>({ menu: 'clients', action: 'view' }, async ({
     <AppShell user={user}>
       <BusinessScreen>
         <ClientsHead canCreate={access.create} />
-        <Tab access={access} />
+        <Tab access={access} leadId={typeof prospek === 'string' ? prospek : undefined} />
       </BusinessScreen>
     </AppShell>
   );
 });
 
-async function LeadsTab({ access }: TabProps) {
+async function LeadsTab({ access, leadId }: TabProps) {
   const months = recentMonths();
   const [leads, people, rows] = await Promise.all([listLeads(), listPeople(), leadSourceFunnel(months)]);
   return (
     <>
-      <LeadBoard initial={leads} people={people} today={todayJakarta()} access={access} />
+      <LeadBoard initial={leads} people={people} today={todayJakarta()} access={access} openedId={leadId} />
       <LeadFunnel {...months} rows={rows} />
     </>
   );
