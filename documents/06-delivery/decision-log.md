@@ -192,7 +192,7 @@
   5. A publish that changes the WhatsApp number or email requires an explicit lead-routing confirmation, enforced by the server and recorded in the audit.
 - Editorial limits: title 120 / description 320 / label 80 / message 1000 characters (hard); warnings above 60 / 160 for title / description.
 - Reason and evidence: plan checkpoints F01–F05 (local); finalization on 2026-12-13 closed A07 dev-login/seed hardening, A09 repeated sync failure alerting (`ops-alert.ts` + HMAC webhook + `sync_alert` audit), and WAI-ARIA editor tab/screen-reader accessibility. Unit, Postgres, ops-alert, bundle audit, and 30/30 E2E results recorded in `05-release/checkpoint.md`.
-- Approved by: user (deploy approved 2026-12-24).
+- Approved by: pending user review.
 - Affected docs/routes: all 13 public pages × EN/ID metadata, header/hero/bottom CTAs, footer, contact page, floating chat, home JSON-LD, `/llms.txt`, `/login`, `packages/db/src/seed.ts`, `.env.example`; new migration `0003_public_site_settings.sql`.
 - Follow-up owner: user (staging/production release authorization and production DB check for `.local` accounts per `05-release/handoff.md`).
 
@@ -204,7 +204,7 @@
   3. **Snapshot separation & WIB scheduling (`0004_editorial_scheduling_rss.sql`, `packages/db`, `apps/command-center`):** separated working draft, scheduled snapshot, and published snapshot (`article_snapshots`, `article_schedule_jobs` with single pending job constraint, `article_revalidation_queue` transactional outbox, optimistic `revision` conflict `409`). Added authenticated worker endpoint `POST /api/cron/publish-scheduled` (`CRON_SECRET` Bearer, timing-safe, `503` fail-closed in prod if unset) and `FOR UPDATE SKIP LOCKED` in PostgreSQL, plus pre-`0004` zero-downtime read fallback.
   4. **Public web covers & bilingual RSS 2.0 (`apps/web`):** wired public reads to published snapshots only; connected series covers to Homepage (4:3, decorative `alt=""`), Insights listing (16:9), Article Detail (1280×720 WebP + `1200x630` JPEG for OG/Twitter/`BlogPosting.image`); added `/insights/feed.xml` and `/id/insights/feed.xml` (max 20 published items per locale, dedicated projection without `blocks_json`, stable `urn:colonyhub:article:{articleId}` GUID, `dc:creator`, `media:thumbnail`, XML autodiscovery in `<head>` via `LocaleShell.tsx`).
 - Reason and evidence: F01–F05 checkpoints verified locally on 2026-12-14 (`pnpm typecheck` 5/5, `pnpm lint` 2/2 0 warnings, `pnpm test` 39+27, clean E2E build + 0-secret client bundle audit, `pnpm test:e2e` 35/35, zero new dependencies).
-- Approved by: user (deploy approved 2026-12-24).
+- Approved by: pending user review.
 - Affected docs/routes: `/`, `/id`, `/insights`, `/id/insights`, `/insights/[slug]`, `/id/insights/[slug]`, `/insights/feed.xml`, `/id/insights/feed.xml`, `/api/revalidate`, Command Center article editor & `/api/cron/publish-scheduled`, `.env.example`; new migration `0004_editorial_scheduling_rss.sql`.
 - Follow-up owner: user (visual sign-off on v1 series covers, commit/branch decision, and staging/production migration & scheduler authorization per `05-qa/handoff.md`).
 
