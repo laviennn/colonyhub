@@ -247,3 +247,26 @@ export function buildBlogPostingJsonLd(input: {
   }
   return schema;
 }
+
+/** Work on its own page, with only what a reader can see there. */
+export function buildCreativeWorkJsonLd(input: {
+  canonical: string;
+  name: string;
+  description: string;
+  inLanguage: Locale;
+  imageUrl: string;
+  dateModified: string;
+}): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'CreativeWork',
+    '@id': `${input.canonical}#work`,
+    url: input.canonical,
+    name: input.name,
+    description: input.description,
+    inLanguage: input.inLanguage,
+    image: input.imageUrl,
+    dateModified: input.dateModified,
+    creator: { '@id': `${PRODUCTION_ORIGIN}/#organization` },
+  };
+}

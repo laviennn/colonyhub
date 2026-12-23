@@ -5,7 +5,10 @@ import {
   type ClientLocale,
   type ContentSnapshot,
   type DeliverableSnapshot,
+  type PortfolioReviewSnapshot,
+  type TestimonialSnapshot,
   type ProposalSnapshot,
+  type ReportSnapshot,
   type ReviewDecision,
   type ReviewKind,
   type ReviewRevokeReason,
@@ -18,6 +21,9 @@ import { invalid, lockClient, lockEditableClient, NOT_FOUND } from './client-loc
 import { contentReview } from './content-items';
 import { deliverableReview } from './deliverable-reviews';
 import { proposalReview } from './proposals';
+import { reportReview } from './reports';
+import { portfolioReview } from './showcase';
+import { testimonialReview } from './testimonials';
 import {
   hasExpired,
   newReviewToken,
@@ -40,13 +46,16 @@ import { reviewDecisions, reviewLinks } from './schema';
 export { createReviewLink } from './review-links';
 
 /**
- * What an answer does, per kind of link. Phase 7 adds `report`, `portfolio` and `testimonial`. Until then such a link answers a client with `closed`, and cannot get a
+ * What an answer does, per kind of link. A kind without rules answers a client with `closed`, and cannot get a
  * new token (`review_kind_unsupported`). It can always be revoked.
  */
 const KIND_RULES: Partial<Record<ReviewKind, ReviewKindRules>> = {
   proposal: proposalReview,
   content: contentReview,
   deliverable: deliverableReview,
+  report: reportReview,
+  portfolio: portfolioReview,
+  testimonial: testimonialReview,
 };
 
 export type ReviewLinkRecord = {
@@ -59,8 +68,9 @@ export type ReviewLinkRecord = {
   | { kind: 'proposal'; snapshot: ProposalSnapshot | null }
   | { kind: 'deliverable'; snapshot: DeliverableSnapshot | null }
   | { kind: 'content'; snapshot: ContentSnapshot | null }
-  /** `snapshot` is null when the link is not to be read any more. */
-  | { kind: Exclude<ReviewKind, 'proposal' | 'deliverable' | 'content'>; snapshot: unknown }
+  | { kind: 'report'; snapshot: ReportSnapshot | null }
+  | { kind: 'portfolio'; snapshot: PortfolioReviewSnapshot | null }
+  | { kind: 'testimonial'; snapshot: TestimonialSnapshot | null }
 );
 
 export type ReviewDecisionRecord = {

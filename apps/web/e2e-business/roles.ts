@@ -37,6 +37,12 @@ export const ROLES = {
   /** Sees the fee, and may not record an expense. */
   kolNoPay: { kol: { view: true, create: true, edit: true }, finance: { view: true } },
   kolPay: { kol: { view: true, create: true, edit: true }, finance: { view: true, create: true } },
+  reportsView: { reports: { view: true } },
+  reportsEdit: { reports: { view: true, create: true, edit: true } },
+  portfolioView: { portfolio: { view: true } },
+  portfolioEdit: { portfolio: { view: true, create: true, edit: true } },
+  portfolioPublish: { portfolio: { view: true, publish: true } },
+  portfolioDelete: { portfolio: { view: true, delete: true } },
   /** Everything in Settings that a custom role can get. */
   settingsAll: { settings: { view: true, create: true, edit: true, delete: true } },
 } as const satisfies Record<string, Grants | 'superadmin'>;

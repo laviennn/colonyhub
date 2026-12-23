@@ -13,6 +13,7 @@ import { PublicSettingsProvider } from '@/components/PublicSettingsProvider';
 import { RouteProgressBar } from '@/components/RouteProgressBar';
 import { TrackingScripts } from '@/components/TrackingScripts';
 import { getPublicSettings, toClientSettings } from '@/lib/public-settings';
+import { siteHasWork } from '@/lib/work';
 import '@fontsource/sora/400.css';
 import '@fontsource/sora/600.css';
 import '@fontsource/sora/700.css';
@@ -34,7 +35,7 @@ export async function LocaleShell({
   children: React.ReactNode;
 }) {
   const dict = getDictionary(locale);
-  const [tracking, settings] = await Promise.all([getTrackingSettings(), getPublicSettings()]);
+  const [tracking, settings, hasWork] = await Promise.all([getTrackingSettings(), getPublicSettings(), siteHasWork()]);
 
   return (
     <html lang={locale}>
@@ -63,7 +64,7 @@ export async function LocaleShell({
           }}
         />
         <AnalyticsBridge locale={locale} />
-        <PublicSettingsProvider value={toClientSettings(settings, locale)}>{children}</PublicSettingsProvider>
+        <PublicSettingsProvider value={toClientSettings(settings, locale, hasWork)}>{children}</PublicSettingsProvider>
         <CookieConsent locale={locale} />
       </body>
     </html>

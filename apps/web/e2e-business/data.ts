@@ -23,6 +23,7 @@ import type {
 import { MAIN_ITEM, periodOf, shiftDate, todayJakarta } from '@colonyhub/content/business';
 import {
   businessProfile,
+  cancelProject,
   createProject,
   createQuickLead,
   getBusinessProfile,
@@ -150,6 +151,9 @@ export const data = {
         newOperation(),
       ),
     ),
+
+  cancelProject: ({ id, revision }: { id: string; revision: number }) =>
+    done(cancelProject(id, { reason: 'Uji', confirmOpenItems: { deliverables: 0, milestones: 0 } }, revision, actorOf('superadmin'), newOperation())),
 
   /** Complete, so it can be sent as it is. */
   proposalDraft: (overrides: Partial<ProposalDraft> = {}): ProposalDraft => ({
@@ -303,11 +307,13 @@ export const data = {
   },
   projectsNamed: async (name: string) => (await listProjectBoard()).items.filter((project) => project.name === name),
 
-  /** Made by hand, for a new client unless `clientId` is given. */
-  addProject: async (overrides: Partial<ProjectInput> = {}) => {
-    const clientId = overrides.clientId ?? (await data.addClient()).id;
+  /** Made by hand, for a new client unless one is given: its id alone, or with other fields. */
+  async addProject(given: string | Partial<ProjectInput> = {}) {
+    const overrides = typeof given === 'string' ? { clientId: given } : given;
+    const client = overrides.clientId ? { id: overrides.clientId, name: '' } : await data.addClient();
     const input = { name: uniqueName('Proyek'), model: 'seed' as const, units: ['creative' as const], startOn: todayJakarta() };
-    return done(createProject({ ...input, ...overrides, clientId }, actorOf('superadmin'), newOperation()));
+    const project = await done(createProject({ ...input, ...overrides, clientId: client.id }, actorOf('superadmin'), newOperation()));
+    return { ...project, clientName: client.name };
   },
   addDeliverable: (projectId: string, overrides: Partial<DeliverableInput> = {}) =>
     done(

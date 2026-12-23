@@ -34,3 +34,47 @@ export * from './business/digest';
 export { listProjectNames } from './business/social-shared';
 export * from './business/content-items';
 export * from './business/kol';
+export {
+  deleteReport,
+  getReport,
+  listReports,
+  listShowcaseProjects,
+  saveReport,
+  shareReport,
+  suggestReportMetrics,
+  type ReportDetail,
+  type ReportListItem,
+  type ReportRecord,
+  type ShowcaseLink,
+  type ShowcaseProject,
+} from './business/reports';
+export { enqueuePublicSync, flushPublicSync } from './business/public-sync';
+export {
+  createOwnWork,
+  createPortfolioFromProject,
+  getPortfolio,
+  getPublishedWork,
+  hasPublishedWork,
+  listPortfolio,
+  listPublishedWork,
+  publishPortfolio,
+  requestPortfolioPermission,
+  savePortfolio,
+  withdrawPortfolio,
+  type PortfolioDetail,
+  type PortfolioListItem,
+  type PortfolioRecord,
+} from './business/showcase';
+export {
+  getPublicContentOfClient,
+  getTestimonial,
+  listPublishedTestimonials,
+  listTestimonials,
+  publishTestimonial,
+  requestTestimonial,
+  withdrawTestimonial,
+  type PublicContentOfClient,
+  type TestimonialDetail,
+  type TestimonialListItem,
+  type TestimonialRecord,
+} from './business/testimonials';

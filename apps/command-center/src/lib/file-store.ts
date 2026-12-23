@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import * as blob from '@vercel/blob';
 import type { StoreKind } from '@colonyhub/db';
+import { getPublicWebUrl } from './revalidate-web';
 
 export interface FileStore {
   /** Writes the object, over an earlier attempt at the same pathname. Only public files get a url. */
@@ -13,6 +14,8 @@ export interface FileStore {
   }): Promise<{ url: string | null }>;
   /** Null when there is no such object. */
   read(pathname: string, store?: StoreKind): Promise<{ stream: ReadableStream; contentType: string } | null>;
+  /** Where everyone can open a file of the public store. Null when there is no such object. */
+  publicUrl(pathname: string): Promise<string | null>;
   /** Also succeeds when the object is already gone. */
   remove(store: StoreKind, pathname: string): Promise<void>;
 }
@@ -88,6 +91,15 @@ const blobStore: FileStore = {
     const bytes = await new Response(found.stream).arrayBuffer();
     return { stream: new Response(bytes).body!, contentType: found.blob.contentType };
   },
+  async publicUrl(pathname) {
+    try {
+      const abortSignal = AbortSignal.timeout(TIMEOUT_MS);
+      return (await blob.head(pathname, { ...requireCredentials('public'), abortSignal })).url;
+    } catch (error) {
+      if (error instanceof blob.BlobNotFoundError) return null;
+      throw error;
+    }
+  },
   async remove(store, pathname) {
     await blob.del(pathname, { ...requireCredentials(store), abortSignal: AbortSignal.timeout(TIMEOUT_MS) });
   },
@@ -123,6 +135,11 @@ function folderStore(dir: string): FileStore {
         if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
         throw error;
       }
+    },
+    // The public site serves this folder itself, outside Vercel: api/local-files.
+    async publicUrl(pathname) {
+      const isThere = await fs.stat(locate('public', pathname)).then(() => true, () => false);
+      return isThere ? `${getPublicWebUrl()}/api/local-files/${pathname}` : null;
     },
     async remove(store, pathname) {
       await fs.rm(locate(store, pathname), { force: true });

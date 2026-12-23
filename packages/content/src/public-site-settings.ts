@@ -19,6 +19,7 @@ import {
 import { getPublicPagesContent } from './pages-content';
 import { SERVICE_DETAILS } from './service-details';
 import { formatWhatsappDisplay, normalizeWhatsappNumber } from './whatsapp';
+import { WORK_PAGE } from './work-content';
 
 export { formatWhatsappDisplay, normalizeWhatsappNumber };
 
@@ -38,6 +39,7 @@ export const PUBLIC_PAGE_DEFS = [
   { key: 'insights', path: '/insights', label: 'Insights' },
   { key: 'contact', path: '/contact', label: 'Contact' },
   { key: 'privacy', path: '/privacy', label: 'Privacy' },
+  { key: 'work', path: '/work', label: 'Work' },
 ] as const;
 
 export type PublicPageKey = (typeof PUBLIC_PAGE_DEFS)[number]['key'];
@@ -380,6 +382,8 @@ function defaultPageSeo(locale: Locale, key: PublicPageKey): { title: string; de
       return { title: pages.contactPage.seoTitle, description: pages.contactPage.seoDescription };
     case 'privacy':
       return { title: pages.privacyPage.seoTitle, description: pages.privacyPage.seoDescription };
+    case 'work':
+      return { title: WORK_PAGE[locale].seoTitle, description: WORK_PAGE[locale].seoDescription };
     default: {
       const slug = key.replace(/^service-/, '');
       const detail = SERVICE_DETAILS.find((d) => d.slug === slug)!;

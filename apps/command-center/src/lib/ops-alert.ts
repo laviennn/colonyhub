@@ -118,7 +118,25 @@ export async function notifyDailyJobsFailure(input: { failedJobs: string[]; corr
   });
 }
 
-async function deliverAlert(payload: OpsAlertPayload | DailyJobsAlertPayload): Promise<OpsAlertOutcome> {
+/** How often the public site may miss a change to the portfolio or testimonials before someone hears of it. */
+const PUBLIC_SYNC_ALERT_AT = 3;
+
+/** One alert, at the third failure in a row. The worker goes on trying after that. */
+export async function notifyPublicSyncFailure({ attempts, failed }: { attempts: number; failed: number }): Promise<void> {
+  if (failed === 0 || attempts !== PUBLIC_SYNC_ALERT_AT) return;
+  await deliverAlert({
+    event: 'public_sync.repeated_failure',
+    severity: 'warning',
+    service: 'colonyhub-command-center',
+    attempts,
+    waitingJobs: failed,
+    correlationId: crypto.randomUUID(),
+    publicWebOrigin: safeOrigin(getPublicWebUrl()),
+    timestamp: new Date().toISOString(),
+  });
+}
+
+async function deliverAlert(payload: { event: string; correlationId: string } & Record<string, unknown>): Promise<OpsAlertOutcome> {
   const body = JSON.stringify(payload);
   console.error(`[ops-alert] ${body}`);
 

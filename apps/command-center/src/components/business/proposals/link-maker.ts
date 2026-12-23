@@ -1,3 +1,4 @@
+import type { TestimonialRequest } from '@colonyhub/content/business';
 import { refusal, type Answer, type Mutation } from '../shared/requests';
 
 type Link = { linkId: string; rawToken: string | null };
@@ -11,11 +12,27 @@ export type LinkTarget =
   | { deliverableId: string; revision: number; reviewPointId: string | null }
   /** Content is chosen in the dialog itself, so it is asked for at the moment of sending. */
   | { chosenContent: () => { clientId: string; itemIds: string[] } }
+  | { reportId: string; revision: number }
+  | { portfolioId: string; revision: number }
+  | { testimonial: TestimonialRequest }
   | { linkId: string };
 
 function requestFor(target: Exclude<LinkTarget, { linkId: string }>): Mutation {
   if ('chosenContent' in target) {
     return { method: 'POST', url: '/api/business/content-items/request-review', body: { input: target.chosenContent() } };
+  }
+  if ('testimonial' in target) {
+    return { method: 'POST', url: '/api/business/testimonials/request', body: { input: target.testimonial } };
+  }
+  if ('reportId' in target) {
+    return { method: 'POST', url: `/api/business/reports/${target.reportId}/share`, body: { expectedRevision: target.revision } };
+  }
+  if ('portfolioId' in target) {
+    return {
+      method: 'POST',
+      url: `/api/business/portfolio/${target.portfolioId}/request-permission`,
+      body: { expectedRevision: target.revision },
+    };
   }
   return 'proposalId' in target
     ? {

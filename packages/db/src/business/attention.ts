@@ -16,6 +16,7 @@ import {
 import { hasMenuPermission, type MenuKey, type PermissionSubject } from '../menus';
 import { articleRevalidationQueue, articleScheduleJobs } from '../schema';
 import { contentDue } from './attention-content';
+import { reportDue } from './attention-reports';
 import { attentionItem, type AttentionContext, type AttentionItem, type AttentionRule } from './attention-shared';
 import { openAmount } from './finance-shared';
 import { LIST_LIMIT } from './lists';
@@ -327,6 +328,7 @@ const RULES: Partial<Record<AttentionKind, AttentionRule>> = {
   invoice_draft: invoiceDraft,
   invoice_due: invoiceDue,
   renewal: renewalDue,
+  report_due: reportDue,
   content_due: contentDue,
   worker_late: workerLate,
 };

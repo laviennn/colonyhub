@@ -120,7 +120,7 @@ export function useProposalDatabase() {
         await done(closeAnyway(id, revision, state.actor));
       }
     },
-    /** A link of a kind that a later phase brings. */
+    /** A link of another kind, without the report itself. */
     addReportLink: (clientId: string) =>
       getPostgresDb().transaction((tx) =>
         createReviewLink(tx, {

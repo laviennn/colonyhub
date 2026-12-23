@@ -10,7 +10,9 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
+import { clientProjects, reviewLinks } from './business/schema';
 
 /**
  * Postgres schema for Colony Command Center & Public Site (Phase 03).
@@ -197,7 +199,15 @@ export const projects = pgTable('projects', {
   seoJson: jsonb('seo_json'),
   publishedAt: timestamp('published_at', { withTimezone: true }),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
-});
+  /** From here on for the portfolio (Track 07, phase 7). Null for own work. */
+  clientProjectId: uuid('client_project_id').references((): AnyPgColumn => clientProjects.id, { onDelete: 'restrict' }),
+  /** The link with which the client permitted what the draft shows now. */
+  permissionLinkId: uuid('permission_link_id').references((): AnyPgColumn => reviewLinks.id, { onDelete: 'restrict' }),
+  permissionNote: text('permission_note'),
+  withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
+  withdrawReason: text('withdraw_reason'),
+  revision: integer('revision').notNull().default(1),
+}, (t) => [uniqueIndex('projects_client_project_uidx').on(t.clientProjectId)]);
 
 export const inquiries = pgTable('inquiries', {
   id: uuid('id').defaultRandom().primaryKey(),

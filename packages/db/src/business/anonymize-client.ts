@@ -5,10 +5,13 @@ import { contentHash } from './canonical-json';
 import { clearInputHashes, inactiveProspect, invalid, lockClient, NOT_FOUND } from './client-lock';
 import { openAmount } from './finance-shared';
 import { runMutation, writeAudit, type Actor, type BusinessTx, type MutationResult } from './runtime';
+import { clearPortfolio } from './showcase';
+import { clearTestimonials } from './testimonials';
 import {
   clientAccessRecords,
   clientContacts,
   clientProjects,
+  clientReports,
   clients,
   expenses,
   invoices,
@@ -85,8 +88,7 @@ const nextRevision = (
 /**
  * They run in this order, in one transaction, while the client is locked. Whoever writes to a client
  * must hold that lock as well, or a step could miss a new row. A phase that stores something about a
- * client adds its step before `clearClient`: 7 reports, portfolio and testimonials. The rows are locked in
- * the order that client-lock.ts gives.
+ * client adds its step before `clearClient`. The rows are locked in the order that client-lock.ts gives.
  */
 const ANONYMIZE_STEPS: readonly AnonymizeStep[] = [
   removeContacts,
@@ -98,6 +100,9 @@ const ANONYMIZE_STEPS: readonly AnonymizeStep[] = [
   clearInvoices,
   removeContentItems,
   clearCampaigns,
+  removeReports,
+  clearPortfolio,
+  clearTestimonials,
   clearReviewLinks,
   clearAccessRecords,
   clearRenewals,
@@ -307,6 +312,13 @@ async function clearInvoices(tx: BusinessTx, clientId: string): Promise<string[]
     .where(ofClient);
   const spent = await tx.select({ id: expenses.id }).from(expenses).where(eq(expenses.clientId, clientId));
   return idsOf([...all, ...received, ...spent]);
+}
+
+/** A report has nothing that the bookkeeping needs. Its link is closed and emptied with the others. */
+async function removeReports(tx: BusinessTx, clientId: string): Promise<string[]> {
+  return idsOf(
+    await tx.delete(clientReports).where(eq(clientReports.clientId, clientId)).returning({ id: clientReports.id }),
+  );
 }
 
 async function clearAccessRecords(tx: BusinessTx, clientId: string): Promise<string[]> {

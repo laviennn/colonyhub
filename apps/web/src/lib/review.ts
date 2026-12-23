@@ -1,6 +1,23 @@
 import { cache } from 'react';
-import { clientMoment, type ClientLocale, type ContentSnapshot, type DeliverableSnapshot, type ProposalSnapshot, type ReviewDecision } from '@colonyhub/content/business';
-import { answerableContentIds, errorName, getReviewByToken, isBusinessSuiteEnabled, type ReviewDecisionRecord, type ReviewLinkRecord } from '@colonyhub/db';
+import {
+  clientMoment,
+  type ClientLocale,
+  type ContentSnapshot,
+  type DeliverableSnapshot,
+  type PortfolioReviewSnapshot,
+  type ProposalSnapshot,
+  type ReportSnapshot,
+  type ReviewDecision,
+  type TestimonialSnapshot,
+} from '@colonyhub/content/business';
+import {
+  answerableContentIds,
+  errorName,
+  getReviewByToken,
+  isBusinessSuiteEnabled,
+  type ReviewDecisionRecord,
+  type ReviewLinkRecord,
+} from '@colonyhub/db';
 
 /** An answer as the page shows it, with nothing that is only for colonyhub. */
 export type RecordedAnswer = {
@@ -38,7 +55,10 @@ export type OpenReview = {
         until: string;
         /** What can still be answered as it is shown here. The rest has changed since, or was taken back. */
         openRefs: string[];
-      };
+      }
+    | { kind: 'report'; snapshot: ReportSnapshot; until: string }
+    | { kind: 'portfolio'; snapshot: PortfolioReviewSnapshot; until: string }
+    | { kind: 'testimonial'; snapshot: TestimonialSnapshot; until: string };
 };
 
 /** Null when there is nothing to show, also for a kind that has no page yet. */
@@ -50,6 +70,15 @@ async function documentOf(link: ReviewLinkRecord): Promise<OpenReview['document'
   if (link.kind === 'content' && link.snapshot?.items) {
     const openRefs = await answerableContentIds(link.id);
     return { kind: link.kind, snapshot: link.snapshot, until: clientMoment(link.expiresAt, link.locale), openRefs };
+  }
+  if (link.kind === 'report' && link.snapshot) {
+    return { kind: link.kind, snapshot: link.snapshot, until: clientMoment(link.expiresAt, link.locale) };
+  }
+  if (link.kind === 'portfolio' && link.snapshot) {
+    return { kind: link.kind, snapshot: link.snapshot, until: clientMoment(link.expiresAt, link.locale) };
+  }
+  if (link.kind === 'testimonial' && link.snapshot) {
+    return { kind: link.kind, snapshot: link.snapshot, until: clientMoment(link.expiresAt, link.locale) };
   }
   return null;
 }

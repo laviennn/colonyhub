@@ -59,7 +59,7 @@ describe('public site settings — defaults (F01)', () => {
       expect(resolved.seo[locale].home.ogTitle).toBe(dict.seo.homeTitle);
       expect(resolved.seo[locale].home.ogDescription).toBe(dict.seo.homeDescription);
     }
-    expect(PUBLIC_PAGE_KEYS).toHaveLength(13);
+    expect(PUBLIC_PAGE_KEYS).toHaveLength(14);
   });
 
   it('empty overrides reproduce current CTA labels and destinations', () => {

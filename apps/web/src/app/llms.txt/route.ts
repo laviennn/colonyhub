@@ -5,6 +5,7 @@ import {
 } from '@colonyhub/content';
 import { listAllCmsArticles } from '@colonyhub/db';
 import { getPublicSettings } from '@/lib/public-settings';
+import { listWork } from '@/lib/work';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,10 +20,16 @@ export async function GET() {
       `- [${u.officialName} (ID)](${PRODUCTION_ORIGIN}/id/services/${u.slug}): ${u.sub.id} (${u.stops.id.map(([name]) => name).join(', ')})`,
   ).join('\n');
 
-  const [publishedArticles, settings] = await Promise.all([
+  const [publishedArticles, settings, work, workInIndonesian] = await Promise.all([
     listAllCmsArticles({ status: 'published' }),
     getPublicSettings(),
+    listWork('en'),
+    listWork('id'),
   ]);
+  const workLines = [
+    ...work.map(({ slug, title, summary }) => `- [${title} (EN)](${canonicalUrl('en', `/work/${slug}`)}): ${summary}`),
+    ...workInIndonesian.map(({ slug, title, summary }) => `- [${title} (ID)](${canonicalUrl('id', `/work/${slug}`)}): ${summary}`),
+  ];
   const instagram = settings.social.instagram;
   const insightsLines =
     publishedArticles.length > 0
@@ -79,6 +86,7 @@ export async function GET() {
     '## Curated Published Insights',
     insightsLines,
     '',
+    ...(workLines.length > 0 ? ['## Work', ...workLines, ''] : []),
   ].join('\n');
 
   return new Response(body, {

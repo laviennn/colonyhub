@@ -7,7 +7,7 @@ export const MAX_NAME = 120;
 export const MAX_NOTE = 2000;
 const ANSWER_LIMIT_MS = 20_000;
 
-export type SentAnswer = { itemRef: string; decision: ReviewDecision; note: string | null };
+export type SentAnswer = { itemRef: string; decision: ReviewDecision; note: string | null; payload?: object };
 export type Delivery =
   | {
       kind: 'recorded';

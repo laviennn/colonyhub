@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import type { Refusal } from './requests';
 import { SidePanel } from './SidePanel';
 import { RefusalAlert } from './states';
@@ -16,6 +16,10 @@ type FormProps = {
   /** What is erased, a line each, and what stays. */
   removed: readonly string[];
   kept: string;
+  /** What else to know before confirming. */
+  children?: ReactNode;
+  /** False while that is still being read: nothing can be confirmed yet. */
+  isReady?: boolean;
   onClose: () => void;
   onDone: () => void;
 };
@@ -29,7 +33,7 @@ export function ErasePanel({ open, ...props }: FormProps & { open: boolean }) {
   );
 }
 
-function EraseForm({ name, url, body = {}, removed, kept, onClose, onDone }: FormProps) {
+function EraseForm({ name, url, body = {}, removed, kept, children, isReady = true, onClose, onDone }: FormProps) {
   const id = useId();
   const { busy, send } = useMutation();
   const [typed, setTyped] = useState('');
@@ -41,6 +45,7 @@ function EraseForm({ name, url, body = {}, removed, kept, onClose, onDone }: For
     const isTyped = typed.trim().toLowerCase() === WORD;
     setNeedsWord(!isTyped);
     if (!isTyped) return document.getElementById(id)?.focus();
+    if (!isReady) return;
     const answer = await send({ method: 'POST', url, body });
     if (!answer) return;
     if (answer.ok) return onDone();
@@ -60,6 +65,7 @@ function EraseForm({ name, url, body = {}, removed, kept, onClose, onDone }: For
           ))}
         </ul>
       </div>
+      {children}
       <p className="cc-ss-muted">{kept}</p>
       {refusal ? <RefusalAlert refusal={refusal} /> : null}
       <div className="cc-field">
@@ -83,7 +89,7 @@ function EraseForm({ name, url, body = {}, removed, kept, onClose, onDone }: For
         ) : null}
       </div>
       <div className="cc-actions cc-form-actions">
-        <button type="submit" className="cc-btn cc-btn--danger" aria-disabled={busy}>
+        <button type="submit" className="cc-btn cc-btn--danger" aria-disabled={busy || !isReady}>
           {busy ? 'Menghapus…' : 'Hapus data pribadi'}
         </button>
         <button type="button" className="cc-btn cc-btn--ghost" aria-disabled={busy} onClick={() => (busy ? undefined : onClose())}>

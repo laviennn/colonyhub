@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   COLONY_UNITS,
   localePath,
+  WORK_PAGE,
   type Dictionary,
   type Locale,
 } from '@colonyhub/content';
@@ -136,7 +137,11 @@ export function SiteHeader({
   const aboutHref = localePath(locale, '/about');
   const contactHref = localePath(locale, '/contact');
   // Header consultation button follows the 'header' slot in Site Settings (label, destination, href).
-  const headerCta = usePublicSettings(locale).cta.header;
+  const { cta, hasWork } = usePublicSettings(locale);
+  const headerCta = cta.header;
+  // Every other link of the mobile menu comes one step later when Work is first.
+  const step = hasWork ? 1 : 0;
+  const isWorkActive = currentPath === '/work' || currentPath.startsWith('/work/');
 
   const isServicesActive = currentPath === '/services' || currentPath.startsWith('/services/');
   const isInsightsActive = currentPath === '/insights' || currentPath.startsWith('/insights/');
@@ -155,6 +160,13 @@ export function SiteHeader({
 
         <nav className="primary-nav" aria-label={dict.a11y.primaryNav}>
           <ul>
+            {hasWork ? (
+              <li>
+                <Link className="nav-link" href={localePath(locale, '/work')} aria-current={isWorkActive ? 'page' : undefined}>
+                  {WORK_PAGE[locale].nav}
+                </Link>
+              </li>
+            ) : null}
             <li
               className="has-mega"
               ref={megaWrapRef}
@@ -330,9 +342,19 @@ export function SiteHeader({
         }}
       >
         <nav className="wrap" aria-label={dict.a11y.mobileNav}>
+          {hasWork ? (
+            <Link
+              className="m-link"
+              style={{ '--k': 0 } as React.CSSProperties}
+              href={localePath(locale, '/work')}
+              aria-current={isWorkActive ? 'page' : undefined}
+            >
+              {WORK_PAGE[locale].nav}
+            </Link>
+          ) : null}
           <Link
             className="m-link"
-            style={{ '--k': 0 } as React.CSSProperties}
+            style={{ '--k': step + 0 } as React.CSSProperties}
             href={servicesHref}
             aria-current={isServicesActive ? 'page' : undefined}
           >
@@ -340,7 +362,7 @@ export function SiteHeader({
           </Link>
           <Link
             className="m-link"
-            style={{ '--k': 1 } as React.CSSProperties}
+            style={{ '--k': step + 1 } as React.CSSProperties}
             href={approachHref}
             aria-current={currentPath === '/approach' ? 'page' : undefined}
           >
@@ -348,14 +370,14 @@ export function SiteHeader({
           </Link>
           <Link
             className="m-link"
-            style={{ '--k': 2 } as React.CSSProperties}
+            style={{ '--k': step + 2 } as React.CSSProperties}
             href={`${servicesHref}#models`}
           >
             {dict.nav.models}
           </Link>
           <Link
             className="m-link"
-            style={{ '--k': 3 } as React.CSSProperties}
+            style={{ '--k': step + 3 } as React.CSSProperties}
             href={insightsHref}
             aria-current={isInsightsActive ? 'page' : undefined}
           >
@@ -363,7 +385,7 @@ export function SiteHeader({
           </Link>
           <Link
             className="m-link"
-            style={{ '--k': 4 } as React.CSSProperties}
+            style={{ '--k': step + 4 } as React.CSSProperties}
             href={aboutHref}
             aria-current={currentPath === '/about' ? 'page' : undefined}
           >
@@ -371,13 +393,13 @@ export function SiteHeader({
           </Link>
           <Link
             className="m-link"
-            style={{ '--k': 5 } as React.CSSProperties}
+            style={{ '--k': step + 5 } as React.CSSProperties}
             href={contactHref}
             aria-current={currentPath === '/contact' ? 'page' : undefined}
           >
             {dict.ft.contact}
           </Link>
-          <div className="m-foot" style={{ '--k': 6 } as React.CSSProperties}>
+          <div className="m-foot" style={{ '--k': step + 6 } as React.CSSProperties}>
             <Link
               className="btn btn--lime"
               {...ctaAnchorProps(headerCta)}

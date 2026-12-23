@@ -10,3 +10,4 @@ export * from './seo';
 export * from './editorial-series';
 export * from './rss';
 export * from './public-site-settings';
+export * from './work-content';

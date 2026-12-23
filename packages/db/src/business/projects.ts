@@ -289,7 +289,7 @@ async function findProject(tx: Pick<BusinessTx, 'select'>, id: string): Promise<
 type LockedProject = { client: ClientRecord; project: ProjectRecord };
 
 /** The project, locked after its client. A project never moves to another client. */
-async function lockProject(tx: BusinessTx, id: string): Promise<LockedProject | MutationFailure> {
+export async function lockProject(tx: BusinessTx, id: string): Promise<LockedProject | MutationFailure> {
   const found = isUuid(id) ? await findProject(tx, id) : null;
   if (!found) return NOT_FOUND;
   const client = await lockEditableClient(tx, found.clientId);

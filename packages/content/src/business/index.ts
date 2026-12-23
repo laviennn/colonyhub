@@ -16,3 +16,6 @@ export * from './reviews';
 export * from './uuid';
 export { formatWhatsappDisplay } from '../whatsapp';
 export * from './social';
+export * from './showcase';
+export * from './report-document';
+export * from './work-text';

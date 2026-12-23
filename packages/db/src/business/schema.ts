@@ -935,3 +935,4 @@ export const kolPlacements = pgTable(
     uniqueIndex('kol_placements_expense_uidx').on(t.expenseId),
   ],
 );
+export * from './schema-showcase';

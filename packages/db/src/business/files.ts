@@ -28,6 +28,7 @@ const MAX_NAME_LENGTH = 200;
 const FILE_OWNERS = {
   expense: { store: 'private', menu: 'finance', action: 'view' },
   payment: { store: 'private', menu: 'finance', action: 'view' },
+  portfolio: { store: 'public', menu: 'portfolio', action: 'view' },
 } as const satisfies Record<string, { store: StoreKind; menu: MenuKey; action: MenuAction }>;
 export type FileOwnerType = keyof typeof FILE_OWNERS;
 
@@ -223,4 +224,27 @@ export async function removeExpiredFiles(
     }
   }
   return { removed, failed, left: marked.length - tried };
+}
+
+/**
+ * For public images that must not stay open for another day, such as those of work that was taken off the
+ * site. The next `removeExpiredFiles` removes them, and the route that asked runs it right away.
+ */
+export async function discardFiles(tx: BusinessTx, fileIds: string[]): Promise<void> {
+  if (fileIds.length === 0) return;
+  const now = new Date();
+  await tx
+    .update(storedFiles)
+    .set({ ownerType: null, ownerId: null, deletedAt: now, updatedAt: now })
+    .where(inArray(storedFiles.id, fileIds));
+}
+
+/** Where uploaded images are, for the route that has to find their public address. */
+export async function findPublicFiles(ids: string[]): Promise<{ id: string; pathname: string }[]> {
+  const usable = ids.filter(isUuid);
+  if (usable.length === 0) return [];
+  return getBusinessDb()
+    .select({ id: storedFiles.id, pathname: storedFiles.pathname })
+    .from(storedFiles)
+    .where(and(inArray(storedFiles.id, usable), eq(storedFiles.store, 'public'), isNull(storedFiles.deletedAt)));
 }
