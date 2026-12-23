@@ -1208,29 +1208,6 @@ html:has(.cc-biz .cc-form-actions) {
   font-variant-numeric: tabular-nums;
 }
 
-.cc-today-figure {
-  position: relative;
-  align-content: start;
-  color: var(--cc-text-muted);
-  font-size: 0.8125rem;
-}
-
-.cc-today-figure .cc-kpi-value {
-  font-size: clamp(1.05rem, 1.7vw, 1.6rem);
-  overflow-wrap: anywhere;
-}
-
-.cc-today-figure--main {
-  border: 2px solid var(--cc-accent-link);
-}
-
-/* The whole card opens Finance. */
-.cc-today-figure a::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-
 /* ---------- Phones ---------- */
 @media (max-width: 768px) {
   .cc-notice {

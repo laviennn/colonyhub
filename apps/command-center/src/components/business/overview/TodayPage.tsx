@@ -15,10 +15,11 @@ import {
 } from '@colonyhub/db';
 import { AppShell } from '@/components/AppShell';
 import { QuickLeadButton } from '../clients/ClientsHead';
+import { KpiCards } from '../finance/KpiCards';
+import { readFinanceParams } from '../finance/params';
 import { BusinessScreen } from '../shared/BusinessScreen';
 import { AttentionList } from './AttentionList';
 import { ClientAnswers } from './ClientAnswers';
-import { FinanceFigures } from './FinanceFigures';
 import { InsightsReview } from './InsightsReview';
 import { ProjectPulse } from './ProjectPulse';
 import { RetrySection } from './RetrySection';
@@ -59,7 +60,7 @@ export async function TodayPage({ user }: { user: UserRecord }) {
       'Ringkasan bulan ini',
       canSee('finance'),
       () => getFinanceSummary(periodOf(today), today),
-      (summary) => <FinanceFigures summary={summary} />,
+      (summary) => <KpiCards summary={summary} params={readFinanceParams({}, periodOf(today))} />,
     ),
     part(
       'Perlu ditangani',
