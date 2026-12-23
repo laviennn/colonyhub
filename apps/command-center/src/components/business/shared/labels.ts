@@ -1,4 +1,4 @@
-import type { LeadSource, UnitSlug } from '@colonyhub/content/business';
+import type { ClientLocale, LeadSource, UnitSlug } from '@colonyhub/content/business';
 
 /** The Colony Units as the public site names them, without the word Unit. */
 export const UNIT_LABELS: Record<UnitSlug, string> = {
@@ -8,6 +8,11 @@ export const UNIT_LABELS: Record<UnitSlug, string> = {
   growth: 'Growth',
   social: 'Social',
   'data-analytics': 'Data',
+};
+
+export const LOCALE_LABELS: Record<ClientLocale, string> = {
+  id: 'Indonesia',
+  en: 'Inggris',
 };
 
 export const SOURCE_LABELS: Record<LeadSource, string> = {

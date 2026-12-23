@@ -4,19 +4,21 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { formatWhatsappDisplay, isClosedLeadStage } from '@colonyhub/content/business';
 import type { Person } from '@colonyhub/db';
-import { EmptyState, Fact, formatDate, SidePanel, SOURCE_LABELS, useNotice } from '../shared';
+import { EmptyState, Fact, formatDate, LOCALE_LABELS, SidePanel, SOURCE_LABELS, useNotice } from '../shared';
+import { ProposalSection } from '../proposals/ProposalSection';
+import type { ProposalItem } from '../proposals/types';
 import { AccessSection } from './AccessSection';
 import { AnonymizePanel } from './AnonymizePanel';
 import { ClientForm } from './ClientForm';
 import { ContactForm } from './ContactForm';
-import { CLIENT_KIND_LABELS, LOCALE_LABELS } from './labels';
+import { CLIENT_KIND_LABELS } from './labels';
 import { LeadDetail } from './LeadDetail';
 import { ownerName } from './owners';
 import { ClientStageBadge, ContactLinks, FollowUp, LeadStageBadge } from './parts';
 import { RenewalSection } from './Renewals';
 import type { ClientAccess, ClientView, ContactView } from './types';
 
-const READ_ONLY: ClientAccess = { create: false, edit: false, delete: false };
+const READ_ONLY: ClientAccess = { create: false, edit: false, delete: false, createProposal: false };
 
 /**
  * One client with everything that belongs to it. A later module adds its own section here, as a
@@ -27,12 +29,15 @@ export function ClientDetailView({
   isAnonymized,
   people,
   today,
+  proposals,
   access: granted,
 }: {
   detail: ClientView;
   isAnonymized: boolean;
   people: Person[];
   today: string;
+  /** Null for someone who may not see proposals. */
+  proposals: ProposalItem[] | null;
   access: ClientAccess;
 }) {
   // Nothing can be written to an anonymized client, whoever asks.
@@ -176,6 +181,10 @@ export function ClientDetailView({
           </ul>
         )}
       </section>
+
+      {proposals ? (
+        <ProposalSection clientId={client.id} items={proposals} canCreate={access.createProposal} />
+      ) : null}
 
       <RenewalSection
         clientId={client.id}

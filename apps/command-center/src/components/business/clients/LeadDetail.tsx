@@ -83,6 +83,11 @@ export function LeadDetail({
             Buka data klien
           </Link>
         ) : null}
+        {access.createProposal && mode === 'read' ? (
+          <Link href={`/proposals/new?klien=${lead.clientId}&prospek=${lead.id}`} className="cc-text-link">
+            Buat proposal
+          </Link>
+        ) : null}
       </div>
 
       <p ref={message} role="status" tabIndex={-1} className={saved ? 'cc-alert cc-alert--ok' : 'cc-sr'}>

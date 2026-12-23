@@ -109,10 +109,10 @@ describe('createSender', () => {
 
   it('names the fields of a refusal without the envelope around them', async () => {
     const send = createSender();
-    const issues = { 'input.name': 'Wajib diisi.', 'patch.lines.0.amount': 'Salah.', _: 'Belum ada yang diubah.' };
+    const issues = { 'input.name': 'Wajib diisi.', 'patch.lines.0.amount': 'Salah.', 'patch.draft.title': 'Kosong.', _: 'Belum ada yang diubah.' };
     fetchMock.mockResolvedValueOnce(json(400, { ok: false, code: 'invalid_input', error: 'Periksa lagi', issues }));
     expect(await send(save)).toMatchObject({
-      issues: { name: 'Wajib diisi.', 'lines.0.amount': 'Salah.', _: 'Belum ada yang diubah.' },
+      issues: { name: 'Wajib diisi.', 'lines.0.amount': 'Salah.', title: 'Kosong.', _: 'Belum ada yang diubah.' },
     });
   });
 

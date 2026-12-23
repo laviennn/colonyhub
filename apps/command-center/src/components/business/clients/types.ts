@@ -2,7 +2,13 @@ import type { ClientDetail, ClientListItem, LeadDetail, LeadListItem, RenewalLis
 import type { WithoutTimestamps } from '../shared';
 
 /** What this user may do, decided on the server. The API checks it again. */
-export type ClientAccess = { create: boolean; edit: boolean; delete: boolean };
+export type ClientAccess = {
+  create: boolean;
+  edit: boolean;
+  delete: boolean;
+  /** Of the proposals menu: shows the ways to start a proposal for this client. */
+  createProposal: boolean;
+};
 
 export type LeadItem = WithoutTimestamps<LeadListItem>;
 /** What saving a lead answers: the lead alone, without the name of its client. */

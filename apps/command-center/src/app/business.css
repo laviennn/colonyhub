@@ -787,6 +787,312 @@ html[data-theme='dark'] .cc-panel :focus-visible {
   outline: none;
 }
 
+/* ---------- Proposals ---------- */
+.cc-list-meta .cc-text-link {
+  font-size: inherit;
+}
+
+.cc-proposal-sum {
+  display: grid;
+  justify-items: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-proposal-sum span:first-child {
+  font-weight: 600;
+}
+
+.cc-proposal-sum span + span {
+  color: var(--cc-text-muted);
+  font-size: 0.8125rem;
+}
+
+.cc-page-form {
+  max-width: 720px;
+}
+
+.cc-picked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 6px 6px 14px;
+  border: 1.5px solid var(--cc-border);
+  border-radius: var(--cc-r-sm);
+}
+
+.cc-picked .cc-btn {
+  flex: none;
+}
+
+.cc-pick-list {
+  display: grid;
+  max-height: 264px;
+  overflow-y: auto;
+  border: 1px solid var(--cc-border);
+  border-radius: var(--cc-r-sm);
+}
+
+.cc-pick-list button {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0;
+  background: none;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.cc-pick-list li + li {
+  border-top: 1px solid var(--cc-border);
+}
+
+.cc-pick-list button:hover {
+  background: var(--cc-surface-subtle);
+}
+
+.cc-pick-list button:focus-visible {
+  outline-offset: -3px;
+}
+
+.cc-proposal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 20px;
+  align-items: start;
+}
+
+.cc-proposal-side {
+  position: sticky;
+  top: 24px;
+}
+
+.cc-proposal [data-field]:is(h2):focus,
+.cc-client-head h1:focus,
+.cc-problems:focus {
+  outline: none;
+}
+
+.cc-totals,
+.cc-totals dl {
+  display: grid;
+  gap: 14px;
+}
+
+.cc-totals dt {
+  color: var(--cc-text-muted);
+  font-size: 0.8125rem;
+}
+
+.cc-totals dd {
+  display: grid;
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-totals dd strong {
+  font-size: 1.0625rem;
+}
+
+.cc-totals dd span {
+  color: var(--cc-text-muted);
+  font-size: 0.8125rem;
+}
+
+.cc-totals .cc-totals-open {
+  color: var(--cc-danger-text);
+  font-weight: 600;
+}
+
+.cc-price-rows {
+  display: grid;
+}
+
+.cc-price-rows li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+
+.cc-price-rows li + li {
+  border-top: 1px solid var(--cc-border);
+}
+
+.cc-price-rows li > :last-child {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-text-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+}
+
+.cc-text-row > .cc-field:last-child {
+  grid-column: 1 / -1;
+}
+
+/* Grows with its text where the browser can; elsewhere `rows` comes close. */
+.cc-row-text {
+  min-height: 44px;
+  field-sizing: content;
+}
+
+.cc-row-add {
+  justify-self: start;
+}
+
+.cc-row-card {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--cc-border);
+  border-radius: var(--cc-r-sm);
+}
+
+.cc-row-card legend {
+  padding: 0 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.cc-row-card > .cc-btn {
+  justify-self: end;
+}
+
+.cc-row-fields {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.cc-row-fields > .cc-field {
+  grid-column: span 2;
+}
+
+.cc-row-card .cc-row-fields > .cc-field:first-child {
+  grid-column: span 4;
+}
+
+.cc-input--amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-basis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.cc-basis p {
+  flex: 1 1 260px;
+}
+
+.cc-basis-notes {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.cc-problems ul {
+  display: grid;
+  margin-top: 6px;
+}
+
+.cc-problems button {
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.cc-problems button span {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.cc-save-note {
+  flex: 1 1 200px;
+  align-self: center;
+  color: var(--cc-text-muted);
+  font-size: 0.8125rem;
+}
+
+.cc-save-sums {
+  display: none;
+  color: var(--cc-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-biz .cc-form-actions {
+  align-items: center;
+}
+
+/* A field that gets the focus must not end up under the bar, and a far one must not take long to reach. */
+html:has(.cc-biz .cc-form-actions) {
+  scroll-behavior: auto;
+  scroll-padding-block: 24px 96px;
+}
+
+/* In a page the bar stands on the page itself, not in a panel. */
+.cc-biz > .cc-form > .cc-form-actions {
+  margin-inline: 0;
+  border: 1px solid var(--cc-border);
+  border-radius: var(--cc-r-md) var(--cc-r-md) 0 0;
+}
+
+.cc-answer {
+  display: grid;
+  gap: 4px;
+  padding-left: 14px;
+  border-left: 1.5px solid var(--periwinkle);
+}
+
+.cc-history summary {
+  min-height: 44px;
+  padding-block: 10px;
+  color: var(--cc-accent-link);
+  cursor: pointer;
+}
+
+@media (max-width: 1100px) {
+  .cc-proposal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cc-proposal-side {
+    position: static;
+  }
+
+  .cc-save-sums {
+    display: block;
+  }
+}
+
+@media (max-width: 560px) {
+  .cc-form-pair--roomy {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cc-row-fields > .cc-field,
+  .cc-row-card .cc-row-fields > .cc-field:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
 /* One stage at a time where four columns would be too narrow to read. */
 @container (max-width: 760px) {
   .cc-board-tabs {
@@ -901,6 +1207,36 @@ html[data-theme='dark'] .cc-panel :focus-visible {
     flex: 1 1 auto;
   }
 
+  html:has(.cc-biz .cc-form-actions) {
+    scroll-padding-block: calc(72px + env(safe-area-inset-top, 0px)) calc(236px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Above the tab bar. */
+  .cc-biz .cc-form-actions {
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: 10px;
+  }
+
+  .cc-page-form {
+    padding: 16px;
+  }
+
+  .cc-save-note {
+    flex-basis: 100%;
+  }
+
+  .cc-biz .cc-form-actions .cc-btn {
+    padding-inline: 14px;
+  }
+
+  .cc-problems button {
+    min-height: 44px;
+  }
+
+  .cc-proposal-sum {
+    justify-items: start;
+  }
+
   .cc-table {
     font-size: 0.8125rem;
   }
@@ -915,6 +1251,10 @@ html[data-theme='dark'] .cc-panel :focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   .cc-panel,
   .cc-panel-backdrop,
   .cc-panel-box,

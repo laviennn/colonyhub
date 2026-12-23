@@ -7,7 +7,7 @@ export type Refusal = {
   status: number;
   code: string;
   message: string;
-  /** Messages by field name, as the form knows them. `_` is the whole form. */
+  /** Messages by field name, as the form knows them, so without `input.` or `patch.draft.`. `_` is the whole form. */
   issues: Record<string, string>;
   correlationId?: string;
 };
@@ -60,7 +60,7 @@ export async function askBusiness<T>(
       return refusal('unreadable', 'Server tidak menjawab dengan benar. Coba lagi.', { status });
     }
     const issues = Object.entries((answer.issues ?? {}) as Record<string, string>).map(
-      ([field, message]) => [field.replace(/^(input|patch)\./, ''), message] as const,
+      ([field, message]) => [field.replace(/^(input|patch)\.(draft\.)?/, ''), message] as const,
     );
     return refusal(answer.code, answer.error, {
       status,

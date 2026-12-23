@@ -15,6 +15,15 @@ type Panel = {
   /** Keeps the panel open during a save. Call what it returns when that has ended. */
   hold: () => () => void;
 };
+/** What the panel asks before it drops something. */
+export type ClosingQuestion = { label: string; text: string; stay: string; leave: string };
+const UNSAVED: ClosingQuestion = {
+  label: 'Isian belum disimpan',
+  text: 'Isian ini belum disimpan. Tutup dan buang isiannya?',
+  stay: 'Lanjut mengisi',
+  leave: 'Buang isian',
+};
+
 const PanelContext = createContext<Panel | null>(null);
 
 /** Null outside a panel. `useMutation` and `RecordFormView` use it, so forms do not have to. */
@@ -33,12 +42,15 @@ export function SidePanel({
   onClose,
   title,
   variant = 'panel',
+  question = UNSAVED,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   variant?: 'panel' | 'dialog';
+  /** For a panel in which something else than typed input can get lost. */
+  question?: ClosingQuestion;
   children: ReactNode;
 }) {
   const titleId = useId();
@@ -152,14 +164,14 @@ export function SidePanel({
           </button>
         </div>
         {isAsking ? (
-          <div role="alertdialog" aria-label="Isian belum disimpan" className="cc-panel-ask">
-            <p>Isian ini belum disimpan. Tutup dan buang isiannya?</p>
+          <div role="alertdialog" aria-label={question.label} className="cc-panel-ask">
+            <p>{question.text}</p>
             <div className="cc-actions">
               <button type="button" className="cc-btn cc-btn--navy" autoFocus onClick={goOn}>
-                Lanjut mengisi
+                {question.stay}
               </button>
               <button type="button" className="cc-btn cc-btn--danger" onClick={() => requestClose(true)}>
-                Buang isian
+                {question.leave}
               </button>
             </div>
           </div>

@@ -1,6 +1,15 @@
 import crypto from 'node:crypto';
-import type { AccessRecordInput, BusinessProfileInput, ClientInput, QuickLeadInput, RenewalInput } from '@colonyhub/content/business';
-import { shiftDate, todayJakarta } from '@colonyhub/content/business';
+import type {
+  AccessRecordInput,
+  BusinessProfileInput,
+  ClientInput,
+  ProposalDraft,
+  ProposalInput,
+  QuickLeadInput,
+  RenewalInput,
+  ReviewDecision,
+} from '@colonyhub/content/business';
+import { MAIN_ITEM, shiftDate, todayJakarta } from '@colonyhub/content/business';
 import {
   businessProfile,
   createQuickLead,
@@ -8,18 +17,24 @@ import {
   getClient,
   getLead,
   getPostgresDb,
+  getProposal,
   getRenewal,
   listClients,
   listLeads,
+  listProposals,
   listRenewals,
   saveAccessRecord,
   saveBusinessProfile,
   saveClient,
+  saveProposal,
   saveRenewal,
+  sendProposal,
+  submitReviewDecisions,
   updateLead,
   type Actor,
   type LeadRecord,
   type MutationResult,
+  type ProposalRecord,
 } from '@colonyhub/db';
 import { accountOf, type Role } from './roles';
 
@@ -100,6 +115,69 @@ export const data = {
       ),
     ),
 
+  /** Complete, so it can be sent as it is. */
+  proposalDraft: (overrides: Partial<ProposalDraft> = {}): ProposalDraft => ({
+    title: uniqueName('Website'),
+    model: 'seed',
+    locale: 'id',
+    units: ['creative'],
+    summary: 'Website baru untuk PT Contoh.',
+    scope: [{ id: newOperation(), unit: 'creative', text: 'Desain halaman utama' }],
+    exclusions: [{ id: newOperation(), text: 'Foto produk' }],
+    lines: [
+      {
+        id: newOperation(),
+        unit: 'creative',
+        kind: 'jasa',
+        billing: 'sekali',
+        description: 'Desain website',
+        amount: 10_000_000,
+      },
+    ],
+    milestones: [],
+    installments: [{ id: newOperation(), label: 'Lunas', amount: 10_000_000, milestoneId: null, dueOn: null }],
+    monthly: null,
+    assumptions: '',
+    ...overrides,
+  }),
+
+  /** A draft, for a new client unless `clientId` is given. */
+  async addProposal({ draft, ...overrides }: Partial<Omit<ProposalInput, 'draft'>> & { draft?: Partial<ProposalDraft> } = {}) {
+    return done(
+      saveProposal(
+        {
+          clientId: overrides.clientId ?? (await data.addClient()).id,
+          leadId: null,
+          validUntil: shiftDate(todayJakarta(), { days: 14 }),
+          ...overrides,
+          draft: data.proposalDraft(draft),
+        },
+        actorOf('superadmin'),
+        newOperation(),
+      ),
+    );
+  },
+
+  /** Sends a draft and gives the token, as only the first answer of the server does. */
+  async sendProposal({ id, revision }: Pick<ProposalRecord, 'id' | 'revision'>) {
+    const { linkId, rawToken } = await done(sendProposal(id, revision, actorOf('superadmin'), newOperation()));
+    return { linkId, rawToken: rawToken! };
+  },
+
+  /** What a client answers on the review page. */
+  async answer(rawToken: string, decision: ReviewDecision, note: string | null = null, name = 'Budi Contoh') {
+    const decisions = [{ itemRef: MAIN_ITEM, decision, note, payload: null }];
+    const answer = await submitReviewDecisions({ rawToken, name, decisions });
+    if (!answer.ok) throw new Error(`Refused: ${JSON.stringify(answer)}`);
+  },
+
+  /** Changes a proposal the way a colleague would while a test has it open. */
+  async changeProposal(id: string, change: Partial<ProposalDraft>) {
+    const { clientId, leadId, validUntil, draftJson, revision } = (await getProposal(id))!.proposal;
+    const input = { id, clientId, leadId, validUntil, expectedRevision: revision, draft: { ...draftJson, ...change } };
+    return done(saveProposal(input, actorOf('proposalsCreate'), newOperation()));
+  },
+
   /** There is one profile, so a test starts by emptying it or by filling it. */
   clearProfile: async () => void (await getPostgresDb().delete(businessProfile)),
   fillProfile: async (overrides: Partial<BusinessProfileInput> = {}) => {
@@ -130,6 +208,8 @@ export const data = {
   lead: getLead,
   client: getClient,
   renewal: getRenewal,
+  proposal: getProposal,
+  proposalsNamed: async (q: string) => (await listProposals({ q })).items,
   profile: getBusinessProfile,
 };
 

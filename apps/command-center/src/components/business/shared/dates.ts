@@ -16,6 +16,22 @@ export const formatDate = (date: IsoDate): string => long(date);
 /** Januari 2027 */
 export const formatPeriod = (period: Period): string => month(`${period}-01`);
 
+const moment = new Intl.DateTimeFormat('id-ID', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'Asia/Jakarta',
+});
+
+/** 23 Desember 2026 pukul 14.05 WIB, of a timestamp as the API gives it. */
+export function formatMoment(timestamp: string): string {
+  const parts = Object.fromEntries(moment.formatToParts(new Date(timestamp)).map(({ type, value }) => [type, value]));
+  return `${parts.day} ${parts.month} ${parts.year} pukul ${parts.hour}.${parts.minute} WIB`;
+}
+
 const HALF_A_YEAR = 183;
 
 /** Jum, 8 Jan. With the year when it is more than half a year away. */

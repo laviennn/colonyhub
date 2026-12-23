@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { todayJakarta } from '@colonyhub/content/business';
-import { getClient, isUuid, listPeople } from '@colonyhub/db';
+import { getClient, isUuid, listPeople, listProposals } from '@colonyhub/db';
 import { AppShell } from '@/components/AppShell';
 import { ClientDetailView } from '@/components/business/clients/ClientDetailView';
 import { BusinessScreen } from '@/components/business/shared';
@@ -15,7 +15,11 @@ type Props = { params: Promise<{ id: string }> };
 export default businessPage<Props>({ menu: 'clients', action: 'view' }, async ({ params }, { user, can }) => {
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  const [detail, people] = await Promise.all([getClient(id), listPeople()]);
+  const [detail, people, proposals] = await Promise.all([
+    getClient(id),
+    listPeople(),
+    can('proposals', 'view') ? listProposals({ clientId: id }) : null,
+  ]);
   if (!detail) notFound();
   return (
     <AppShell user={user}>
@@ -26,7 +30,13 @@ export default businessPage<Props>({ menu: 'clients', action: 'view' }, async ({
           isAnonymized={detail.client.anonymizedAt !== null}
           people={people}
           today={todayJakarta()}
-          access={{ create: can('clients', 'create'), edit: can('clients', 'edit'), delete: can('clients', 'delete') }}
+          proposals={proposals?.items ?? null}
+          access={{
+            create: can('clients', 'create'),
+            edit: can('clients', 'edit'),
+            delete: can('clients', 'delete'),
+            createProposal: can('proposals', 'create'),
+          }}
         />
       </BusinessScreen>
     </AppShell>

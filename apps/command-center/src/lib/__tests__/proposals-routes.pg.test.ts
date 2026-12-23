@@ -7,6 +7,7 @@ import {
   type ProposalDraft,
 } from '@colonyhub/content/business';
 import {
+  anonymizeClient,
   createQuickLead,
   createReviewLink,
   getPostgresDb,
@@ -22,6 +23,8 @@ import { resetBusinessTestDatabase } from '@colonyhub/db/business/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as cancel from '@/app/api/business/proposals/[id]/cancel/route';
 import * as proposal from '@/app/api/business/proposals/[id]/route';
+import * as names from '@/app/api/business/proposals/clients/route';
+import * as scope from '@/app/api/business/proposals/scope/route';
 import * as send from '@/app/api/business/proposals/[id]/send/route';
 import * as list from '@/app/api/business/proposals/route';
 import * as reissue from '@/app/api/business/review-links/[id]/reissue/route';
@@ -208,6 +211,47 @@ describe.skipIf(!databaseUrl)('proposal and client link routes', () => {
     }
   });
 
+  it('finds clients by name for a new proposal, with nothing but the id and the name', async () => {
+    const client = await saveClient({ name: 'CV Contoh Dua', kind: 'perusahaan', firstSource: 'artikel' }, actor, crypto.randomUUID());
+    if (!client.ok) throw new Error(client.reason);
+    // No access to clients at all: that is whom this route is for.
+    await as({ proposals: { view: true, create: true } });
+    const all = await call(names.GET);
+    expect(all).toMatchObject({ status: 200 });
+    expect(all.body.value).toEqual({
+      items: [
+        { id: client.value.id, name: 'CV Contoh Dua' },
+        { id: lead.clientId, name: 'PT Contoh Satu' },
+      ],
+      limitReached: false,
+    });
+    const found = async (q: string) =>
+      (await call(names.GET, { search: encodeURIComponent(q) })).body.value.items.map((item: { name: string }) => item.name);
+    expect(await found('dua')).toEqual(['CV Contoh Dua']);
+    for (const q of ['0812', '6281234567890', 'perusahaan', '%']) expect(await found(q), q).toEqual([]);
+    expect((await call(names.GET, { query: '?q=contoh' })).status).toBe(400);
+
+    session.token = superadmin;
+    await anonymizeClient(client.value.id, actor, crypto.randomUUID());
+    expect(await found('')).toEqual(['PT Contoh Satu']);
+  });
+
+  it('gives the published scope of the chosen units, in the language of the proposal', async () => {
+    await as({ proposals: { view: true } });
+    const read = async (query: string) => (await call(scope.GET, { query })).body.value;
+    for (const locale of ['id', 'en'] as const) {
+      const built = buildProposalDraft({ title: 'x', model: 'seed', units: ['creative', 'web-development'], locale });
+      expect(await read(`?units=web-development,creative&locale=${locale}`)).toEqual({
+        scope: built.scope.map(({ unit, text }) => ({ unit, text })),
+        exclusions: built.exclusions.map(({ text }) => text),
+      });
+    }
+    expect(await read('?locale=id')).toEqual({ scope: [], exclusions: [] });
+    for (const query of ['?units=creative', '?units=lain&locale=id', '?units=creative&locale=fr']) {
+      expect((await call(scope.GET, { query })).status, query).toBe(400);
+    }
+  });
+
   describe('permissions', () => {
     const every = { view: true, create: true, edit: true, publish: true, delete: true };
 
@@ -216,8 +260,8 @@ describe.skipIf(!databaseUrl)('proposal and client link routes', () => {
       const sent = await makeSent();
       const change = { expectedRevision: 1, patch: input() };
       const calls = {
-        view: [() => call(list.GET), () => call(proposal.GET, { id })],
-        create: [() => call(list.POST, { body: { input: input() } })],
+        view: [() => call(list.GET), () => call(proposal.GET, { id }), () => call(scope.GET, { query: '?locale=id' })],
+        create: [() => call(list.POST, { body: { input: input() } }), () => call(names.GET)],
         edit: [() => call(proposal.PATCH, { id, body: change })],
         publish: [
           () => call(send.POST, { id, body: { expectedRevision: 1 } }),

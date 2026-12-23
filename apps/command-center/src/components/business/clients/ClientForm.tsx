@@ -3,6 +3,7 @@
 import type { Person } from '@colonyhub/db';
 import {
   labelOf,
+  LOCALE_LABELS,
   optionsOf,
   RecordFormView,
   SelectField,
@@ -11,7 +12,7 @@ import {
   TextField,
   useRecordForm,
 } from '../shared';
-import { CLIENT_KIND_LABELS, CLIENT_STAGE_LABELS, LOCALE_LABELS } from './labels';
+import { CLIENT_KIND_LABELS, CLIENT_STAGE_LABELS } from './labels';
 import { ownerOptions } from './owners';
 import type { ClientView } from './types';
 

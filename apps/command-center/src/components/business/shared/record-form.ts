@@ -22,6 +22,8 @@ export type SubmitOptions<V extends FormValues, T> = {
   /** Null when it did not send, because another change is still on its way. */
   send: (mutation: Mutation) => Promise<Answer<T> | null>;
   url: string;
+  /** Runs before anything is sent. What it refuses is shown in the form, and nothing is sent. */
+  prepare?: (values: V) => Promise<Refusal | null>;
   toBody: (values: V) => unknown;
   /** What a change says next to its `patch`, such as a confirmation. */
   extra?: Record<string, unknown>;
@@ -53,8 +55,10 @@ export function createRecordForm<V extends FormValues>({
   const { getState, update } = store;
   const fail = (reason: Refusal) => update({ refusal: reason, failures: getState().failures + 1 });
 
-  const save = async <T>({ send, url, toBody, extra, latest, onSaved }: SubmitOptions<V, T>) => {
+  const save = async <T>({ send, url, prepare, toBody, extra, latest, onSaved }: SubmitOptions<V, T>) => {
     const { values: sent, revision: expectedRevision } = getState();
+    const obstacle = await prepare?.(sent);
+    if (obstacle) return fail(obstacle);
     const answer = await send(
       expectedRevision === undefined
         ? { method: 'POST', url, body: { input: toBody(sent) } }
@@ -105,6 +109,12 @@ export function createRecordForm<V extends FormValues>({
     },
     /** Drops what was typed and shows the latest stored values. */
     takeLatest: () => update({ values: getState().stored, conflict: null, refusal: null }),
+    /**
+     * For a form that stays open after a save. It goes on with what the server stored of `sent`, and
+     * keeps what the user typed since then.
+     */
+    accept: (latest: V, revision: number, sent: V) =>
+      update({ values: mergeLatest(sent, getState().values, latest).values, stored: latest, revision }),
     submit: async <T>(options: SubmitOptions<V, T>) => {
       const { busy, refusal: shown } = getState();
       if (busy) return;

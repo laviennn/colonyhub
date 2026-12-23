@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createRecordForm, type SubmitOptions } from '../record-form';
-import { createSender } from '../requests';
+import { createSender, refusal } from '../requests';
 
 type Values = { name: string; note: string };
 type Item = Values & { id: string; revision: number };
@@ -172,4 +172,38 @@ it('sends what belongs to the request next to the patch', async () => {
   fetchMock.mockImplementation(async () => json(200, { ok: true, value: stored() }));
   await form.submit({ ...options, extra: { confirmBankChange: true } });
   expect(sent(0)).toEqual({ operationId: expect.any(String), expectedRevision: 1, patch: { name: 'Contoh', note: '' }, confirmBankChange: true });
+});
+
+it('goes on with what the server stored, and keeps what was typed during the save', async () => {
+  const form = changeForm();
+  form.set('name', ' Contoh  Dua ');
+  const answer = later<Response>();
+  fetchMock.mockReturnValueOnce(answer.promise);
+  onSaved.mockImplementationOnce(({ name, note, revision }, sentValues) => form.accept({ name, note }, revision, sentValues));
+  const saving = form.submit(options);
+  form.set('note', 'Sedang diketik');
+  answer.resolve(json(200, { ok: true, value: stored({ name: 'Contoh Dua', revision: 2 }) }));
+  await saving;
+  expect(form.getState()).toMatchObject({
+    values: { name: 'Contoh Dua', note: 'Sedang diketik' },
+    stored: { name: 'Contoh Dua', note: '' },
+    revision: 2,
+  });
+  fetchMock.mockResolvedValueOnce(json(200, { ok: true, value: stored({ revision: 3 }) }));
+  await form.submit(options);
+  expect(sent(1)).toMatchObject({ expectedRevision: 2, patch: { name: 'Contoh Dua', note: 'Sedang diketik' } });
+});
+
+it('sends nothing when what it needs first is refused, and says why', async () => {
+  const form = newForm();
+  form.set('name', 'Contoh');
+  const refused = refusal('offline', 'Koneksi terputus.');
+  const prepare = vi.fn().mockResolvedValueOnce(refused).mockResolvedValueOnce(null);
+  await form.submit({ ...options, prepare });
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(form.getState()).toMatchObject({ refusal: refused, failures: 1, busy: false, values: { name: 'Contoh' } });
+  fetchMock.mockResolvedValueOnce(json(201, { ok: true, value: stored() }));
+  await form.submit({ ...options, prepare });
+  expect(prepare).toHaveBeenLastCalledWith({ name: 'Contoh', note: '' });
+  expect(onSaved).toHaveBeenCalledTimes(1);
 });

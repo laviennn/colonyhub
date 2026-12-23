@@ -20,7 +20,7 @@ import {
   storedId,
   type ClientRecord,
 } from './client-lock';
-import { isUsableFilter, LIST_LIMIT, limitedList, matchesClient, type LimitedList } from './lists';
+import { isUsableFilter, LIST_LIMIT, limitedList, matchesClient, matchesText, type LimitedList } from './lists';
 import { getBusinessDb, runMutation, writeAudit, type Actor, type BusinessTx, type MutationResult } from './runtime';
 import { clientAccessRecords, clientContacts, clients, leadActivities, leads, renewals } from './schema';
 
@@ -101,6 +101,33 @@ export async function listClients(
     .orderBy(...(inactiveSince ? [asc(clients.lastActivityOn)] : []), sql`lower(${clients.name})`, asc(clients.id))
     .limit(LIST_LIMIT + 1);
   return limitedList(rows);
+}
+
+export type ClientName = Pick<ClientRecord, 'id' | 'name'>;
+const MAX_NAMES = 20;
+
+/**
+ * For choosing a client in another module, by people who may not open the clients themselves. So it
+ * searches in the names only, and gives nothing else. Without anonymized clients.
+ */
+export async function listClientNames({ q }: { q?: string } = {}): Promise<LimitedList<ClientName>> {
+  const rows = await getBusinessDb()
+    .select({ id: clients.id, name: clients.name })
+    .from(clients)
+    .where(and(isNull(clients.anonymizedAt), matchesText(q, clients.name)))
+    .orderBy(sql`lower(${clients.name})`, asc(clients.id))
+    .limit(MAX_NAMES + 1);
+  return { items: rows.slice(0, MAX_NAMES), limitReached: rows.length > MAX_NAMES };
+}
+
+/** Null for an anonymized client too, because nothing new can be made for it. */
+export async function getClientName(id: string): Promise<ClientName | null> {
+  if (!isUuid(id)) return null;
+  const [client] = await getBusinessDb()
+    .select({ id: clients.id, name: clients.name })
+    .from(clients)
+    .where(and(eq(clients.id, id), isNull(clients.anonymizedAt)));
+  return client ?? null;
 }
 
 export async function getClient(id: string): Promise<ClientDetail | null> {

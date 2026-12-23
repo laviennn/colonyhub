@@ -16,6 +16,8 @@ export function RecordFormView<V extends FormValues>({
   submitLabel,
   onCancel,
   cancelLabel = 'Batal',
+  note,
+  actions,
   children,
 }: {
   form: RecordForm<V>;
@@ -24,6 +26,10 @@ export function RecordFormView<V extends FormValues>({
   submitLabel: string;
   onCancel?: () => void;
   cancelLabel?: string;
+  /** Next to the buttons: how things stand. */
+  note?: ReactNode;
+  /** More buttons, after the one that saves. */
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   const element = useRef<HTMLFormElement>(null);
@@ -71,6 +77,7 @@ export function RecordFormView<V extends FormValues>({
       </div>
       {children}
       <div className="cc-actions cc-form-actions">
+        {note}
         {/* aria-disabled keeps the focus here while the form is on its way. */}
         <button type="submit" className="cc-btn cc-btn--navy" aria-disabled={form.busy}>
           {form.busy ? 'Menyimpan…' : submitLabel}
@@ -90,6 +97,7 @@ export function RecordFormView<V extends FormValues>({
             {cancelLabel}
           </button>
         ) : null}
+        {actions}
       </div>
     </form>
   );
@@ -100,6 +108,14 @@ function showValue<V extends FormValues>(fields: Fields<V>, name: string, value:
   if (typeof value === 'boolean') return value ? 'Ya' : 'Tidak';
   const text = Array.isArray(value) ? value.map(show).join(', ') : value && show(value);
   return text || '(kosong)';
+}
+
+/** Of a long list only the rows that the other version does not have. */
+function showDifference<V extends FormValues>(fields: Fields<V>, name: string, value: FormValue, other: FormValue | null): string {
+  if (!fields[name]?.isLong || !Array.isArray(value)) return showValue(fields, name, value);
+  if (!Array.isArray(other)) return `${value.length} baris`;
+  const own = value.filter((row) => !other.includes(row));
+  return own.length > 0 ? showValue(fields, name, own) : '(tidak ada baris yang hanya ada di sini)';
 }
 
 /** What someone else stored next to what the user typed. The form already holds the merged values. */
@@ -120,11 +136,11 @@ function ConflictNotice<V extends FormValues>({ form }: { form: RecordForm<V> })
             <div key={name}>
               <dt>{form.fields[name]?.label ?? name}</dt>
               <dd>
-                <span>Tersimpan sekarang:</span> {showValue(form.fields, name, latest)}
+                <span>Tersimpan sekarang:</span> {showDifference(form.fields, name, latest, kept)}
               </dd>
               {kept !== null ? (
                 <dd>
-                  <span>Isian Anda:</span> {showValue(form.fields, name, kept)}
+                  <span>Isian Anda:</span> {showDifference(form.fields, name, kept, latest)}
                 </dd>
               ) : null}
             </div>

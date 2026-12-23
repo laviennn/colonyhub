@@ -19,6 +19,8 @@ type FieldProps<V extends FormValues, Kind> = {
 type ControlProps = Pick<HTMLAttributes<HTMLElement>, 'id' | 'aria-describedby' | 'aria-invalid'> & {
   'aria-required'?: true;
   'data-autofocus'?: true;
+  /** The path of the field as the server writes it, to find it again. */
+  'data-field'?: string;
 };
 
 function fieldParts<V extends FormValues>(props: FieldProps<V, unknown>, id: string) {
@@ -31,6 +33,7 @@ function fieldParts<V extends FormValues>(props: FieldProps<V, unknown>, id: str
     'aria-invalid': error ? true : undefined,
     'aria-required': optional ? undefined : true,
     'data-autofocus': autoFocus || undefined,
+    'data-field': name,
   };
   const label = (
     <>
@@ -53,6 +56,42 @@ function fieldParts<V extends FormValues>(props: FieldProps<V, unknown>, id: str
     </>
   );
   return { control, label, notes };
+}
+
+/** One field of a row in a list, for lists that a form holds as one value. `path` leads to it: `lines.0.unit`. */
+export function RowField({
+  label,
+  isLabelHidden = false,
+  path,
+  error,
+  children,
+}: {
+  label: string;
+  /** When what is around it already says it to the eye. */
+  isLabelHidden?: boolean;
+  path: string;
+  error?: string;
+  children: (control: ControlProps) => ReactNode;
+}) {
+  const id = useId();
+  return (
+    <div className="cc-field">
+      <label htmlFor={id} className={isLabelHidden ? 'cc-sr' : undefined}>
+        {label}
+      </label>
+      {children({
+        id,
+        'data-field': path,
+        'aria-invalid': error ? true : undefined,
+        'aria-describedby': error ? `${id}-error` : undefined,
+      })}
+      {error ? (
+        <p id={`${id}-error`} className="cc-ss-error">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 export function TextField<V extends FormValues>({
@@ -153,18 +192,24 @@ export function CheckField<V extends FormValues>({ disabled, ...props }: FieldPr
 }
 
 /** All choices at once, to pick with one tap: one of them, or several when the value is a list. */
-export function ChoiceField<V extends FormValues>({
+export function Choices<T extends string | string[]>({
+  legend,
   options,
+  value,
+  onChange,
   layout = 'chips',
-  ...props
-}: FieldProps<V, string | string[]> & {
+  control = {},
+  notes,
+}: {
+  legend: ReactNode;
   options: readonly (readonly [value: string, text: string])[];
+  value: T;
+  onChange: (value: T) => void;
   layout?: 'chips' | 'list';
+  control?: Partial<ControlProps>;
+  notes?: ReactNode;
 }) {
-  const id = useId();
-  const { control, label, notes } = fieldParts(props, id);
-  const { form, name } = props;
-  const value = form.values[name] as string | string[];
+  const name = useId();
   const isMultiple = Array.isArray(value);
   const isChecked = (option: string) => (isMultiple ? value.includes(option) : value === option);
   // A radio group is one stop for Tab: its checked option, or the first.
@@ -176,21 +221,22 @@ export function ChoiceField<V extends FormValues>({
       aria-describedby={control['aria-describedby']}
       aria-required={isMultiple ? undefined : control['aria-required']}
     >
-      <legend>{label}</legend>
+      <legend>{legend}</legend>
       <div className={`cc-choice-${layout}`}>
         {options.map(([option, text]) => (
           <label key={option} className="cc-choice">
             <input
               type={isMultiple ? 'checkbox' : 'radio'}
-              name={id}
+              name={name}
               value={option}
               checked={isChecked(option)}
               aria-invalid={control['aria-invalid']}
               data-autofocus={(option === focusOn && control['data-autofocus']) || undefined}
+              data-field={option === focusOn ? control['data-field'] : undefined}
               onChange={() => {
-                if (!isMultiple) return form.set(name, option);
+                if (!isMultiple) return onChange(option as T);
                 const others = value.filter((chosen) => chosen !== option);
-                form.set(name, isChecked(option) ? others : [...others, option]);
+                onChange((isChecked(option) ? others : [...others, option]) as T);
               }}
             />
             <span>{text}</span>
@@ -199,5 +245,28 @@ export function ChoiceField<V extends FormValues>({
       </div>
       {notes}
     </fieldset>
+  );
+}
+
+export function ChoiceField<V extends FormValues>({
+  options,
+  layout,
+  ...props
+}: FieldProps<V, string | string[]> & {
+  options: readonly (readonly [value: string, text: string])[];
+  layout?: 'chips' | 'list';
+}) {
+  const { control, label, notes } = fieldParts(props, useId());
+  const { form, name } = props;
+  return (
+    <Choices
+      legend={label}
+      options={options}
+      layout={layout}
+      control={control}
+      notes={notes}
+      value={form.values[name] as string | string[]}
+      onChange={(value) => form.set(name, value)}
+    />
   );
 }

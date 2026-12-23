@@ -24,6 +24,7 @@ export default businessPage<Props>({ menu: 'clients', action: 'view' }, async ({
     create: can('clients', 'create'),
     edit: can('clients', 'edit'),
     delete: can('clients', 'delete'),
+    createProposal: can('proposals', 'create'),
   };
   return (
     <AppShell user={user}>

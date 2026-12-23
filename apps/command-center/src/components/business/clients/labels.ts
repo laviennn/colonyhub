@@ -1,6 +1,5 @@
 import type {
   ClientKind,
-  ClientLocale,
   ClientStage,
   LeadChannel,
   LeadStage,
@@ -27,11 +26,6 @@ export const CLIENT_STAGE_LABELS: Record<ClientStage, string> = {
 export const CLIENT_KIND_LABELS: Record<ClientKind, string> = {
   perusahaan: 'Perusahaan',
   perorangan: 'Perorangan',
-};
-
-export const LOCALE_LABELS: Record<ClientLocale, string> = {
-  id: 'Indonesia',
-  en: 'Inggris',
 };
 
 export const CHANNEL_LABELS: Record<LeadChannel, string> = {
