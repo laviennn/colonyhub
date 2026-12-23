@@ -57,20 +57,20 @@ test('no page or answer holds an amount, and saving without seeing it keeps it',
 
   const answers = recordAnswers(page);
   await open(page, `/projects/${project.id}`);
-  await page.getByRole('button', { name: 'Milestone', exact: true }).click();
-  const step = await openPanel(page, page.getByRole('button', { name: `Ubah ${milestone.title}` }), 'Ubah milestone');
-  await expect(step.getByLabel(/Nominal|Ditagih/)).toHaveCount(0);
-  await step.getByLabel('Nama milestone').fill('Desain disetujui');
-  await step.getByRole('button', { name: 'Simpan milestone' }).click();
+  await page.getByRole('button', { name: 'Milestones', exact: true }).click();
+  const step = await openPanel(page, page.getByRole('button', { name: `Edit ${milestone.title}` }), 'Edit milestone');
+  await expect(step.getByLabel(/Amount|Billed/)).toHaveCount(0);
+  await step.getByLabel('Milestone name').fill('Desain disetujui');
+  await step.getByRole('button', { name: 'Save milestone' }).click();
   await expectPanelClosed(page);
 
   await open(page, '/team');
-  const person = await openPanel(page, page.getByRole('button', { name: `Buka ${member.name}` }), member.name);
-  await person.getByRole('button', { name: 'Ubah', exact: true }).click();
+  const person = await openPanel(page, page.getByRole('button', { name: `Open ${member.name}` }), member.name);
+  await person.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(person.getByLabel(/[Tt]arif/)).toHaveCount(0);
-  await person.getByLabel('Paling banyak deliverable aktif').fill('7');
-  await person.getByRole('button', { name: 'Simpan anggota' }).click();
-  await expect(person.getByRole('status').filter({ hasText: 'Perubahan tersimpan.' })).toBeVisible();
+  await person.getByLabel('Most active deliverables').fill('7');
+  await person.getByRole('button', { name: 'Save member' }).click();
+  await expect(person.getByRole('status').filter({ hasText: 'Changes saved.' })).toBeVisible();
   expect(answers.length).toBeGreaterThan(2);
   for (const answer of await Promise.all(answers)) expect(answer).not.toMatch(MONEY);
 

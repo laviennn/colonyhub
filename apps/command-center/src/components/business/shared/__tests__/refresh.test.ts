@@ -8,15 +8,15 @@ describe('refreshAfter', () => {
   });
 
   it.each([404, 409, 422])('does so after %i, because what the page shows is out of date', (status) => {
-    expect(refreshAfter(refusal('x', 'Tidak bisa', { status }))).toBe('now');
+    expect(refreshAfter(refusal('x', 'No bisa', { status }))).toBe('now');
   });
 
   it.each([400, 401, 403, 413, 429])('leaves the page and what was typed in it alone after %i', (status) => {
-    expect(refreshAfter(refusal('x', 'Tidak bisa', { status }))).toBe('never');
+    expect(refreshAfter(refusal('x', 'No bisa', { status }))).toBe('never');
   });
 
   it.each([
-    ['no answer', refusal('offline', 'Tidak ada koneksi')],
+    ['no answer', refusal('offline', 'None koneksi')],
     ['a server error', refusal('unexpected', 'Galat', { status: 500 })],
     ['an answer that makes no sense', refusal('unreadable', 'Galat', { status: 200 })],
   ])('waits after %s, because the change may be stored', (_, answer) => {

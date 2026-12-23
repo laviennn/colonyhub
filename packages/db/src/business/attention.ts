@@ -57,7 +57,7 @@ const followUp: AttentionRule = {
       .orderBy(asc(leads.nextActionOn), asc(leads.id))
       .limit(LIST_LIMIT);
     return rows.map(({ id, ...row }) =>
-      attentionItem(context, { ...row, kind: 'follow_up', menu: 'clients', title: 'Tindak lanjut', href: `/clients?prospek=${id}` }),
+      attentionItem(context, { ...row, kind: 'follow_up', menu: 'clients', title: 'Follow-up', href: `/clients?prospek=${id}` }),
     );
   },
 };
@@ -77,7 +77,7 @@ const proposalExpiring: AttentionRule = {
         ...row,
         kind: 'proposal_expiring',
         menu: 'proposals',
-        title: `Proposal ${number} belum dijawab`,
+        title: `Proposal ${number} not answered yet`,
         href: `/proposals/${id}`,
       }),
     );
@@ -95,7 +95,7 @@ const projectDue: AttentionRule = {
       .orderBy(asc(clientProjects.dueOn), asc(clientProjects.id))
       .limit(LIST_LIMIT);
     return rows.map(({ id, name, ...row }) =>
-      attentionItem(context, { ...row, kind: 'project_due', menu: 'projects', title: `Proyek ${name}`, href: `/projects/${id}` }),
+      attentionItem(context, { ...row, kind: 'project_due', menu: 'projects', title: `Project ${name}`, href: `/projects/${id}` }),
     );
   },
 };
@@ -171,7 +171,7 @@ const milestoneToInvoice: AttentionRule = {
         ...row,
         kind: 'milestone_to_invoice',
         menu: 'finance',
-        title: `Siap ditagih: ${name}`,
+        title: `Ready to bill: ${name}`,
         href: canOpenProject ? `/projects/${projectId}?bagian=milestone` : '/finance',
       }),
     );
@@ -206,7 +206,7 @@ const invoiceDraft: AttentionRule = {
           ...shared,
           clientName,
           dueOn: todayJakarta(createdAt),
-          title: 'Draft invoice belum diterbitkan',
+          title: 'Draft invoice not issued yet',
           href: `/finance/invoices/${id}`,
         }),
       ),
@@ -215,7 +215,7 @@ const invoiceDraft: AttentionRule = {
           ...shared,
           clientName,
           dueOn: todayJakarta(createdAt),
-          title: `Retainer belum diaktifkan: ${name}`,
+          title: `Retainer not activated yet: ${name}`,
           href: '/finance?daftar=retainer',
         }),
       ),
@@ -255,8 +255,8 @@ const invoiceDue: AttentionRule = {
 const RENEWAL_NAMES: Record<RenewalKind, string> = {
   domain: 'Domain ',
   hosting: 'Hosting ',
-  lisensi: 'Lisensi ',
-  kontrak: 'Kontrak ',
+  lisensi: 'Licence ',
+  kontrak: 'Contract ',
   lainnya: '',
 };
 const CONTRACT_DAYS = 30;
@@ -295,7 +295,7 @@ const renewalDue: AttentionRule = {
         ...row,
         kind: 'renewal',
         menu: 'clients',
-        title: `${RENEWAL_NAMES[kind]}${name} habis`,
+        title: `${RENEWAL_NAMES[kind]}${name} expires`,
         href: clientId ? `/clients/${clientId}#client-renewals` : '/clients?bagian=perpanjangan',
       }),
     );
@@ -330,10 +330,10 @@ const workerLate: AttentionRule = {
         .limit(1),
     ]);
     const titles = [
-      isLate ? 'Penjadwal harian tidak sukses selama 26 jam' : null,
-      articles.length > 0 ? 'Artikel terjadwal belum terbit' : null,
-      refreshes.length > 0 ? 'Penyegaran situs tertunda' : null,
-      workRefreshes.length > 0 ? 'Perubahan karya atau testimoni belum sampai ke situs' : null,
+      isLate ? 'The daily scheduler has not succeeded for 26 hours' : null,
+      articles.length > 0 ? 'A scheduled article is not published yet' : null,
+      refreshes.length > 0 ? 'A site refresh is pending' : null,
+      workRefreshes.length > 0 ? 'Portfolio or testimonial changes have not reached the site yet' : null,
     ].filter((title) => title !== null);
     return titles.map((title) => ({
       kind: 'worker_late' as const,

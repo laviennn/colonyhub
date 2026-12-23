@@ -61,7 +61,7 @@ async function call(
 const draft = (overrides: Partial<ProposalDraft> = {}): ProposalDraft => ({
   ...buildProposalDraft({ title: 'Website perusahaan', model: 'seed', units: ['creative'], locale: 'id' }),
   lines: [{ id: randomUuid(), unit: 'creative', kind: 'jasa', billing: 'sekali', description: 'Website', amount: 10_000_000 }],
-  installments: [{ id: randomUuid(), label: 'Lunas', amount: 10_000_000, milestoneId: null, dueOn: null }],
+  installments: [{ id: randomUuid(), label: 'Paid', amount: 10_000_000, milestoneId: null, dueOn: null }],
   ...overrides,
 });
 
@@ -176,7 +176,7 @@ describe.skipIf(!databaseUrl)('proposal and client link routes', () => {
 
   it('lists without drafts and filters', async () => {
     const { id } = await makeSent();
-    await make({ draft: draft({ title: 'Kampanye' }) });
+    await make({ draft: draft({ title: 'Campaigns' }) });
     const all = await call(list.GET);
     expect(all.body.value.items).toHaveLength(2);
     expect(JSON.stringify(all.body)).not.toMatch(/draftJson|"scope"|"lines"/);

@@ -8,8 +8,8 @@ import { accountsToText, textToAccounts } from './bank-accounts';
 const MAX_ACCOUNTS = 10;
 const COLUMNS = [
   { name: 'bank', label: 'Bank', maxLength: 100, inputMode: undefined },
-  { name: 'number', label: 'Nomor rekening', maxLength: 50, inputMode: 'numeric' },
-  { name: 'holder', label: 'Atas nama', maxLength: 160, inputMode: undefined },
+  { name: 'number', label: 'Account number', maxLength: 50, inputMode: 'numeric' },
+  { name: 'holder', label: 'Account name', maxLength: 160, inputMode: undefined },
 ] as const;
 
 /** The bank accounts of a form, each with its own fields and messages. */
@@ -46,14 +46,14 @@ export function BankAccountsField({
   return (
     <fieldset ref={field} className="cc-choices cc-accounts" aria-describedby={`${id}-hint`}>
       <legend>
-        Rekening<span className="cc-optional"> opsional</span>
+        Accounts<span className="cc-optional"> optional</span>
       </legend>
       <p id={`${id}-hint`} className="cc-ss-muted">
-        Klien membayar ke rekening ini. Perubahannya ditampilkan sekali lagi sebelum disimpan.
+        Clients pay to these accounts. Changes are shown once more before they are saved.
       </p>
       {accounts.map((account, index) => (
         <fieldset key={index} className="cc-account-fields">
-          <legend>Rekening {index + 1}</legend>
+          <legend>Account {index + 1}</legend>
           {COLUMNS.map(({ name, label, maxLength, inputMode }) => {
             const inputId = `${id}-${index}-${name}`;
             const error = issues[`bankAccounts.${index}.${name}`];
@@ -88,7 +88,7 @@ export function BankAccountsField({
             className="cc-btn cc-btn--ghost cc-btn--sm"
             onClick={() => replace(accounts.filter((_, i) => i !== index), 'add')}
           >
-            Hapus rekening {index + 1}
+            Delete account {index + 1}
           </button>
         </fieldset>
       ))}
@@ -100,7 +100,7 @@ export function BankAccountsField({
           className="cc-btn cc-btn--ghost"
           onClick={() => replace([...accounts, { bank: '', number: '', holder: '' }], 'last')}
         >
-          + Tambah rekening
+          + Add account
         </button>
       ) : null}
     </fieldset>

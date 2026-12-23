@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
+  expenseCategoryLabel,
   periodRange,
   todayJakarta,
   type ExpenseFund,
@@ -34,10 +35,11 @@ export type ExpenseListItem = ExpenseRow & {
 
 /** The inactive ones too, because older expenses still have them. */
 export async function listExpenseCategories(): Promise<ExpenseCategoryRecord[]> {
-  return getBusinessDb()
+  const found = await getBusinessDb()
     .select({ key: expenseCategories.key, label: expenseCategories.label, active: expenseCategories.active })
     .from(expenseCategories)
     .orderBy(asc(expenseCategories.sort), asc(expenseCategories.key));
+  return found.map((category) => ({ ...category, label: expenseCategoryLabel(category) }));
 }
 
 /** Without `status` only the valid ones, which are what the reports count. */
@@ -82,7 +84,13 @@ export async function listExpenses(
     )
     .orderBy(desc(expenses.spentOn), desc(expenses.createdAt), asc(expenses.id))
     .limit(LIST_LIMIT + 1);
-  return limitedList(rows.map(({ expense, ...names }) => ({ ...expense, ...names })));
+  return limitedList(
+    rows.map(({ expense, categoryLabel, ...names }) => ({
+      ...expense,
+      ...names,
+      categoryLabel: expenseCategoryLabel({ key: expense.categoryKey, label: categoryLabel }),
+    })),
+  );
 }
 
 async function findExpense(tx: Pick<BusinessTx, 'select' | 'execute'>, id: string): Promise<ExpenseRecord | null> {

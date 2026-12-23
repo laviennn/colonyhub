@@ -93,7 +93,7 @@ export function LeadBoard({
     setDropRefusal(null);
     moved.current = { id: lead.id, stage: to };
     setMoving(null);
-    notify(`${lead.clientName} dipindahkan ke ${LEAD_STAGE_LABELS[to]}.`);
+    notify(`${lead.clientName} moved to ${LEAD_STAGE_LABELS[to]}.`);
   };
 
   const drop = async (to: LeadStage) => {
@@ -130,23 +130,23 @@ export function LeadBoard({
     <>
       <div className="cc-toolbar">
         <ClientTabs current="prospek" />
-        <div className="cc-toolbar-filters" role="search" aria-label="Cari dan saring prospek">
+        <div className="cc-toolbar-filters" role="search" aria-label="Search and filter leads">
           <SearchField
-            label="Cari prospek"
-            placeholder="Cari nama, kontak, kebutuhan"
+            label="Search leads"
+            placeholder="Search name, contact, need"
             value={filters.q}
             onChange={(value) => setFilter('q', value)}
           />
           <FilterSelect
-            label="Sumber"
-            all="Semua sumber"
+            label="Source"
+            all="All sources"
             options={SOURCE_LABELS}
             value={filters.source}
             onChange={(value) => setFilter('source', value)}
           />
           <FilterSelect
             label="Unit"
-            all="Semua unit"
+            all="All units"
             options={UNIT_LABELS}
             value={filters.unit}
             onChange={(value) => setFilter('unit', value)}
@@ -156,7 +156,7 @@ export function LeadBoard({
 
       <div ref={board} className="cc-board" aria-busy={list.loading}>
         <p role="status" className="cc-sr">
-          {list.loading ? 'Memuat…' : list.isFiltered ? `${items.length} prospek cocok.` : ''}
+          {list.loading ? 'Loading…' : list.isFiltered ? `Leads found: ${items.length}.` : ''}
         </p>
         {dropRefusal ? <RefusalAlert refusal={dropRefusal} /> : null}
         {list.error ? (
@@ -166,21 +166,20 @@ export function LeadBoard({
             <EmptyState
               action={
                 <button type="button" className="cc-btn cc-btn--ghost" onClick={list.clearFilters}>
-                  Hapus filter
+                  Clear filters
                 </button>
               }
             >
-              {list.loading ? 'Memuat…' : 'Tidak ada prospek yang cocok dengan pencarian ini.'}
+              {list.loading ? 'Loading…' : 'No leads match this search.'}
             </EmptyState>
           ) : (
             <EmptyState>
-              Belum ada prospek. Catat orang yang menghubungi lewat WhatsApp atau email, supaya tindak lanjutnya tidak
-              terlewat.
+              No leads yet. Record the people who contact you by WhatsApp or email, so that no follow-up is missed.
             </EmptyState>
           )
         ) : (
           <>
-            <div role="group" aria-label="Tahap prospek" className="cc-board-tabs">
+            <div role="group" aria-label="Lead stages" className="cc-board-tabs">
               {LEAD_STAGES.map((option) => (
                 <button
                   key={option}
@@ -203,7 +202,7 @@ export function LeadBoard({
               aria-controls="closed-leads"
               onClick={() => setShowClosed(!showClosed)}
             >
-              {showClosed ? 'Sembunyikan' : 'Tampilkan'} yang sudah ditutup (
+              {showClosed ? 'Hide' : 'Show'} closed leads (
               {CLOSED_STAGES.map((closed) => `${LEAD_STAGE_LABELS[closed]} ${inStage(closed).length}`).join(', ')})
             </button>
             <div id="closed-leads" className={`cc-board-columns cc-board-closed${showClosed ? ' is-open' : ''}`}>
@@ -214,7 +213,7 @@ export function LeadBoard({
         )}
       </div>
 
-      <SidePanel open={opened !== null} onClose={() => setOpened(null)} title={opened?.clientName ?? 'Prospek'}>
+      <SidePanel open={opened !== null} onClose={() => setOpened(null)} title={opened?.clientName ?? 'Lead'}>
         {opened ? (
           <LeadDetail key={opened.id} leadId={opened.id} people={people} today={today} access={access} linkToClient />
         ) : null}
@@ -222,7 +221,7 @@ export function LeadBoard({
       <SidePanel
         open={moving !== null}
         onClose={() => setMoving(null)}
-        title={`Pindahkan ${moving?.clientName ?? 'prospek'}`}
+        title={`Move ${moving?.clientName ?? 'lead'}`}
         variant="dialog"
       >
         {moving ? (
@@ -282,7 +281,7 @@ function StageColumn({
       <h2 id={titleId} className="cc-column-title">
         {LEAD_STAGE_LABELS[stage]} ({leads.length})
       </h2>
-      {leads.length === 0 ? <p className="cc-ss-muted">Tidak ada prospek di tahap ini.</p> : null}
+      {leads.length === 0 ? <p className="cc-ss-muted">No leads in this stage.</p> : null}
       <ul className="cc-cards">
         {visible.map((lead) => (
           <li
@@ -306,7 +305,7 @@ function StageColumn({
                 .filter(Boolean)
                 .join(' · ')}
             </p>
-            {lead.lostReason ? <p className="cc-lead-meta">Alasan: {lead.lostReason}</p> : null}
+            {lead.lostReason ? <p className="cc-lead-meta">Reason: {lead.lostReason}</p> : null}
             <div className="cc-lead-foot">
               {isClosedLeadStage(lead.stage) ? null : <FollowUp date={lead.nextActionOn} today={today} />}
               {canEdit ? (
@@ -317,7 +316,7 @@ function StageColumn({
                   aria-haspopup="dialog"
                   onClick={() => onMove(lead)}
                 >
-                  Pindahkan<span className="cc-sr"> {lead.clientName}</span>
+                  Move<span className="cc-sr"> {lead.clientName}</span>
                 </button>
               ) : null}
             </div>

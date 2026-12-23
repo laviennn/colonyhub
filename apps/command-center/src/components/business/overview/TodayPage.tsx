@@ -25,7 +25,7 @@ import { ProjectPulse } from './ProjectPulse';
 import { RetrySection } from './RetrySection';
 
 const ANSWER_DAYS = 7;
-const longDay = new Intl.DateTimeFormat('id-ID', {
+const longDay = new Intl.DateTimeFormat('en-GB', {
   weekday: 'long',
   day: 'numeric',
   month: 'long',
@@ -57,24 +57,24 @@ export async function TodayPage({ user }: { user: UserRecord }) {
 
   const [finance, attention, answers, projects, insights] = await Promise.all([
     part(
-      'Ringkasan bulan ini',
+      'This month at a glance',
       canSee('finance'),
       () => getFinanceSummary(periodOf(today), today),
       (summary) => <KpiCards summary={summary} params={readFinanceParams({}, periodOf(today))} />,
     ),
     part(
-      'Perlu ditangani',
+      'Needs attention',
       hasAttentionItems(user),
       () => listAttentionItems({ today, now, subject: user }),
       (items) => <AttentionList items={items} today={today} />,
     ),
     part(
-      'Jawaban klien',
+      'Client answers',
       hasClientAnswers(user),
       () => listClientAnswers({ sinceDays: ANSWER_DAYS, now, subject: user }),
       (found) => <ClientAnswers answers={found} sinceDays={ANSWER_DAYS} />,
     ),
-    part('Proyek berjalan', canSee('projects'), countRunningProjects, (counts) => <ProjectPulse counts={counts} />),
+    part('Running projects', canSee('projects'), countRunningProjects, (counts) => <ProjectPulse counts={counts} />),
     part('Insights', canSee('insights'), listAllCmsArticles, (articles) => {
       waitingArticles = articles.filter(({ status }) => status === 'review').length;
       return <InsightsReview articles={articles} canCreate={hasMenuPermission(user, 'insights', 'create')} />;
@@ -103,7 +103,7 @@ export async function TodayPage({ user }: { user: UserRecord }) {
         ) : null}
         {insights}
         {finance || attention || hasSide || insights ? null : (
-          <p className="cc-ss-muted">Pilih menu untuk mulai bekerja.</p>
+          <p className="cc-ss-muted">Choose a menu to start working.</p>
         )}
       </BusinessScreen>
     </AppShell>

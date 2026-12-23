@@ -16,7 +16,7 @@ import {
 
 /* The address of the Finance page holds everything that is chosen on it, so a figure can be linked to. */
 
-export const FINANCE_LISTS = { invoice: 'Invoice', pengeluaran: 'Pengeluaran', retainer: 'Retainer' } as const;
+export const FINANCE_LISTS = { invoice: 'Invoices', pengeluaran: 'Expenses', retainer: 'Retainers' } as const;
 export type FinanceList = keyof typeof FINANCE_LISTS;
 
 /** `dari` opens the invoices behind a figure of the month. */

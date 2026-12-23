@@ -15,7 +15,7 @@ import { RequestReview } from './RequestReview';
 import type { CalendarClient, ContentAccess, ContentItem } from './types';
 
 type View = 'bulan' | 'daftar';
-const VIEWS: Record<View, string> = { bulan: 'Bulan', daftar: 'Daftar' };
+const VIEWS: Record<View, string> = { bulan: 'Month', daftar: 'List' };
 
 const NARROW = '(max-width: 768px)';
 function watchWidth(onChange: () => void) {
@@ -74,41 +74,41 @@ export function ContentCalendar({
   return (
     <>
       <div className="cc-page-head">
-        <h1>Kalender Konten</h1>
+        <h1>Content Calendar</h1>
         {access.create ? (
           <button type="button" className="cc-btn cc-btn--lime" onClick={() => setIsAdding(true)}>
-            + Konten
+            + Content
           </button>
         ) : null}
       </div>
       <div className="cc-toolbar">
-        <nav className="cc-month-nav" aria-label="Pilih bulan">
+        <nav className="cc-month-nav" aria-label="Choose a month">
           <Link href={addressOf({ bulan: shiftPeriod(period, -1) })} className="cc-btn cc-btn--ghost">
             <ChevronIcon direction="left" />
-            <span className="cc-sr">Bulan sebelumnya</span>
+            <span className="cc-sr">Previous month</span>
           </Link>
           <h2 aria-live="polite">{formatPeriod(period)}</h2>
           <Link href={addressOf({ bulan: shiftPeriod(period, 1) })} className="cc-btn cc-btn--ghost">
             <ChevronIcon direction="right" />
-            <span className="cc-sr">Bulan berikutnya</span>
+            <span className="cc-sr">Next month</span>
           </Link>
         </nav>
         <div className="cc-toolbar-filters">
           <FilterSelect
-            label="Klien"
-            all="Semua klien"
+            label="Client"
+            all="All clients"
             options={clientNames}
             value={client?.id ?? ''}
             onChange={(klien) => go({ klien })}
           />
           <FilterSelect
-            label="Status konten"
-            all="Semua status"
+            label="Content status"
+            all="All statuses"
             options={CONTENT_STATUS_LABELS}
             value={status}
             onChange={(next) => go({ status: next })}
           />
-          <div role="group" aria-label="Tampilan" className="cc-filters cc-views">
+          <div role="group" aria-label="View" className="cc-filters cc-views">
             {(Object.keys(VIEWS) as View[]).map((name) => (
               <button key={name} type="button" className="cc-pill" aria-pressed={current === name} onClick={() => setView(name)}>
                 {VIEWS[name]}
@@ -135,7 +135,7 @@ export function ContentCalendar({
       {unplanned.length > 0 ? (
         <section className="cc-stack cc-stack--tight" aria-labelledby="content-unplanned">
           <h2 id="content-unplanned" className="cc-section-title">
-            Belum dijadwalkan
+            Not scheduled
           </h2>
           <ContentRows items={unplanned} {...rows} />
         </section>
@@ -145,14 +145,14 @@ export function ContentCalendar({
         client ? (
           <RequestReview client={client} items={items} today={today} webUrl={webUrl} />
         ) : (
-          <p className="cc-ss-muted">Pilih satu klien untuk mengirim kontennya sebulan sekaligus untuk disetujui.</p>
+          <p className="cc-ss-muted">Choose one client to send their content for a whole month for approval at once.</p>
         )
       ) : null}
 
-      <SidePanel open={isAdding} onClose={() => setIsAdding(false)} title="Tambah konten">
-        <ContentItemForm client={client} onCancel={() => setIsAdding(false)} onSaved={() => finish('Konten tersimpan.')} />
+      <SidePanel open={isAdding} onClose={() => setIsAdding(false)} title="Add content">
+        <ContentItemForm client={client} onCancel={() => setIsAdding(false)} onSaved={() => finish('Content saved.')} />
       </SidePanel>
-      <SidePanel open={opened !== null} onClose={() => setOpened(null)} title="Konten">
+      <SidePanel open={opened !== null} onClose={() => setOpened(null)} title="Content">
         {latest ? <ContentItemPanel key={latest.id} item={latest} access={access} onDone={finish} /> : null}
       </SidePanel>
     </>

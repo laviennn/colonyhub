@@ -47,7 +47,7 @@ describe.skipIf(!databaseUrl)('migration 0010', () => {
     const row = { campaign_id: await campaign(), kol_id: await insert('kols', { name: 'Kreator Contoh' }), deliverable: '1 Reels' };
     const placement = (extra: object) => insert('kol_placements', { ...row, ...extra });
     const created_by = await insert('users', { email: 'tim@contoh.test', password_hash: 'x', display_name: 'Tim Contoh' });
-    const expense_id = await insert('expenses', { spent_on: '2027-01-08', category_key: 'kol', description: 'Honor KOL', amount: 1, fund: 'bisnis', created_by });
+    const expense_id = await insert('expenses', { spent_on: '2027-01-08', category_key: 'kol', description: 'KOL fee', amount: 1, fund: 'bisnis', created_by });
     for (const status of ['ditawarkan', 'batal']) await placement({ status });
     for (const status of ['disepakati', 'tayang']) await expect(placement({ status })).rejects.toThrow(/kol_placements_fee_check/);
     await expect(placement({ agreed_fee: -1 })).rejects.toThrow(/kol_placements_agreed_fee_check/);

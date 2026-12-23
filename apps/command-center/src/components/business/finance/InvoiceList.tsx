@@ -15,16 +15,16 @@ const ROWS_PER_STEP = 25;
 function originOf({ dari, bulan, unit, model, asal, klien, proyek }: FinanceParams, items: InvoiceItem[]): string | null {
   const part = [
     unit && `unit ${UNIT_LABELS[unit]}`,
-    model && (model === 'tanpa-model' ? 'tanpa model' : `model ${model}`),
-    asal && `asal ${SOURCE_LABELS[asal]}`,
-    klien && `klien ${items[0]?.clientName ?? 'ini'}`,
-    proyek && `proyek ${items[0]?.projectName ?? 'ini'}`,
+    model && (model === 'tanpa-model' ? 'no model' : `model ${model}`),
+    asal && `source ${SOURCE_LABELS[asal]}`,
+    klien && `client ${items[0]?.clientName ?? 'selected'}`,
+    proyek && `project ${items[0]?.projectName ?? 'selected'}`,
   ]
     .filter(Boolean)
     .join(', ');
-  if (dari === 'pemasukan') return `Yang membentuk Pemasukan ${formatPeriod(bulan)}${part && `, ${part}`}.`;
-  if (dari === 'belum-dibayar') return `Yang belum dibayar per akhir ${formatPeriod(bulan)}${part && `, ${part}`}.`;
-  return part ? `Hanya ${part}.` : null;
+  if (dari === 'pemasukan') return `What makes up Income ${formatPeriod(bulan)}${part && `, ${part}`}.`;
+  if (dari === 'belum-dibayar') return `Unpaid at the end of ${formatPeriod(bulan)}${part && `, ${part}`}.`;
+  return part ? `Only ${part}.` : null;
 }
 
 export function InvoiceList({
@@ -45,14 +45,14 @@ export function InvoiceList({
         <p className="cc-fin-origin">
           {origin}{' '}
           <Link href={listHref(params, 'invoice')} className="cc-text-link">
-            Tampilkan semua invoice
+            Show all invoices
           </Link>
         </p>
       ) : (
         <div className="cc-fin-filters">
           <FilterSelect
-            label="Status invoice"
-            all="Semua status"
+            label="Invoice status"
+            all="All statuses"
             options={INVOICE_STATE_LABELS}
             value={params.status ?? ''}
             onChange={(status) =>
@@ -64,7 +64,7 @@ export function InvoiceList({
         </div>
       )}
       {items.length === 0 ? (
-        <EmptyState>{origin || params.status ? 'Tidak ada invoice yang cocok.' : 'Belum ada invoice.'}</EmptyState>
+        <EmptyState>{origin || params.status ? 'No invoices match.' : 'No invoices yet.'}</EmptyState>
       ) : (
         <ul className="cc-list">
           {visible.map((item) => (
@@ -102,16 +102,16 @@ export function InvoiceRow({ item, today, showClient }: { item: InvoiceItem; tod
             </span>
           )}
           {dueOn && remaining > 0 ? (
-            <span>{state === 'terlambat' ? `${dueState(dueOn, today).text}, jatuh tempo ${formatDate(dueOn)}` : `Jatuh tempo ${formatDate(dueOn)}`}</span>
+            <span>{state === 'terlambat' ? `${dueState(dueOn, today).text}, due ${formatDate(dueOn)}` : `Due ${formatDate(dueOn)}`}</span>
           ) : item.issueOn ? (
-            <span>Terbit {formatDate(item.issueOn)}</span>
+            <span>Issued {formatDate(item.issueOn)}</span>
           ) : null}
         </p>
       </div>
       <p className="cc-proposal-sum">
         <span>{formatRupiah(counted ?? total)}</span>
-        {counted !== null && counted !== total ? <span>dari total {formatRupiah(total)}</span> : null}
-        {counted === null && isPartlyPaid ? <span>sisa {formatRupiah(remaining)}</span> : null}
+        {counted !== null && counted !== total ? <span>of {formatRupiah(total)}</span> : null}
+        {counted === null && isPartlyPaid ? <span>left {formatRupiah(remaining)}</span> : null}
       </p>
     </li>
   );
@@ -138,12 +138,12 @@ export function InvoiceSection({
         </h2>
         {canCreate ? (
           <Link href={`/finance/invoices/new?klien=${clientId}`} className="cc-btn cc-btn--ghost">
-            + Buat invoice
+            + New invoice
           </Link>
         ) : null}
       </div>
       {items.length === 0 ? (
-        <EmptyState>Belum ada invoice.</EmptyState>
+        <EmptyState>No invoices yet.</EmptyState>
       ) : (
         <ul className="cc-list">
           {visible.map((item) => (

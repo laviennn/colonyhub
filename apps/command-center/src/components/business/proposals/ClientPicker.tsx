@@ -43,11 +43,11 @@ export function ClientPicker({
   if (value) {
     return (
       <div ref={field} className="cc-field">
-        <p className="cc-section-title">Klien</p>
+        <p className="cc-section-title">Client</p>
         <div className="cc-picked">
           <span className="cc-anywhere">{value.name}</span>
           <button type="button" data-next className="cc-btn cc-btn--ghost" onClick={() => choose(null)}>
-            Ganti<span className="cc-sr"> klien</span>
+            Change<span className="cc-sr"> klien</span>
           </button>
         </div>
       </div>
@@ -57,8 +57,8 @@ export function ClientPicker({
   return (
     <div ref={field} className="cc-field">
       <label htmlFor={id}>
-        Klien
-        {optional ? <span className="cc-optional"> opsional</span> : null}
+        Client
+        {optional ? <span className="cc-optional"> optional</span> : null}
       </label>
       <input
         id={id}
@@ -66,7 +66,7 @@ export function ClientPicker({
         data-field="clientId"
         type="search"
         className="cc-input"
-        placeholder="Cari nama klien"
+        placeholder="Search client name"
         autoComplete="off"
         maxLength={SEARCH_MAX}
         aria-required={optional ? undefined : true}
@@ -84,16 +84,16 @@ export function ClientPicker({
       ) : null}
       <p role="status" className={items.length === 0 && !refusal ? 'cc-ss-muted' : 'cc-sr'}>
         {loading
-          ? 'Memuat klien…'
+          ? 'Loading clients…'
           : items.length > 0
-            ? `${items.length} klien ditemukan.`
+            ? `Clients found: ${items.length}.`
             : refusal
               ? ''
-              : 'Tidak ada klien dengan nama itu. Klien baru dicatat di Prospek & Klien.'}
+              : 'No client with that name. New clients are recorded in Leads & Clients.'}
       </p>
       {refusal ? <RefusalAlert refusal={refusal} onRetry={reload} /> : null}
       {items.length > 0 ? (
-        <ul className="cc-pick-list" aria-label="Hasil pencarian klien">
+        <ul className="cc-pick-list" aria-label="Client search results">
           {items.map((client) => (
             <li key={client.id}>
               <button type="button" onClick={() => choose(client)}>

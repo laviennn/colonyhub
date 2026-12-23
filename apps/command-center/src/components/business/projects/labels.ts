@@ -16,30 +16,30 @@ export const STAGE_LABELS: Record<ProjectStage, string> = {
 };
 
 export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
-  berjalan: 'Berjalan',
-  jeda: 'Jeda',
-  selesai: 'Selesai',
-  batal: 'Dibatalkan',
+  berjalan: 'Running',
+  jeda: 'Paused',
+  selesai: 'Finished',
+  batal: 'Cancelled',
 };
 
 export const DELIVERABLE_STATUS_LABELS: Record<DeliverableStatus, string> = {
-  belum: 'Belum mulai',
-  dikerjakan: 'Dikerjakan',
-  review: 'Menunggu klien',
-  selesai: 'Selesai',
+  belum: 'Not started',
+  dikerjakan: 'In progress',
+  review: 'Waiting for client',
+  selesai: 'Finished',
 };
 
-export const MILESTONE_STATUS_LABELS: Record<MilestoneStatus, string> = { belum: 'Belum selesai', selesai: 'Selesai' };
+export const MILESTONE_STATUS_LABELS: Record<MilestoneStatus, string> = { belum: 'Unfinished', selesai: 'Finished' };
 
 export const BILL_WHEN_LABELS: Record<BillWhen, string> = {
-  selesai: 'Setelah milestone selesai',
-  tanggal: 'Pada tanggalnya',
+  selesai: 'After the milestone is finished',
+  tanggal: 'On its date',
 };
 
-export const CYCLE_STATUS_LABELS: Record<CycleStatus, string> = { berjalan: 'Berjalan', selesai: 'Selesai' };
+export const CYCLE_STATUS_LABELS: Record<CycleStatus, string> = { berjalan: 'Running', selesai: 'Finished' };
 
 export const LOAD_LABELS: Record<TeamLoadState, string> = {
-  longgar: 'longgar',
-  penuh: 'penuh',
-  berlebih: 'berlebih',
+  longgar: 'has room',
+  penuh: 'full',
+  berlebih: 'overloaded',
 };

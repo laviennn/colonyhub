@@ -4,8 +4,8 @@ import type { Person } from '@colonyhub/db';
 export function ownerOptions(people: Person[], ownerId: string | null): (readonly [string, string])[] {
   return people
     .filter(({ id, active }) => active || id === ownerId)
-    .map(({ id, name, active }) => [id, active ? name : `${name} (akun nonaktif)`] as const);
+    .map(({ id, name, active }) => [id, active ? name : `${name} (disabled account)`] as const);
 }
 
 export const ownerName = (people: Person[], ownerId: string | null) =>
-  ownerOptions(people, ownerId).find(([id]) => id === ownerId)?.[1] ?? 'Belum ada';
+  ownerOptions(people, ownerId).find(([id]) => id === ownerId)?.[1] ?? 'None yet';

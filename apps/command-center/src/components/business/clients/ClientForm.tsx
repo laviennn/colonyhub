@@ -81,19 +81,19 @@ export function ClientForm({
   const owners = ownerOptions(people, client?.ownerId ?? null);
   const form = useRecordForm<Values, Client>({
     fields: {
-      name: { label: 'Nama' },
-      kind: { label: 'Jenis', show: labelOf(CLIENT_KIND_LABELS) },
-      stage: { label: 'Tahap', show: labelOf(CLIENT_STAGE_LABELS) },
-      locale: { label: 'Bahasa dokumen', show: labelOf(LOCALE_LABELS) },
-      industry: { label: 'Bidang usaha' },
+      name: { label: 'Name' },
+      kind: { label: 'Type', show: labelOf(CLIENT_KIND_LABELS) },
+      stage: { label: 'Stage', show: labelOf(CLIENT_STAGE_LABELS) },
+      locale: { label: 'Document language', show: labelOf(LOCALE_LABELS) },
+      industry: { label: 'Industry' },
       website: { label: 'Website' },
-      firstSource: { label: 'Sumber pertama', show: labelOf(SOURCE_LABELS) },
-      firstSourceDetail: { label: 'Keterangan sumber' },
-      ownerId: { label: 'Penanggung jawab', show: labelOf(Object.fromEntries(owners)) },
-      billingName: { label: 'Nama di tagihan' },
-      billingAddress: { label: 'Alamat tagihan' },
+      firstSource: { label: 'First source', show: labelOf(SOURCE_LABELS) },
+      firstSourceDetail: { label: 'Source details' },
+      ownerId: { label: 'Owner', show: labelOf(Object.fromEntries(owners)) },
+      billingName: { label: 'Billing name' },
+      billingAddress: { label: 'Billing address' },
       taxId: { label: 'NPWP' },
-      notes: { label: 'Catatan' },
+      notes: { label: 'Notes' },
     },
     values: client ? valuesOf(client) : EMPTY,
     revision: client?.revision,
@@ -108,8 +108,8 @@ export function ClientForm({
   return (
     <RecordFormView
       form={form}
-      label={client ? 'Ubah klien' : 'Tambah klien'}
-      submitLabel="Simpan klien"
+      label={client ? 'Edit client' : 'Add client'}
+      submitLabel="Save client"
       onCancel={onCancel}
     >
       <TextField form={form} name="name" autoFocus inputProps={{ maxLength: 160 }} />
@@ -117,7 +117,7 @@ export function ClientForm({
         <SelectField form={form} name="kind" options={optionsOf(CLIENT_KIND_LABELS)} />
         <SelectField form={form} name="stage" options={optionsOf(CLIENT_STAGE_LABELS)} />
       </div>
-      <SelectField form={form} name="firstSource" empty="Pilih sumber" options={optionsOf(SOURCE_LABELS)} />
+      <SelectField form={form} name="firstSource" empty="Choose a source" options={optionsOf(SOURCE_LABELS)} />
       <TextField form={form} name="firstSourceDetail" optional inputProps={{ maxLength: 200 }} />
       <TextField form={form} name="industry" optional inputProps={{ maxLength: 100 }} />
       <TextField
@@ -129,7 +129,7 @@ export function ClientForm({
       />
       <div className="cc-form-pair">
         <SelectField form={form} name="locale" options={optionsOf(LOCALE_LABELS)} />
-        <SelectField form={form} name="ownerId" optional empty="Belum ada" options={owners} />
+        <SelectField form={form} name="ownerId" optional empty="None yet" options={owners} />
       </div>
       <TextField form={form} name="billingName" optional inputProps={{ maxLength: 160 }} />
       <TextAreaField form={form} name="billingAddress" optional rows={2} />

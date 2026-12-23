@@ -5,7 +5,7 @@ import { NewProposalForm } from '@/components/business/proposals/NewProposalForm
 import { BusinessScreen } from '@/components/business/shared';
 import { businessPage } from '@/lib/business-page';
 
-export const metadata: Metadata = { title: 'Buat proposal | colonyhub' };
+export const metadata: Metadata = { title: 'New proposal | colonyhub' };
 
 type Props = { searchParams: Promise<{ klien?: string | string[]; prospek?: string | string[] }> };
 const one = (value: string | string[] | undefined) => (typeof value === 'string' ? value : '');

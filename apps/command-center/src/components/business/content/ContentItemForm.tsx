@@ -83,19 +83,19 @@ export function ContentItemForm({
 
   const form = useRecordForm<Values, ContentItem>({
     fields: {
-      clientId: { label: 'Klien' },
-      projectId: { label: 'Proyek', show: labelOf(Object.fromEntries(projectOptions)) },
-      channel: { label: 'Kanal', show: labelOf(CHANNEL_LABELS) },
+      clientId: { label: 'Client' },
+      projectId: { label: 'Project', show: labelOf(Object.fromEntries(projectOptions)) },
+      channel: { label: 'Channel', show: labelOf(CHANNEL_LABELS) },
       format: { label: 'Format', show: labelOf(FORMAT_LABELS) },
-      title: { label: 'Judul' },
+      title: { label: 'Title' },
       status: { label: 'Status', show: labelOf(CONTENT_STATUS_LABELS) },
-      plannedOn: { label: 'Tanggal tayang', show: formatDate },
-      plannedTime: { label: 'Jam tayang (WIB)' },
-      assigneeId: { label: 'Penanggung jawab', show: labelOf(Object.fromEntries(assigneeOptions)) },
-      assetUrl: { label: 'Tautan aset' },
+      plannedOn: { label: 'Publish date', show: formatDate },
+      plannedTime: { label: 'Publish time (WIB)' },
+      assigneeId: { label: 'Owner', show: labelOf(Object.fromEntries(assigneeOptions)) },
+      assetUrl: { label: 'Asset link' },
       caption: { label: 'Caption' },
-      brief: { label: 'Brief untuk tim' },
-      publishedUrl: { label: 'Tautan konten yang tayang' },
+      brief: { label: 'Brief for the team' },
+      publishedUrl: { label: 'Link to the published content' },
     },
     values: item
       ? valuesOf(item)
@@ -128,27 +128,25 @@ export function ContentItemForm({
   return (
     <RecordFormView
       form={form}
-      label={item ? 'Ubah konten' : 'Tambah konten'}
-      submitLabel="Simpan konten"
+      label={item ? 'Edit content' : 'Add content'}
+      submitLabel="Save content"
       onCancel={onCancel}
     >
       {item?.status === 'menunggu_klien' ? (
         <p className="cc-alert">
-          Konten ini sedang menunggu jawaban klien. Jika judul, caption, tautan aset, atau tanggalnya berubah, klien tidak
-          bisa menjawab versi lama lagi dan konten ini <strong>harus dikirim lagi ke klien</strong>.
+          This content is waiting for an answer from the client. If the title, caption, asset link or date changes, the client can no longer answer the old version and this content <strong>must be sent to the client again</strong>.
         </p>
       ) : null}
       {item && ['disetujui', 'dijadwalkan'].includes(item.status) ? (
         <p className="cc-alert">
-          Klien tidak diberi tahu tentang perubahan di sini. Jika perlu disetujui lagi, pindahkan ke Dikerjakan, lalu kirim
-          lagi.
+          The client is not told about changes made here. If it needs approval again, move it to In progress and send it again.
         </p>
       ) : null}
       {item ? null : (
         <ClientPicker
           url={`${API}/clients`}
           value={client}
-          error={form.issues.clientId && 'Pilih kliennya.'}
+          error={form.issues.clientId && 'Choose the client.'}
           onChange={(picked) => {
             setClient(picked);
             form.set('clientId', picked?.id ?? '');
@@ -175,21 +173,21 @@ export function ContentItemForm({
         <TextField form={form} name="plannedOn" type="date" optional />
         <TextField form={form} name="plannedTime" type="time" optional />
       </div>
-      <TextAreaField form={form} name="caption" optional rows={5} hint="Klien membaca caption ini saat menyetujui." />
+      <TextAreaField form={form} name="caption" optional rows={5} hint="The client reads this caption when approving." />
       <TextField
         form={form}
         name="assetUrl"
         type="url"
         optional
-        hint="Gambar atau video yang bisa dibuka klien, misalnya di Google Drive."
+        hint="An image or video that the client can open, for example in Google Drive."
         inputProps={{ maxLength: 2048, placeholder: 'https://' }}
       />
       {item?.status === 'tayang' || item?.publishedUrl ? (
         <TextField form={form} name="publishedUrl" type="url" optional={item.status !== 'tayang'} inputProps={{ maxLength: 2048 }} />
       ) : null}
-      <SelectField form={form} name="projectId" optional empty="Tanpa proyek" options={projectOptions} />
-      <SelectField form={form} name="assigneeId" optional empty="Belum ada" options={assigneeOptions} />
-      <TextAreaField form={form} name="brief" optional rows={4} hint="Hanya untuk tim. Klien tidak melihatnya." />
+      <SelectField form={form} name="projectId" optional empty="No project" options={projectOptions} />
+      <SelectField form={form} name="assigneeId" optional empty="None yet" options={assigneeOptions} />
+      <TextAreaField form={form} name="brief" optional rows={4} hint="Only for the team. The client does not see it." />
     </RecordFormView>
   );
 }

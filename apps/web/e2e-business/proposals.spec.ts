@@ -20,7 +20,7 @@ const PROPOSALS = '/api/business/proposals';
 const LINK = new RegExp(`^${WEB_URL}/review/[\\w-]{43}$`);
 
 const button = (place: Page | Locator, name: string) => place.getByRole('button', { name, exact: true });
-const linkField = (dialog: Locator) => dialog.getByLabel('Tautan untuk klien');
+const linkField = (dialog: Locator) => dialog.getByLabel('Link for the client');
 const status = (page: Page) => page.locator('.cc-client-head .cc-badge');
 const totals = (page: Page) => page.getByRole('region', { name: 'Total', exact: true });
 
@@ -34,8 +34,8 @@ async function addRow(page: Page, add: string, row: string): Promise<Locator> {
 
 /** Sends the open draft and gives the address that the dialog shows. */
 async function sendNow(page: Page): Promise<{ dialog: Locator; address: string }> {
-  const dialog = await openPanel(page, button(page, 'Kirim…'), 'Kirim proposal');
-  await button(dialog, 'Kirim dan buat tautan').click();
+  const dialog = await openPanel(page, button(page, 'Send…'), 'Send proposal');
+  await button(dialog, 'Send and create link').click();
   await expect(linkField(dialog)).toHaveValue(LINK);
   return { dialog, address: await linkField(dialog).inputValue() };
 }
@@ -50,8 +50,8 @@ const slowPages = (page: Page, delay: number) =>
 /** Opens a proposal that was sent, and its editor after the warning. */
 async function editSent(page: Page, id: string): Promise<void> {
   await open(page, `/proposals/${id}`);
-  const warning = await openPanel(page, button(page, 'Ubah proposal'), 'Ubah proposal yang sudah dikirim');
-  await button(warning, 'Lanjut mengubah').click();
+  const warning = await openPanel(page, button(page, 'Edit proposal'), 'Edit a sent proposal');
+  await button(warning, 'Continue editing').click();
   await expectPanelClosed(page);
 }
 
@@ -73,74 +73,74 @@ test.describe('Making and sending', () => {
     const lead = await data.addLead();
     const title = uniqueName('Website baru');
     await open(page, '/proposals');
-    await page.getByRole('link', { name: '+ Buat proposal' }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Buat proposal');
+    await page.getByRole('link', { name: '+ New proposal' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Create proposal');
 
-    await button(page, 'Buat draft').click();
-    await expect(page.getByText('Pilih kliennya dulu.')).toBeVisible();
-    await expect(page.getByLabel('Klien', { exact: true })).toBeFocused();
-    await page.getByLabel('Klien', { exact: true }).fill(lead.clientName);
+    await button(page, 'Create draft').click();
+    await expect(page.getByText('Choose the client first.')).toBeVisible();
+    await expect(page.getByLabel('Client', { exact: true })).toBeFocused();
+    await page.getByLabel('Client', { exact: true }).fill(lead.clientName);
     await button(page, lead.clientName).click();
-    await expect(page.getByRole('button', { name: 'Ganti' })).toBeFocused();
-    await page.getByLabel(/^Prospek/).selectOption({ label: lead.title });
-    await page.getByLabel('Judul proposal').fill(title);
-    await button(page, 'Buat draft').click();
+    await expect(page.getByRole('button', { name: 'Change' })).toBeFocused();
+    await page.getByLabel(/^Lead/).selectOption({ label: lead.title });
+    await page.getByLabel('Proposal title').fill(title);
+    await button(page, 'Create draft').click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
     await expect(page).toHaveTitle('Proposal | colonyhub');
-    await expect(page.getByRole('group', { name: 'Cakupan Creative' }).getByRole('textbox').first()).not.toHaveValue('');
+    await expect(page.getByRole('group', { name: 'Scope Creative' }).getByRole('textbox').first()).not.toHaveValue('');
 
     // Everything that is missing at once, each leading to its place.
-    await button(page, 'Kirim…').click();
-    const problems = page.getByRole('group', { name: /Belum bisa dikirim/ });
+    await button(page, 'Send…').click();
+    const problems = page.getByRole('group', { name: /Cannot be sent yet/ });
     await expect(problems).toBeFocused();
-    await expect(problems.getByRole('button')).toHaveText([/^Berlaku sampai/, /^Harga/]);
-    await problems.getByRole('button', { name: /^Harga/ }).click();
-    await expect(page.getByRole('heading', { name: 'Harga', exact: true })).toBeFocused();
-    await problems.getByRole('button', { name: /^Berlaku sampai/ }).click();
-    await expect(page.getByLabel('Berlaku sampai')).toBeFocused();
-    await page.getByLabel('Berlaku sampai').fill(shiftDate(todayJakarta(), { days: 14 }));
+    await expect(problems.getByRole('button')).toHaveText([/^Valid until/, /^Prices/]);
+    await problems.getByRole('button', { name: /^Prices/ }).click();
+    await expect(page.getByRole('heading', { name: 'Prices', exact: true })).toBeFocused();
+    await problems.getByRole('button', { name: /^Valid until/ }).click();
+    await expect(page.getByLabel('Valid until')).toBeFocused();
+    await page.getByLabel('Valid until').fill(shiftDate(todayJakarta(), { days: 14 }));
 
-    const price = await addRow(page, '+ Tambah harga', 'Harga 1');
-    await price.getByLabel('Uraian').fill('Desain dan pembuatan');
-    await price.getByLabel('Nominal (Rp)').fill('12500000');
+    const price = await addRow(page, '+ Add price', 'Price 1');
+    await price.getByLabel('Description').fill('Desain dan pembuatan');
+    await price.getByLabel('Amount (Rp)').fill('12500000');
     await expect(totals(page)).toContainText('Rp12.500.000');
     await price.getByLabel('Unit').focus();
     await price.getByLabel('Unit').selectOption('Creative');
-    await expect(price.getByLabel('Nominal (Rp)')).toHaveValue('12.500.000');
-    const first = await addRow(page, '+ Tambah termin', 'Termin 1');
-    await first.getByLabel('Nama').fill('Uang muka');
-    await expect(first.getByLabel('Nominal (Rp)')).toHaveValue('12.500.000');
-    await first.getByLabel('Nominal (Rp)').fill('5.000.000');
+    await expect(price.getByLabel('Amount (Rp)')).toHaveValue('12.500.000');
+    const first = await addRow(page, '+ Add installment', 'Installment 1');
+    await first.getByLabel('Name').fill('Uang muka');
+    await expect(first.getByLabel('Amount (Rp)')).toHaveValue('12.500.000');
+    await first.getByLabel('Amount (Rp)').fill('5.000.000');
     await expect(totals(page)).toContainText('Rp7.500.000');
-    const second = await addRow(page, '+ Tambah termin', 'Termin 2');
-    await second.getByLabel('Nama').fill('Selesai');
-    await expect(second.getByLabel('Nominal (Rp)')).toHaveValue('7.500.000');
-    await expect(totals(page)).toContainText('Rp0, sudah pas');
-    await expect(page.getByText('Semua sudah lengkap.')).toBeVisible();
+    const second = await addRow(page, '+ Add installment', 'Installment 2');
+    await second.getByLabel('Name').fill('Selesai');
+    await expect(second.getByLabel('Amount (Rp)')).toHaveValue('7.500.000');
+    await expect(totals(page)).toContainText('Rp0, adds up');
+    await expect(page.getByText('Everything is complete.')).toBeVisible();
 
     // Saving leaves the focus where it is, and sending works before the page has loaded its data again.
     await slowPages(page, 1_500);
-    await second.getByLabel('Nama').press('Enter');
-    await expect(noticeOf(page)).toContainText('Draft tersimpan.');
-    await expect(second.getByLabel('Nama')).toBeFocused();
+    await second.getByLabel('Name').press('Enter');
+    await expect(noticeOf(page)).toContainText('Draft saved.');
+    await expect(second.getByLabel('Name')).toBeFocused();
 
     const sent = await sendNow(page);
     await expect(linkField(sent.dialog)).toBeFocused();
-    await expect(status(page)).toHaveText('Terkirim');
+    await expect(status(page)).toHaveText('Sent');
     const token = sent.address.split('/').at(-1)!;
-    const whatsapp = (await sent.dialog.getByRole('link', { name: /^Salin dan buka WhatsApp/ }).getAttribute('href'))!;
+    const whatsapp = (await sent.dialog.getByRole('link', { name: /^Copy and open WhatsApp/ }).getAttribute('href'))!;
     expect(whatsapp).toMatch(/^https:\/\/wa\.me\/628\d+\?text=Halo/);
     expect(whatsapp).not.toContain(token);
     // Closing it before the link was copied asks first, because it is not shown again.
-    await button(sent.dialog, 'Tutup').click();
-    const question = sent.dialog.getByRole('alertdialog', { name: 'Tautan belum disalin' });
-    await question.getByRole('button', { name: 'Kembali ke tautan' }).click();
+    await button(sent.dialog, 'Close').click();
+    const question = sent.dialog.getByRole('alertdialog', { name: 'Link not copied yet' });
+    await question.getByRole('button', { name: 'Back to the link' }).click();
     await expect(linkField(sent.dialog)).toHaveValue(sent.address);
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-    await button(sent.dialog, 'Salin tautan').click();
-    await expect(sent.dialog.getByText('Tautan disalin.')).toBeVisible();
+    await button(sent.dialog, 'Copy link').click();
+    await expect(sent.dialog.getByText('Link copied.')).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(sent.address);
-    await button(sent.dialog, 'Tutup').click();
+    await button(sent.dialog, 'Close').click();
     await expectPanelClosed(page);
     await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
     expect(await traces(page)).not.toContain(token);
@@ -151,19 +151,19 @@ test.describe('Making and sending', () => {
     expect((await data.lead(lead.id))!.stage).toBe('proposal');
 
     // Editing what the client has: a warning first, and nothing happens to the link before the save.
-    const warning = await openPanel(page, button(page, 'Ubah proposal'), 'Ubah proposal yang sudah dikirim');
-    await expect(warning).toContainText('tautan itu berhenti berfungsi');
-    await expect(warning).toContainText('kirim versi baru');
-    await button(warning, 'Lanjut mengubah').click();
+    const warning = await openPanel(page, button(page, 'Edit proposal'), 'Edit a sent proposal');
+    await expect(warning).toContainText('that link stops working');
+    await expect(warning).toContainText('send the new version');
+    await button(warning, 'Continue editing').click();
     await expectPanelClosed(page);
-    await expect(page.getByText('Proposal ini sudah dikirim.')).toBeVisible();
-    await expect(page.getByLabel('Judul proposal')).toBeFocused();
-    await page.getByLabel('Judul proposal').fill(`${title} revisi`);
+    await expect(page.getByText('This proposal has been sent.')).toBeVisible();
+    await expect(page.getByLabel('Proposal title')).toBeFocused();
+    await page.getByLabel('Proposal title').fill(`${title} revisi`);
     expect((await data.proposal(stored!.id))!.links[0]!.state).toBe('aktif');
-    await button(page, 'Simpan draft').click();
-    await expect(noticeOf(page)).toContainText('Draft tersimpan.');
+    await button(page, 'Save draft').click();
+    await expect(noticeOf(page)).toContainText('Draft saved.');
     await expect(status(page)).toHaveText('Draft');
-    await expect(page.getByText('Proposal ini sudah dikirim.')).toHaveCount(0);
+    await expect(page.getByText('This proposal has been sent.')).toHaveCount(0);
     expect((await data.proposal(stored!.id))!.links[0]).toMatchObject({ state: 'dicabut', revokeReason: 'diganti' });
 
     const again = await sendNow(page);
@@ -182,13 +182,13 @@ test.describe('Making and sending', () => {
     await open(page, `/proposals/${id}`);
     const { dialog, address } = await sendNow(page);
     await expect(linkField(dialog)).toHaveAttribute('autocomplete', 'off');
-    const whatsapp = dialog.getByRole('link', { name: /^Salin dan buka WhatsApp/ });
+    const whatsapp = dialog.getByRole('link', { name: /^Copy and open WhatsApp/ });
 
     await page.evaluate(() => {
       document.execCommand = () => false;
     });
     await whatsapp.click();
-    await expect(dialog.getByRole('status')).toContainText('salin sendiri');
+    await expect(dialog.getByRole('status')).toContainText('copy it yourself');
     await expect(linkField(dialog)).toBeFocused();
     expect(await page.evaluate(() => getSelection()!.toString())).toBe(address);
     expect(opened).toBe(0);
@@ -204,23 +204,23 @@ test.describe('Making and sending', () => {
     const [popup] = await Promise.all([page.waitForEvent('popup'), whatsapp.click()]);
     expect(popup.url()).toMatch(/^https:\/\/wa\.me\//);
     await page.bringToFront();
-    await expect(dialog.getByRole('status')).toHaveText('Tautan disalin. Tempel di pesan WhatsApp.');
+    await expect(dialog.getByRole('status')).toHaveText('Link copied. Paste it into the WhatsApp message.');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
-    await button(dialog, 'Tutup').click();
+    await button(dialog, 'Close').click();
     await expectPanelClosed(page);
   });
 
   test('without a connection the dialog stays, and gets its link afterwards', async ({ page, context, data }) => {
     const { id } = await data.addProposal();
     await open(page, `/proposals/${id}`);
-    const dialog = await openPanel(page, button(page, 'Kirim…'), 'Kirim proposal');
+    const dialog = await openPanel(page, button(page, 'Send…'), 'Send proposal');
     await context.setOffline(true);
-    await button(dialog, 'Kirim dan buat tautan').click();
-    await expect(dialog.getByRole('alert')).toContainText('Jawaban server tidak sampai.');
+    await button(dialog, 'Send and create link').click();
+    await expect(dialog.getByRole('alert')).toContainText('The answer of the server did not arrive.');
     // Long enough for a page that would load itself again.
     await page.waitForTimeout(1_000);
     await context.setOffline(false);
-    await button(dialog, 'Buat tautan baru').click();
+    await button(dialog, 'Create new link').click();
     await expect(linkField(dialog)).toHaveValue(LINK);
     expect((await data.proposal(id))!.proposal).toMatchObject({ status: 'terkirim', currentVersion: 1 });
   });
@@ -229,26 +229,26 @@ test.describe('Making and sending', () => {
     const { id } = await data.addProposal();
     await open(page, `/proposals/${id}`);
     await loseNextAnswer(page, `**${PROPOSALS}/${id}/send`);
-    const dialog = await openPanel(page, button(page, 'Kirim…'), 'Kirim proposal');
-    await button(dialog, 'Kirim dan buat tautan').click();
-    await expect(dialog.getByRole('alert')).toContainText('mungkin sudah terkirim');
-    await dialog.locator('.cc-form-actions').getByRole('button', { name: 'Tutup' }).click();
+    const dialog = await openPanel(page, button(page, 'Send…'), 'Send proposal');
+    await button(dialog, 'Send and create link').click();
+    await expect(dialog.getByRole('alert')).toContainText('may have been sent already');
+    await dialog.locator('.cc-form-actions').getByRole('button', { name: 'Close' }).click();
     await expectPanelClosed(page);
-    await expect(status(page)).toHaveText('Terkirim');
+    await expect(status(page)).toHaveText('Sent');
   });
 
   test('a draft that someone else changed is read again before it is sent', async ({ page, data }) => {
     const { id } = await data.addProposal();
     await open(page, `/proposals/${id}`);
-    const dialog = await openPanel(page, button(page, 'Kirim…'), 'Kirim proposal');
-    await data.changeProposal(id, { summary: 'Ringkasan rekan' });
-    await button(dialog, 'Kirim dan buat tautan').click();
-    await expect(dialog).toContainText('Tutup, periksa isinya, lalu kirim lagi.');
-    await expect(button(dialog, 'Kirim dan buat tautan')).toHaveCount(0);
-    await expect(dialog.locator('.cc-form-actions').getByRole('button', { name: 'Tutup' })).toBeFocused();
+    const dialog = await openPanel(page, button(page, 'Send…'), 'Send proposal');
+    await data.changeProposal(id, { summary: 'Summary rekan' });
+    await button(dialog, 'Send and create link').click();
+    await expect(dialog).toContainText('Close this, check the content, then send again.');
+    await expect(button(dialog, 'Send and create link')).toHaveCount(0);
+    await expect(dialog.locator('.cc-form-actions').getByRole('button', { name: 'Close' })).toBeFocused();
     await page.keyboard.press('Enter');
     await expectPanelClosed(page);
-    await expect(page.getByLabel(/^Ringkasan untuk klien/)).toHaveValue('Ringkasan rekan');
+    await expect(page.getByLabel(/^Summary for the client/)).toHaveValue('Summary rekan');
     await sendNow(page);
   });
 
@@ -258,9 +258,9 @@ test.describe('Making and sending', () => {
     await open(page, `/proposals/new?klien=${clientId}`);
     await expect(page.getByText(clientName)).toBeVisible();
     await slowPages(page, 2_000);
-    await page.getByLabel('Judul proposal').fill(title);
-    await button(page, 'Buat draft').click();
-    const opening = button(page, 'Membuka proposal…');
+    await page.getByLabel('Proposal title').fill(title);
+    await button(page, 'Create draft').click();
+    const opening = button(page, 'Opening proposal…');
     await expect(opening).toHaveAttribute('aria-disabled', 'true');
     await opening.click({ force: true });
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
@@ -271,14 +271,14 @@ test.describe('Making and sending', () => {
     const lead = await data.addLead();
     const other = await data.addLead();
     await open(page, `/proposals/new?klien=${lead.clientId}&prospek=${lead.id}`);
-    const choice = page.getByLabel(/^Prospek/);
+    const choice = page.getByLabel(/^Lead/);
     await expect(choice.locator('option', { hasText: lead.title })).toHaveCount(1);
-    await page.getByRole('button', { name: 'Ganti' }).click();
+    await page.getByRole('button', { name: 'Change' }).click();
     await page.route(`**/api/business/clients/${other.clientId}`, async (route) => {
       await new Promise((resolve) => setTimeout(resolve, 1_500));
       await route.continue();
     });
-    await page.getByLabel('Klien', { exact: true }).fill(other.clientName);
+    await page.getByLabel('Client', { exact: true }).fill(other.clientName);
     await button(page, other.clientName).click();
     await expect(choice).toBeVisible();
     expect(await choice.locator('option').allTextContents()).not.toContain(lead.title);
@@ -289,11 +289,11 @@ test.describe('Making and sending', () => {
     const { id } = await data.addProposal();
     await open(page, `/proposals/${id}`);
     await loseNextAnswer(page, `**${PROPOSALS}/${id}/send`);
-    const dialog = await openPanel(page, button(page, 'Kirim…'), 'Kirim proposal');
-    await button(dialog, 'Kirim dan buat tautan').click();
-    await expect(dialog.getByRole('alert')).toContainText('mungkin sudah terkirim');
+    const dialog = await openPanel(page, button(page, 'Send…'), 'Send proposal');
+    await button(dialog, 'Send and create link').click();
+    await expect(dialog.getByRole('alert')).toContainText('may have been sent already');
     await expect(linkField(dialog)).toHaveCount(0);
-    await button(dialog, 'Buat tautan baru').click();
+    await button(dialog, 'Create new link').click();
     await expect(linkField(dialog)).toHaveValue(LINK);
     const { proposal, versions, links } = (await data.proposal(id))!;
     expect(proposal).toMatchObject({ status: 'terkirim', currentVersion: 1 });
@@ -309,11 +309,11 @@ test.describe('Making and sending', () => {
     const old = await data.sendProposal(proposal);
     await open(page, `/proposals/${proposal.id}`);
     await loseNextAnswer(page, `**/api/business/review-links/${old.linkId}/reissue`);
-    const dialog = await openPanel(page, button(page, 'Buat tautan baru'), 'Buat tautan baru');
-    await expect(dialog).toContainText('Tautan lama berhenti berlaku.');
-    await button(dialog, 'Buat tautan baru').click();
-    await expect(dialog.getByRole('alert')).toContainText('tautan lama mungkin sudah tidak berlaku');
-    await button(dialog, 'Buat tautan baru').click();
+    const dialog = await openPanel(page, button(page, 'Create new link'), 'Create new link');
+    await expect(dialog).toContainText('The old link stops working.');
+    await button(dialog, 'Create new link').click();
+    await expect(dialog.getByRole('alert')).toContainText('the old link may no longer work');
+    await button(dialog, 'Create new link').click();
     await expect(linkField(dialog)).toHaveValue(LINK);
     const token = (await linkField(dialog).inputValue()).split('/').at(-1)!;
     await expect(data.answer(old.rawToken, 'setuju')).rejects.toThrow('not_found');
@@ -325,21 +325,21 @@ test.describe('The editor', () => {
   test('other units keep what was typed, say what changed and can be undone', async ({ page, data }) => {
     const { id } = await data.addProposal();
     await open(page, `/proposals/${id}`);
-    const own = page.getByRole('group', { name: 'Cakupan Creative' }).getByRole('textbox').first();
+    const own = page.getByRole('group', { name: 'Scope Creative' }).getByRole('textbox').first();
     await own.fill('Isian saya sendiri');
     const choose = async (from: string, to: string) => {
-      const dialog = await openPanel(page, button(page, 'Ubah model atau unit'), 'Ubah model, unit, atau bahasa');
+      const dialog = await openPanel(page, button(page, 'Change model or units'), 'Change model, units or language');
       await dialog.getByRole('checkbox', { name: from }).uncheck();
       await dialog.getByRole('checkbox', { name: to }).check();
-      await button(dialog, 'Terapkan').click();
+      await button(dialog, 'Apply').click();
       await expectPanelClosed(page);
     };
     await choose('Creative', 'Social');
-    await expect(page.getByText('1 baris cakupan yang Anda tulis tetap ada')).toBeVisible();
+    await expect(page.getByText('Scope rows you wrote for a unit that is no longer chosen are kept: 1')).toBeVisible();
     await expect(own).toHaveValue('Isian saya sendiri');
-    await expect(page.getByRole('group', { name: 'Cakupan Social' }).getByRole('textbox')).not.toHaveCount(0);
-    await button(page, 'Urungkan').click();
-    await expect(page.getByRole('group', { name: 'Cakupan Social' })).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Scope Social' }).getByRole('textbox')).not.toHaveCount(0);
+    await button(page, 'Undo').click();
+    await expect(page.getByRole('group', { name: 'Scope Social' })).toHaveCount(0);
     await expect(own).toHaveValue('Isian saya sendiri');
     expect((await data.proposal(id))!.proposal.draftJson.units).toEqual(['creative']);
   });
@@ -347,35 +347,35 @@ test.describe('The editor', () => {
   test('a change by someone else keeps the typed text', async ({ page, data }) => {
     const { id } = await data.addProposal();
     await open(page, `/proposals/${id}`);
-    const price = page.getByRole('group', { name: 'Harga 1', exact: true });
-    await price.getByLabel('Uraian').fill('Uraian saya');
-    await data.changeProposal(id, { summary: 'Ringkasan rekan' });
-    await button(page, 'Simpan draft').click();
-    await expect(page.locator('main').getByRole('alert')).toContainText('baru saja diubah orang lain');
-    await expect(price.getByLabel('Uraian')).toHaveValue('Uraian saya');
-    await expect(page.getByLabel(/^Ringkasan untuk klien/)).toHaveValue('Ringkasan rekan');
-    await button(page, 'Simpan draft').click();
-    await expect(noticeOf(page)).toContainText('Draft tersimpan.');
+    const price = page.getByRole('group', { name: 'Price 1', exact: true });
+    await price.getByLabel('Description').fill('Uraian saya');
+    await data.changeProposal(id, { summary: 'Summary rekan' });
+    await button(page, 'Save draft').click();
+    await expect(page.locator('main').getByRole('alert')).toContainText('Someone else has just changed this record');
+    await expect(price.getByLabel('Description')).toHaveValue('Uraian saya');
+    await expect(page.getByLabel(/^Summary for the client/)).toHaveValue('Summary rekan');
+    await button(page, 'Save draft').click();
+    await expect(noticeOf(page)).toContainText('Draft saved.');
     const { draftJson } = (await data.proposal(id))!.proposal;
-    expect(draftJson).toMatchObject({ summary: 'Ringkasan rekan', lines: [{ description: 'Uraian saya' }] });
+    expect(draftJson).toMatchObject({ summary: 'Summary rekan', lines: [{ description: 'Uraian saya' }] });
   });
 
   test('a proposal that a colleague sent meanwhile keeps its link until I agree', async ({ page, data }) => {
     const { id } = await data.addProposal();
     await open(page, `/proposals/${id}`);
-    await page.getByLabel(/^Ringkasan untuk klien/).fill('Ringkasan saya');
+    await page.getByLabel(/^Summary for the client/).fill('Ringkasan saya');
     await data.sendProposal((await data.proposal(id))!.proposal);
     await slowPages(page, 4_000);
-    await button(page, 'Simpan draft').click();
-    await expect(page.locator('main').getByRole('alert')).toContainText('baru saja diubah orang lain');
-    await button(page, 'Simpan draft').click();
-    const warning = page.getByRole('dialog', { name: 'Ubah proposal yang sudah dikirim' });
+    await button(page, 'Save draft').click();
+    await expect(page.locator('main').getByRole('alert')).toContainText('Someone else has just changed this record');
+    await button(page, 'Save draft').click();
+    const warning = page.getByRole('dialog', { name: 'Edit a sent proposal' });
     await expect(warning).toBeVisible();
     expect((await data.proposal(id))!.links).toMatchObject([{ state: 'aktif' }]);
     await warning.locator('.cc-form-actions').getByRole('button').first().click();
-    await expect(noticeOf(page)).toContainText('Draft tersimpan.');
+    await expect(noticeOf(page)).toContainText('Draft saved.');
     await expect(status(page)).toHaveText('Draft');
-    await expect(page.getByLabel(/^Ringkasan untuk klien/)).toHaveValue('Ringkasan saya');
+    await expect(page.getByLabel(/^Summary for the client/)).toHaveValue('Ringkasan saya');
     expect((await data.proposal(id))!.proposal.draftJson.summary).toBe('Ringkasan saya');
   });
 
@@ -383,20 +383,20 @@ test.describe('The editor', () => {
     const proposal = await data.addProposal();
     const { rawToken } = await data.sendProposal(proposal);
     await editSent(page, proposal.id);
-    const summary = page.getByLabel(/^Ringkasan untuk klien/);
+    const summary = page.getByLabel(/^Summary for the client/);
     await summary.fill('Ringkasan saya');
     await data.answer(rawToken, 'setuju');
-    await button(page, 'Simpan draft').click();
+    await button(page, 'Save draft').click();
     const main = page.locator('main');
     await expect(main.getByRole('alert')).toHaveText(
-      'Klien sudah menyetujui proposal ini, jadi isinya tidak bisa diubah lagi. Salin isian Anda jika masih diperlukan, lalu buat proposal baru.',
+      'The client has approved this proposal, so it can no longer be changed. Copy what you typed if you still need it, then create a new proposal.',
     );
-    await expect(status(page)).toHaveText('Disetujui');
-    await expect(main.getByText(/berhenti berfungsi|menjadi draft lagi|diubah orang lain/)).toHaveCount(0);
-    await expect(main.getByRole('button', { name: /^(Simpan draft|Kirim…)$/ })).toHaveCount(0);
+    await expect(status(page)).toHaveText('Approved');
+    await expect(main.getByText(/stops working|a draft again|someone else/i)).toHaveCount(0);
+    await expect(main.getByRole('button', { name: /^(Save draft|Send…)$/ })).toHaveCount(0);
     await expect(summary).toHaveValue('Ringkasan saya');
-    await button(page, 'Batal').click();
-    await button(page.getByRole('dialog', { name: 'Buang perubahan' }), 'Buang perubahan').click();
+    await button(page, 'Cancel').click();
+    await button(page.getByRole('dialog', { name: 'Discard changes' }), 'Discard changes').click();
     await expectPanelClosed(page);
     await expect(summary).toHaveCount(0);
     const stored = (await data.proposal(proposal.id))!.proposal;
@@ -405,24 +405,24 @@ test.describe('The editor', () => {
   });
 
   for (const [decision, told] of [
-    ['revisi', 'Klien baru saja meminta revisi dan isian Anda belum tersimpan.'],
-    ['tolak', 'Klien baru saja menolak proposal ini dan isian Anda belum tersimpan.'],
+    ['revisi', 'The client has just asked for changes and your input is not saved yet.'],
+    ['tolak', 'The client has just declined this proposal and your input is not saved yet.'],
   ] as const) {
     test(`the client answers "${decision}" while the editor is open: saving again makes a draft`, async ({ page, data }) => {
       const proposal = await data.addProposal();
       const { rawToken } = await data.sendProposal(proposal);
       await editSent(page, proposal.id);
-      const summary = page.getByLabel(/^Ringkasan untuk klien/);
+      const summary = page.getByLabel(/^Summary for the client/);
       await summary.fill('Ringkasan saya');
-      await data.answer(rawToken, decision, 'Catatan contoh');
-      await button(page, 'Simpan draft').click();
+      await data.answer(rawToken, decision, 'Notes contoh');
+      await button(page, 'Save draft').click();
       const notice = page.locator('main').getByRole('alert');
       await expect(notice).toContainText(told);
-      await expect(notice).toContainText('Isian Anda tetap ada di formulir.');
-      await expect(page.locator('main')).not.toContainText('diubah orang lain');
-      await expect(page.locator('main')).toContainText('Catatan contoh');
-      await button(page, 'Simpan draft').click();
-      await expect(noticeOf(page)).toContainText('Draft tersimpan.');
+      await expect(notice).toContainText('Your input is still in the form.');
+      await expect(page.locator('main')).not.toContainText('Someone else');
+      await expect(page.locator('main')).toContainText('Notes contoh');
+      await button(page, 'Save draft').click();
+      await expect(noticeOf(page)).toContainText('Draft saved.');
       await expect(status(page)).toHaveText('Draft');
       await expect(summary).toHaveValue('Ringkasan saya');
       expect((await data.proposal(proposal.id))!.proposal).toMatchObject({
@@ -437,12 +437,12 @@ test.describe('The editor', () => {
     await data.sendProposal(proposal);
     const draft = await data.addProposal();
     const cookies = await context.cookies();
-    const summary = page.getByLabel(/^Ringkasan untuk klien/);
+    const summary = page.getByLabel(/^Summary for the client/);
     const tryIn = async (opener: string, title: string, submit: string, close: string) => {
       const dialog = await openPanel(page, button(page, opener), title);
       await context.clearCookies();
       await button(dialog, submit).click();
-      await expect(dialog.getByRole('alert')).toContainText('Masuk lagi di tab baru');
+      await expect(dialog.getByRole('alert')).toContainText('Sign in again in a new tab');
       await page.waitForTimeout(1_000);
       await button(dialog.locator('.cc-form-actions'), close).click();
       await expectPanelClosed(page);
@@ -452,15 +452,15 @@ test.describe('The editor', () => {
 
     await open(page, `/proposals/${draft.id}`);
     await summary.fill('Ringkasan saya');
-    await tryIn('Batalkan proposal', 'Batalkan proposal', 'Batalkan proposal', 'Kembali');
-    await button(page, 'Simpan draft').click();
-    await expect(noticeOf(page)).toContainText('Draft tersimpan.');
+    await tryIn('Cancel proposal', 'Cancel proposal', 'Cancel proposal', 'Back');
+    await button(page, 'Save draft').click();
+    await expect(noticeOf(page)).toContainText('Draft saved.');
 
     await editSent(page, proposal.id);
     await summary.fill('Ringkasan saya');
-    await tryIn('Buat tautan baru', 'Buat tautan baru', 'Buat tautan baru', 'Batal');
-    await button(page, 'Simpan draft').click();
-    await expect(noticeOf(page)).toContainText('Draft tersimpan.');
+    await tryIn('Create new link', 'Create new link', 'Create new link', 'Cancel');
+    await button(page, 'Save draft').click();
+    await expect(noticeOf(page)).toContainText('Draft saved.');
   });
 
   test('a save without a connection leads to its message, not to what is missing for sending', async ({
@@ -470,23 +470,23 @@ test.describe('The editor', () => {
   }) => {
     const { id } = await data.addProposal();
     await open(page, `/proposals/${id}`);
-    const description = page.getByRole('group', { name: 'Harga 1', exact: true }).getByLabel('Uraian');
+    const description = page.getByRole('group', { name: 'Price 1', exact: true }).getByLabel('Description');
     await description.fill('');
-    await button(page, 'Kirim…').click();
+    await button(page, 'Send…').click();
     await expect(description).toHaveAttribute('aria-invalid', 'true');
     await context.setOffline(true);
-    await button(page, 'Simpan draft').click();
+    await button(page, 'Save draft').click();
     await expect(page.locator('.cc-form-messages')).toBeFocused();
     await expect(page.locator('.cc-form-messages').getByRole('alert')).toBeVisible();
     await context.setOffline(false);
-    await button(page, 'Simpan draft').click();
-    await expect(noticeOf(page)).toContainText('Draft tersimpan.');
+    await button(page, 'Save draft').click();
+    await expect(noticeOf(page)).toContainText('Draft saved.');
   });
 
   test('signing out with unsaved changes asks first', async ({ page, data }) => {
     const { id } = await data.addProposal();
     await open(page, `/proposals/${id}`);
-    const title = page.getByLabel('Judul proposal');
+    const title = page.getByLabel('Proposal title');
     await title.fill('Belum disimpan');
     // The session is shared by all tests, so it has to live on.
     let isOut = false;
@@ -495,14 +495,14 @@ test.describe('The editor', () => {
       await page.context().clearCookies();
       await route.fulfill({ json: { ok: true } });
     });
-    const dialog = page.getByRole('dialog', { name: 'Perubahan belum disimpan' });
+    const dialog = page.getByRole('dialog', { name: 'Changes not saved' });
     await button(page, 'Sign out').click();
-    await button(dialog, 'Tetap di sini').click();
+    await button(dialog, 'Stay here').click();
     await expectPanelClosed(page);
     await expect(title).toHaveValue('Belum disimpan');
     expect(isOut).toBe(false);
     await button(page, 'Sign out').click();
-    await button(dialog, 'Buang perubahan').click();
+    await button(dialog, 'Discard changes').click();
     await expect(page).toHaveURL(/\/login$/);
     expect(isOut).toBe(true);
   });
@@ -511,16 +511,16 @@ test.describe('The editor', () => {
     const { id } = await data.addProposal();
     await open(page, '/proposals');
     await page.locator(`a[href="/proposals/${id}"]`).click();
-    const title = page.getByLabel('Judul proposal');
+    const title = page.getByLabel('Proposal title');
     await title.fill('Belum disimpan');
     const stay = async () => {
-      const dialog = page.getByRole('dialog', { name: 'Perubahan belum disimpan' });
-      await expect(button(dialog, 'Tetap di sini')).toBeFocused();
+      const dialog = page.getByRole('dialog', { name: 'Changes not saved' });
+      await expect(button(dialog, 'Stay here')).toBeFocused();
       await page.keyboard.press('Enter');
       await expectPanelClosed(page);
       await expect(title).toHaveValue('Belum disimpan');
     };
-    const away = page.getByRole('link', { name: 'Semua proposal' });
+    const away = page.getByRole('link', { name: 'All proposals' });
     await away.click();
     await stay();
     await page.evaluate(() => history.back());
@@ -528,8 +528,8 @@ test.describe('The editor', () => {
     expect(page.url()).toContain(id);
 
     await away.click();
-    await button(page.getByRole('dialog', { name: 'Perubahan belum disimpan' }), 'Buang perubahan').click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Proposal');
+    await button(page.getByRole('dialog', { name: 'Changes not saved' }), 'Discard changes').click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Proposals');
     expect((await data.proposal(id))!.proposal.title).not.toBe('Belum disimpan');
   });
 
@@ -540,16 +540,16 @@ test.describe('The editor', () => {
     const { id } = await data.addProposal({
       draft: {
         units: [...UNIT_SLUGS],
-        scope: rows.map((row) => ({ id: crypto.randomUUID(), unit: UNIT_SLUGS[row % 6]!, text: `Cakupan ${row}` })),
+        scope: rows.map((row) => ({ id: crypto.randomUUID(), unit: UNIT_SLUGS[row % 6]!, text: `Scope ${row}` })),
       },
     });
     await open(page, `/proposals/${id}`);
     await expectNoSidewaysScroll(page);
-    const amount = page.getByRole('group', { name: 'Harga 1', exact: true }).getByLabel('Nominal (Rp)');
+    const amount = page.getByRole('group', { name: 'Price 1', exact: true }).getByLabel('Amount (Rp)');
     await amount.focus();
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.type('1,5 juta');
-    await expect(totals(page)).toContainText('1 nominal tidak terbaca');
+    await expect(totals(page)).toContainText('1 amount cannot be read');
     await page.keyboard.press('Enter');
     await expect(amount).toHaveAttribute('aria-invalid', 'true');
     await expect(amount).toBeFocused();
@@ -557,7 +557,7 @@ test.describe('The editor', () => {
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.type('1500000');
     await page.keyboard.press('Enter');
-    await expect(noticeOf(page)).toContainText('Draft tersimpan.');
+    await expect(noticeOf(page)).toContainText('Draft saved.');
     // The field with the focus is neither under the bar with the buttons nor under the top bar.
     const [field, bar] = [await amount.boundingBox(), await page.locator('.cc-form-actions').boundingBox()];
     expect(field!.y).toBeGreaterThan(56);
@@ -568,11 +568,11 @@ test.describe('The editor', () => {
   test('a draft is cancelled after a confirmation', async ({ page, data }) => {
     const { id } = await data.addProposal();
     await open(page, `/proposals/${id}`);
-    const dialog = await openPanel(page, button(page, 'Batalkan proposal'), 'Batalkan proposal');
-    await button(dialog, 'Batalkan proposal').click();
-    await expect(noticeOf(page)).toContainText('Proposal dibatalkan.');
-    await expect(status(page)).toHaveText('Dibatalkan');
-    await expect(page.getByRole('button', { name: /Simpan|Kirim|Ubah|Batalkan/ })).toHaveCount(0);
+    const dialog = await openPanel(page, button(page, 'Cancel proposal'), 'Cancel proposal');
+    await button(dialog, 'Cancel proposal').click();
+    await expect(noticeOf(page)).toContainText('Proposal cancelled.');
+    await expect(status(page)).toHaveText('Cancelled');
+    await expect(page.getByRole('button', { name: /Save|Send|Edit|Cancel/ })).toHaveCount(0);
     expect((await data.proposal(id))!.proposal.status).toBe('dibatalkan');
   });
 });
@@ -584,19 +584,19 @@ test.describe('The answer of the client', () => {
     const note = '<img src=x onerror=alert(1)> Tolong tiga termin';
     await data.answer(rawToken, 'revisi', note, '<b>Budi</b> Contoh');
     await open(page, `/proposals/${proposal.id}`);
-    const answer = page.getByRole('region', { name: 'Tautan dan jawaban klien' });
-    await expect(answer).toContainText('Minta revisi oleh <b>Budi</b> Contoh');
+    const answer = page.getByRole('region', { name: 'Link and client answer' });
+    await expect(answer).toContainText('Changes requested by <b>Budi</b> Contoh');
     await expect(answer).toContainText(note);
-    await expect(answer).toContainText(/\d{4} pukul \d\d\.\d\d WIB/);
+    await expect(answer).toContainText(/\d{4} at \d\d:\d\d WIB/);
     await expect(page.locator('img[src="x"]')).toHaveCount(0);
-    await expect(button(answer, 'Buat tautan baru')).toHaveCount(0);
+    await expect(button(answer, 'Create new link')).toHaveCount(0);
 
-    const dialog = await openPanel(page, button(answer, 'Tutup tautan'), 'Tutup tautan');
-    await expect(dialog).toContainText('Klien tidak bisa membuka dokumen ini lagi');
-    await expect(dialog).toContainText('Jawaban klien tetap tercatat');
-    await button(dialog, 'Tutup tautan').click();
-    await expect(noticeOf(page)).toContainText('Jawaban klien tetap tercatat.');
-    await expect(answer).toContainText('Tautan ditutup');
+    const dialog = await openPanel(page, button(answer, 'Close link'), 'Close link');
+    await expect(dialog).toContainText('The client can no longer open this document');
+    await expect(dialog).toContainText('The answer of the client is kept');
+    await button(dialog, 'Close link').click();
+    await expect(noticeOf(page)).toContainText('The answer of the client is kept.');
+    await expect(answer).toContainText('Link closed');
     await expect(answer).toContainText(note);
     const { links, proposal: stored } = (await data.proposal(proposal.id))!;
     expect(stored.status).toBe('revisi');
@@ -607,18 +607,18 @@ test.describe('The answer of the client', () => {
     const proposal = await data.addProposal();
     const { rawToken } = await data.sendProposal(proposal);
     await open(page, `/proposals/${proposal.id}`);
-    const answer = page.getByRole('region', { name: 'Tautan dan jawaban klien' });
-    await expect(answer).toContainText('Belum dibuka');
-    const dialog = await openPanel(page, button(answer, 'Cabut tautan'), 'Cabut tautan');
-    await button(dialog, 'Cabut tautan').click();
-    await expect(answer).toContainText('Tautan ditutup');
+    const answer = page.getByRole('region', { name: 'Link and client answer' });
+    await expect(answer).toContainText('Not opened yet');
+    const dialog = await openPanel(page, button(answer, 'Revoke link'), 'Revoke link');
+    await button(dialog, 'Revoke link').click();
+    await expect(answer).toContainText('Link closed');
     await expect(data.answer(rawToken, 'setuju')).rejects.toThrow('closed');
-    await expect(button(answer, 'Buat tautan baru')).toBeVisible();
+    await expect(button(answer, 'Create new link')).toBeVisible();
   });
 });
 
 test.describe('Permissions', () => {
-  const CHANGE_BUTTONS = /Buat|Ubah|Kirim|Simpan|Batalkan|Cabut|Tutup tautan|Tambah|Hapus/;
+  const CHANGE_BUTTONS = /Buat|Edit|Send|Save|Cancel|Cabut|Close link|Add|Delete/;
 
   async function addRecords(data: Data) {
     const { clientId, clientName } = await data.addLead({ contact: uniqueWhatsapp() });
@@ -638,11 +638,11 @@ test.describe('Permissions', () => {
         await expect(page.locator('main')).toContainText(clientName);
         await expect(page.locator('main')).toContainText('Rp10.000.000');
         await expect(page.locator('main').getByRole('button', { name: CHANGE_BUTTONS })).toHaveCount(0);
-        await expect(page.locator('main').getByRole('link', { name: /Buat proposal/ })).toHaveCount(0);
+        await expect(page.locator('main').getByRole('link', { name: /Create proposal/ })).toHaveCount(0);
         await expect(page.locator('main a[href^="/clients"]')).toHaveCount(0);
       }
       await open(page, '/proposals/new');
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Akses ditolak');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Access denied');
     });
   });
 
@@ -651,16 +651,16 @@ test.describe('Permissions', () => {
     test('picks a client by name and never sees a contact', async ({ page, api, data }) => {
       const { clientName } = await addRecords(data);
       await open(page, '/proposals/new');
-      await page.getByLabel('Klien', { exact: true }).fill(clientName);
+      await page.getByLabel('Client', { exact: true }).fill(clientName);
       await button(page, clientName).click();
-      await expect(page.getByLabel(/^Prospek/)).toHaveCount(0);
+      await expect(page.getByLabel(/^Lead/)).toHaveCount(0);
       const title = uniqueName('Tanpa akses klien');
-      await page.getByLabel('Judul proposal').fill(title);
-      await button(page, 'Buat draft').click();
+      await page.getByLabel('Proposal title').fill(title);
+      await button(page, 'Create draft').click();
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
-      await expect(button(page, 'Simpan draft')).toBeVisible();
-      await expect(button(page, 'Kirim…')).toHaveCount(0);
-      await expect(button(page, 'Batalkan proposal')).toHaveCount(0);
+      await expect(button(page, 'Save draft')).toBeVisible();
+      await expect(button(page, 'Send…')).toHaveCount(0);
+      await expect(button(page, 'Cancel proposal')).toHaveCount(0);
       expect(await page.content()).not.toMatch(/628\d{8}/);
       expect((await api.get(`${PROPOSALS}/clients`)).status).toBe(200);
       expect((await api.get('/api/business/clients')).status).toBe(403);
@@ -672,20 +672,20 @@ test.describe('Permissions', () => {
     test('sends what others wrote, and opens WhatsApp without a number', async ({ page, data }) => {
       const { draft } = await addRecords(data);
       await open(page, `/proposals/${draft.id}`);
-      await expect(button(page, 'Simpan draft')).toHaveCount(0);
+      await expect(button(page, 'Save draft')).toHaveCount(0);
       const { dialog } = await sendNow(page);
-      const whatsapp = dialog.getByRole('link', { name: /^Salin dan buka WhatsApp/ });
+      const whatsapp = dialog.getByRole('link', { name: /^Copy and open WhatsApp/ });
       await expect(whatsapp).toHaveAttribute('href', /^https:\/\/wa\.me\/\?text=/);
-      await expect(status(page)).toHaveText('Terkirim');
+      await expect(status(page)).toHaveText('Sent');
     });
   });
 
   test('the client page has a section for people who may see proposals', async ({ page, data, as }) => {
     const { clientId, draft } = await addRecords(data);
     await open(page, `/clients/${clientId}`);
-    const section = page.getByRole('region', { name: 'Proposal', exact: true });
+    const section = page.getByRole('region', { name: 'Proposals', exact: true });
     await expect(section.getByRole('link', { name: draft.title })).toBeVisible();
-    await expect(section.getByRole('link', { name: '+ Buat proposal' })).toHaveAttribute('href', `/proposals/new?klien=${clientId}`);
+    await expect(section.getByRole('link', { name: '+ New proposal' })).toHaveAttribute('href', `/proposals/new?klien=${clientId}`);
     expect((await as('clientsView').get(PROPOSALS)).status).toBe(403);
   });
 

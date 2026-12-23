@@ -10,13 +10,13 @@ export function LinkList({ detail: { project, links }, access }: { detail: Proje
   return (
     <ItemSection
       id="project-links"
-      title="Tautan"
-      noun="tautan"
+      title="Links"
+      noun="link"
       items={links.items}
       limitReached={links.limitReached}
-      empty="Belum ada tautan."
+      empty="No links yet."
       canAdd={access.create}
-      intro={<p className="cc-ss-muted">Untuk tim saja. Jangan simpan kata sandi di sini.</p>}
+      intro={<p className="cc-ss-muted">Only for the team. Do not store passwords here.</p>}
       removeUrl={(item) => `${itemUrl(project.id, 'links', item.id)}/remove`}
       nameOf={({ label }) => label}
       form={(props) => <LinkForm projectId={project.id} {...props} />}
@@ -27,18 +27,18 @@ export function LinkList({ detail: { project, links }, access }: { detail: Proje
             <p className="cc-list-title">{item.label}</p>
             <a href={item.url} target="_blank" rel="noreferrer" className="cc-text-link">
               {item.url}
-              <span className="cc-sr"> (tab baru)</span>
+              <span className="cc-sr"> (new tab)</span>
             </a>
           </div>
           <div className="cc-actions">
             {access.edit ? (
               <button type="button" className="cc-btn cc-btn--ghost" onClick={() => edit(item)}>
-                Ubah<span className="cc-sr"> {item.label}</span>
+                Edit<span className="cc-sr"> {item.label}</span>
               </button>
             ) : null}
             {access.delete ? (
               <button type="button" className="cc-btn cc-btn--ghost" onClick={() => remove(item)}>
-                Hapus<span className="cc-sr"> {item.label}</span>
+                Delete<span className="cc-sr"> {item.label}</span>
               </button>
             ) : null}
           </div>
@@ -50,7 +50,7 @@ export function LinkList({ detail: { project, links }, access }: { detail: Proje
 
 type Values = { label: string; url: string };
 
-const FIELDS: Fields<Values> = { label: { label: 'Nama tautan' }, url: { label: 'Alamat' } };
+const FIELDS: Fields<Values> = { label: { label: 'Link name' }, url: { label: 'Address' } };
 const valuesOf = ({ label, url }: ProjectLinkView): Values => ({ label, url });
 
 function LinkForm({
@@ -72,9 +72,9 @@ function LinkForm({
     onSaved,
   });
   return (
-    <RecordFormView form={form} label={item ? 'Ubah tautan' : 'Tambah tautan'} submitLabel="Simpan tautan" onCancel={onCancel}>
-      <TextField form={form} name="label" autoFocus inputProps={{ maxLength: 100, placeholder: 'Contoh: Folder desain' }} />
-      <TextField form={form} name="url" type="url" hint="Diawali https://." inputProps={{ maxLength: 2000 }} />
+    <RecordFormView form={form} label={item ? 'Edit link' : 'Add link'} submitLabel="Save link" onCancel={onCancel}>
+      <TextField form={form} name="label" autoFocus inputProps={{ maxLength: 100, placeholder: 'For example: Design folder' }} />
+      <TextField form={form} name="url" type="url" hint="Starts with https://." inputProps={{ maxLength: 2000 }} />
     </RecordFormView>
   );
 }

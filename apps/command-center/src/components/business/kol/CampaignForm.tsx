@@ -71,14 +71,14 @@ export function CampaignForm({
 
   const form = useRecordForm<Values, { id: string }>({
     fields: {
-      clientId: { label: 'Klien' },
-      projectId: { label: 'Proyek', show: labelOf(Object.fromEntries(options)) },
-      name: { label: 'Nama kampanye' },
+      clientId: { label: 'Client' },
+      projectId: { label: 'Project', show: labelOf(Object.fromEntries(options)) },
+      name: { label: 'Campaign name' },
       brief: { label: 'Brief' },
-      startsOn: { label: 'Mulai', show: formatDate },
-      endsOn: { label: 'Selesai', show: formatDate },
-      budget: { label: 'Budget honor (Rp)' },
-      fund: { label: 'Sumber dana honor', show: labelOf(FUND_LABELS) },
+      startsOn: { label: 'Starts', show: formatDate },
+      endsOn: { label: 'Ends', show: formatDate },
+      budget: { label: 'Fee budget (Rp)' },
+      fund: { label: 'Fee paid from', show: labelOf(FUND_LABELS) },
       status: { label: 'Status', show: labelOf(CAMPAIGN_STATUS_LABELS) },
     },
     values: campaign
@@ -107,15 +107,15 @@ export function CampaignForm({
   return (
     <RecordFormView
       form={form}
-      label={campaign ? 'Ubah kampanye' : 'Tambah kampanye'}
-      submitLabel="Simpan kampanye"
+      label={campaign ? 'Edit campaign' : 'Add campaign'}
+      submitLabel="Save campaign"
       onCancel={onCancel}
     >
       {campaign ? null : (
         <ClientPicker
           url={`${API}/clients`}
           value={client}
-          error={form.issues.clientId && 'Pilih kliennya.'}
+          error={form.issues.clientId && 'Choose the client.'}
           onChange={(picked) => {
             setClient(picked);
             form.set('clientId', picked?.id ?? '');
@@ -129,14 +129,14 @@ export function CampaignForm({
         form={form}
         name="fund"
         options={optionsOf(FUND_LABELS)}
-        hint="Dana titipan adalah uang klien untuk membayar kreator, jadi tidak dihitung sebagai pengeluaran colonyhub."
+        hint="Client funds are client money for paying creators, so they do not count as a colonyhub expense."
       />
       {canSeeMoney ? <TextField form={form} name="budget" optional inputProps={{ inputMode: 'numeric', maxLength: 20 }} /> : null}
       <div className="cc-form-pair">
         <TextField form={form} name="startsOn" type="date" optional />
         <TextField form={form} name="endsOn" type="date" optional />
       </div>
-      <SelectField form={form} name="projectId" optional empty="Tanpa proyek" options={options} />
+      <SelectField form={form} name="projectId" optional empty="No project" options={options} />
       <TextAreaField form={form} name="brief" optional rows={5} />
     </RecordFormView>
   );

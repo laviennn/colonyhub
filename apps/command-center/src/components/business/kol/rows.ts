@@ -15,7 +15,7 @@ import { PLATFORM_LABELS } from './labels';
 export const packRow = (fields: readonly string[]): string => JSON.stringify(fields);
 export const unpackRow = (row: string): string[] => JSON.parse(row) as string[];
 
-export const formatFollowers = (count: number) => count.toLocaleString('id-ID');
+export const formatFollowers = (count: number) => count.toLocaleString('en-US');
 
 export const ACCOUNT_FIELDS = ['platform', 'handle', 'followers', 'followersAsOf'] as const;
 export const accountRows = (accounts: readonly PlatformAccount[]): string[] =>
@@ -24,7 +24,8 @@ export const accountRows = (accounts: readonly PlatformAccount[]): string[] =>
   );
 export const accountsOf = (rows: readonly string[]) =>
   rows.map(unpackRow).map(([platform, handle, followers = '', followersAsOf]) => {
-    const text = followers.replace(/[.\s]/g, '');
+    // 12,400, 12.400 and 12 400 are the same count; "12.5" is a mistake, not 125.
+    const text = /^\d{1,3}([.,\s]\d{3})+$/.test(followers.trim()) ? followers.replace(/\D/g, '') : followers.trim();
     // What is no number goes along as it is, so the server refuses it at the field.
     const count = text === '' ? null : /^\d+$/.test(text) ? Number(text) : followers;
     return { platform, handle, followers: count, followersAsOf: count === null ? null : followersAsOf || null };

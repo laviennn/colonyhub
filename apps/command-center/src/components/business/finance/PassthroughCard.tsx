@@ -15,10 +15,10 @@ export function PassthroughCard({
     <section className="cc-card cc-stack cc-stack--tight" aria-labelledby="finance-passthrough">
       <div className="cc-section-head">
         <h2 id="finance-passthrough" className="cc-card-title">
-          Dana titipan
+          Client funds
         </h2>
         <p>
-          Saldo <strong className="cc-fin-number">{formatRupiah(balance)}</strong>
+          Balance <strong className="cc-fin-number">{formatRupiah(balance)}</strong>
         </p>
       </div>
       {clients.length > 0 ? (
@@ -32,14 +32,14 @@ export function PassthroughCard({
                 {client.clientName}
               </Link>
               <span>
-                {client.balance < 0 ? 'ditalangi ' : ''}
+                {client.balance < 0 ? 'paid ahead ' : ''}
                 {formatRupiah(client.balance)}
               </span>
             </li>
           ))}
         </ul>
       ) : null}
-      <p className="cc-ss-muted">Uang klien yang diteruskan, misalnya untuk iklan. Tidak masuk Pemasukan atau Pengeluaran.</p>
+      <p className="cc-ss-muted">Client money that is passed on, for example for ads. Not part of Income or Expenses.</p>
     </section>
   );
 }

@@ -33,7 +33,7 @@ export const reportDue: AttentionRule = {
         dueOn: clampDay(thisMonth, DUE_DAY),
         kind: 'report_due',
         menu: 'reports',
-        title: `Laporan bulanan ${name}`,
+        title: `Monthly report ${name}`,
         href: reportId ? `/reports/${reportId}` : `/reports?project=${projectId}`,
       }),
     );

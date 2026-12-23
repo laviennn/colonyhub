@@ -7,7 +7,7 @@ const REISSUE = '/api/business/review-links/l1/reissue';
 const fetchMock = vi.fn<typeof fetch>();
 const ok = (rawToken: string | null) =>
   new Response(JSON.stringify({ ok: true, value: { linkId: 'l1', rawToken } }), { status: 200 });
-const refused = (code: string) => new Response(JSON.stringify({ ok: false, code, error: 'Ditolak.' }), { status: 422 });
+const refused = (code: string) => new Response(JSON.stringify({ ok: false, code, error: 'Declined.' }), { status: 422 });
 const calls = () =>
   fetchMock.mock.calls.map(([url, init]) => ({ url, ...(JSON.parse(String(init!.body)) as { operationId: string }) }));
 

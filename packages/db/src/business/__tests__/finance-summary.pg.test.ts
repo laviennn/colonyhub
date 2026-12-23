@@ -58,7 +58,7 @@ describe.skipIf(!databaseUrl)('finance summary', () => {
       { key: 'growth', label: 'Growth', amount: 2_500_000, share: 20.3 },
     ]);
     expect(await getBreakdown(FEB, 'asal')).toMatchObject([
-      { key: 'artikel', label: 'Artikel', amount: 9_800_000 },
+      { key: 'artikel', label: 'Article', amount: 9_800_000 },
       { key: 'instagram', label: 'Instagram', amount: 2_500_000 },
     ]);
     expect((await getInvoice(second.id))!.invoice).toMatchObject({ remaining: 4_000_000, state: 'terlambat', cashPaid: 4_000_000 });

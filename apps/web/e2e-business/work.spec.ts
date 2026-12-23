@@ -51,50 +51,50 @@ test('without work the site has no Work page, menu or site map', async () => {
 test('goes to the site with the permission of the client, and disappears without it', async ({ page, browser, data, api }) => {
   const project = await data.addProject();
   await open(page, `/portfolio?project=${project.id}`);
-  const adding = page.getByRole('dialog', { name: 'Tambah karya' });
-  await adding.getByRole('button', { name: 'Buat draft' }).click();
+  const adding = page.getByRole('dialog', { name: 'Add portfolio item' });
+  await adding.getByRole('button', { name: 'Create draft' }).click();
   await page.waitForURL(/\/portfolio\/[0-9a-f-]{36}$/);
   const id = page.url().split('/').at(-1)!;
 
   // Not complete: the client is not asked yet, and the empty fields say so.
-  await button(page, 'Minta izin klien…').click();
-  await button(page, 'Buat tautan').click();
-  await expect(page.locator('.cc-alert--error')).toContainText('bahasa Inggris dan Indonesia');
+  await button(page, 'Ask client for permission…').click();
+  await button(page, 'Create link').click();
+  await expect(page.locator('.cc-alert--error')).toContainText('in English and Indonesian');
   await expect(page.locator('[data-field="body.en.summary"], [name="body.en.summary"]').first()).toBeVisible();
 
   const uploads = page.locator('input[type="file"]');
   await uploads.first().setInputFiles({ name: 'utama.png', mimeType: 'image/png', buffer: await image(page, 'rgb(63, 75, 184)') });
-  await expect(page.getByRole('group', { name: 'Gambar utama' }).locator('img')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Main image' }).locator('img')).toBeVisible();
   await uploads.last().setInputFiles({ name: 'galeri.png', mimeType: 'image/png', buffer: await image(page, 'rgb(138, 148, 242)') });
-  await expect(page.getByRole('group', { name: 'Gambar 1' }).locator('img')).toBeVisible();
-  for (const group of ['Gambar utama', 'Gambar 1']) {
-    await page.getByRole('group', { name: group }).getByLabel('Teks alternatif, Inggris').fill('Sample home page');
-    await page.getByRole('group', { name: group }).getByLabel('Teks alternatif, Indonesia').fill('Contoh halaman utama');
+  await expect(page.getByRole('group', { name: 'Image 1' }).locator('img')).toBeVisible();
+  for (const group of ['Main image', 'Image 1']) {
+    await page.getByRole('group', { name: group }).getByLabel('Alt text, English').fill('Sample home page');
+    await page.getByRole('group', { name: group }).getByLabel('Alt text, Indonesian').fill('Contoh halaman utama');
   }
   const fill = async (label: string, english: string, indonesian: string) => {
-    await page.getByLabel(`${label}, Inggris`, { exact: true }).fill(english);
-    await page.getByLabel(`${label}, Indonesia`, { exact: true }).fill(indonesian);
+    await page.getByLabel(`${label}, English`, { exact: true }).fill(english);
+    await page.getByLabel(`${label}, Indonesian`, { exact: true }).fill(indonesian);
   };
-  await fill('Judul', 'Sample website for testing', 'Contoh website untuk pengujian');
-  await fill('Ringkasan', 'A made-up project, only for the tests.', 'Proyek karangan, hanya untuk pengujian.');
-  await fill('Konteks', 'The sample client had no site.', 'Klien contoh belum punya situs.');
-  await fill('Pendekatan', 'We started with one page.', 'Kami mulai dari satu halaman.');
-  await fill('Yang dikerjakan', 'Design of the pages.\n\nTexts in two languages.', 'Desain halaman.\n\nTeks dua bahasa.');
-  for (const [language, result] of [['Inggris', 'Ten sample pages'], ['Indonesia', 'Sepuluh halaman contoh']] as const) {
-    const outcomes = page.getByRole('region', { name: `Hasil, ${language}` });
-    await outcomes.getByRole('button', { name: 'Tambah hasil' }).click();
-    await outcomes.getByLabel('Hasil', { exact: true }).fill(result);
-    await outcomes.getByLabel('Sumber', { exact: true }).fill('Data uji');
+  await fill('Title', 'Sample website for testing', 'Contoh website untuk pengujian');
+  await fill('Summary', 'A made-up project, only for the tests.', 'Proyek karangan, hanya untuk pengujian.');
+  await fill('Context', 'The sample client had no site.', 'Klien contoh belum punya situs.');
+  await fill('Approach', 'We started with one page.', 'Kami mulai dari satu halaman.');
+  await fill('What we did', 'Design of the pages.\n\nTexts in two languages.', 'Desain halaman.\n\nTeks dua bahasa.');
+  for (const [language, result] of [['English', 'Ten sample pages'], ['Indonesian', 'Sepuluh halaman contoh']] as const) {
+    const outcomes = page.getByRole('region', { name: `Outcomes, ${language}` });
+    await outcomes.getByRole('button', { name: 'Add outcome' }).click();
+    await outcomes.getByLabel('Outcome', { exact: true }).fill(result);
+    await outcomes.getByLabel('Source', { exact: true }).fill('Data uji');
   }
-  await button(page, 'Simpan draft').click();
-  await expect(noticeOf(page)).toContainText('Draft tersimpan');
+  await button(page, 'Save draft').click();
+  await expect(noticeOf(page)).toContainText('Draft saved');
   await shoot(page, 'admin-editor');
   await expectNoSidewaysScroll(page);
   await page.setViewportSize({ width: 1280, height: 720 });
 
-  await button(page, 'Minta izin klien…').click();
-  await button(page, 'Buat tautan').click();
-  const link = await page.getByRole('textbox', { name: 'Tautan untuk klien' }).inputValue();
+  await button(page, 'Ask client for permission…').click();
+  await button(page, 'Create link').click();
+  const link = await page.getByRole('textbox', { name: 'Link for the client' }).inputValue();
   expect(await statusOf('/work')).toBe(404);
 
   // The client reads both languages, and decides about the name.
@@ -130,10 +130,10 @@ test('goes to the site with the permission of the client, and disappears without
   expect(refusedByPolicy).toEqual([]);
 
   await open(page, `/portfolio/${id}`);
-  await expect(page.getByText('Disamarkan', { exact: true })).toBeVisible();
-  await button(page, 'Terbitkan…').click();
-  await button(page, 'Terbitkan').click();
-  await expect(noticeOf(page)).toContainText('Karya terbit');
+  await expect(page.getByText('Kept private', { exact: true })).toBeVisible();
+  await button(page, 'Publish…').click();
+  await button(page, 'Publish').click();
+  await expect(noticeOf(page)).toContainText('Published.');
 
   const { draft } = (await api.get(`/api/business/portfolio/${id}`)).body.value;
   const path = `/work/${draft.slug}`;
@@ -170,11 +170,11 @@ test('goes to the site with the permission of the client, and disappears without
   const src = draft.heroImage.src as string;
   expect((await fetch(src)).status).toBe(200);
 
-  await button(page, 'Tarik dari situs').click();
-  const dialog = page.getByRole('dialog', { name: 'Tarik dari situs' });
-  await dialog.getByLabel('Alasan').fill('Diminta klien');
-  await dialog.getByRole('button', { name: 'Tarik dari situs' }).click();
-  await expect(noticeOf(page)).toContainText('Karya ditarik');
+  await button(page, 'Take off the site').click();
+  const dialog = page.getByRole('dialog', { name: 'Take off the site' });
+  await dialog.getByLabel('Reason').fill('Diminta klien');
+  await dialog.getByRole('button', { name: 'Take off the site' }).click();
+  await expect(noticeOf(page)).toContainText('Taken off the site.');
   for (const address of ['/work', '/id/work', path, `/id${path}`, '/sitemaps/work.xml']) {
     await expect.poll(() => statusOf(address), { message: address }).toBe(404);
   }
@@ -188,12 +188,12 @@ test('names what leaves the site before a client is anonymized', async ({ page, 
   await data.addPublishedWork(project, 'Karya contoh untuk dihapus');
   await data.cancelProject(project);
   await open(page, `/clients/${project.clientId}`);
-  const dialog = await openPanel(page, button(page, 'Hapus data pribadi'), 'Hapus data pribadi');
-  await expect(dialog.getByText('Karya “Karya contoh untuk dihapus” dengan gambarnya (sedang terbit)')).toBeVisible();
+  const dialog = await openPanel(page, button(page, 'Delete personal data'), 'Delete personal data');
+  await expect(dialog.getByText('Portfolio item “Karya contoh untuk dihapus” with its images (published)')).toBeVisible();
   expect(await data.hasPublishedWork()).toBe(true);
-  await dialog.getByRole('textbox').fill('hapus');
-  await dialog.getByRole('button', { name: 'Hapus data pribadi' }).click();
-  await expect(noticeOf(page)).toContainText('sudah dihapus');
+  await dialog.getByRole('textbox').fill('delete');
+  await dialog.getByRole('button', { name: 'Delete personal data' }).click();
+  await expect(noticeOf(page)).toContainText('Personal data deleted.');
   expect(await data.hasPublishedWork()).toBe(false);
   await expect.poll(() => statusOf('/work')).toBe(404);
   expect(await data.tablesWith('Karya contoh untuk dihapus')).toEqual([]);
@@ -204,14 +204,14 @@ test('shows each person only what they may do', async ({ browser, data }) => {
   const { id } = await data.addWork(project, 'Karya contoh peran');
   const cases = [
     ['portfolioView', []],
-    ['portfolioEdit', ['Simpan draft']],
-    ['portfolioPublish', ['Minta izin klien…']],
+    ['portfolioEdit', ['Save draft']],
+    ['portfolioPublish', ['Ask client for permission…']],
   ] as const;
   for (const [role, expected] of cases) {
     const context = await browser.newContext({ storageState: sessionOf(role) });
     const page = await context.newPage();
     await open(page, `${CC_URL}/portfolio/${id}`);
-    for (const name of ['Simpan draft', 'Minta izin klien…']) {
+    for (const name of ['Save draft', 'Ask client for permission…']) {
       await expect(button(page, name), `${role}: ${name}`).toHaveCount((expected as readonly string[]).includes(name) ? 1 : 0);
     }
     await context.close();

@@ -60,7 +60,7 @@ export function RowsField({
     <fieldset ref={field} className="cc-choices cc-accounts" aria-describedby={hint ? `${id}-hint` : undefined}>
       <legend>
         {legend}
-        <span className="cc-optional"> opsional</span>
+        <span className="cc-optional"> optional</span>
       </legend>
       {hint ? (
         <p id={`${id}-hint`} className="cc-ss-muted">
@@ -115,7 +115,7 @@ export function RowsField({
               className="cc-btn cc-btn--ghost cc-btn--sm"
               onClick={() => resize(rows.filter((_, i) => i !== index), 'add')}
             >
-              Hapus {rowLabel} {index + 1}
+              Delete {rowLabel} {index + 1}
             </button>
           </fieldset>
         );
@@ -123,7 +123,7 @@ export function RowsField({
       {issues[name] ? <p className="cc-ss-error">{issues[name]}</p> : null}
       {rows.length < max ? (
         <button type="button" data-add className="cc-btn cc-btn--ghost" onClick={() => resize([...rows, packRow(newRow)], 'last')}>
-          + Tambah {rowLabel}
+          + Add {rowLabel}
         </button>
       ) : null}
     </fieldset>

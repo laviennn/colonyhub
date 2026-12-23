@@ -36,7 +36,7 @@ const every = { view: true, create: true, edit: true, publish: true, delete: tru
 const op = () => crypto.randomUUID();
 const AMOUNT = 7_654_321;
 const CONTACTS = { email: 'kreator@rahasia.test', whatsappDigits: '6281398765432' };
-const kolInput = { name: 'Kreator Contoh', platforms: [{ platform: 'instagram', handle: '@Contoh.ID' }], niches: ['kuliner'] };
+const kolInput = { name: 'Creators Contoh', platforms: [{ platform: 'instagram', handle: '@Contoh.ID' }], niches: ['kuliner'] };
 const rates = [{ label: '1 Reels', amount: AMOUNT, validFrom: '2027-01-01' }];
 
 describe.skipIf(!databaseUrl)('content and creator routes', () => {
@@ -103,7 +103,7 @@ describe.skipIf(!databaseUrl)('content and creator routes', () => {
       [await call(kol.PATCH, change(creator.id, { ...kolInput, name: 'Nama Baru' })), 200],
       [await call(campaigns.GET), 200],
       [await call(campaign.GET, { params: { id: made.id } }), 200],
-      [await call(campaign.PATCH, change(made.id, { ...campaignInput(), name: 'Kampanye Baru' })), 200],
+      [await call(campaign.PATCH, change(made.id, { ...campaignInput(), name: 'Campaigns Baru' })), 200],
       [await call(placement.PATCH, change(row.id, { ...work, deliverable: '2 Reels' })), 200],
       [await call(pay.POST, { params: { id: row.id }, body: { expectedRevision: 2, spentOn: todayJakarta(), proofFileId: null } }), 403],
       [await call(archive.POST, { params: { id: creator.id }, body: { expectedRevision: 2 } }), 200],
@@ -123,7 +123,7 @@ describe.skipIf(!databaseUrl)('content and creator routes', () => {
     for (const reply of refusals) expect(reply).toMatchObject({ status: 403, body: { code: 'finance_required' } });
     const db = getPostgresDb();
     expect(await db.select().from(kols)).toMatchObject([{ name: 'Nama Baru', rates }]);
-    expect(await db.select().from(kolCampaigns)).toMatchObject([{ name: 'Kampanye Baru', budget: AMOUNT }]);
+    expect(await db.select().from(kolCampaigns)).toMatchObject([{ name: 'Campaigns Baru', budget: AMOUNT }]);
     expect(await db.select().from(kolPlacements)).toMatchObject([{ deliverable: '2 Reels', agreedFee: AMOUNT, status: 'tayang' }]);
     session.token = admin;
     expect((await call(campaign.GET, { params: { id: made.id } })).body.value.summary).toMatchObject({ agreed: AMOUNT, budget: AMOUNT, remaining: 0 });

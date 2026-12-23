@@ -30,7 +30,7 @@ describe('letterheadOf', () => {
   });
 
   it('names what is missing in the words of Settings', () => {
-    const all = ['nama legal', 'alamat', 'email', 'telepon', 'NPWP', 'catatan kaki bahasa Inggris'];
+    const all = ['legal name', 'address', 'email', 'phone', 'NPWP', 'English footer'];
     expect(letterheadOf(null, 'en')).toEqual({
       letterhead: { legalName: null, address: null, email: null, phone: null, taxId: null, footer: null },
       missing: all,
@@ -38,7 +38,7 @@ describe('letterheadOf', () => {
     const partly = { ...profile, address: ' ', taxId: null, documentFooter: { id: '', en: 'Thank you.' } };
     expect(letterheadOf(partly, 'id')).toMatchObject({
       letterhead: { address: null, taxId: null, footer: null, legalName: 'PT Contoh Satu' },
-      missing: ['alamat', 'NPWP', 'catatan kaki bahasa Indonesia'],
+      missing: ['address', 'NPWP', 'Indonesian footer'],
     });
   });
 });

@@ -88,7 +88,7 @@ const AddButton = ({ children, onClick }: { children: ReactNode; onClick: () => 
 
 const RemoveButton = ({ name, onClick }: { name: string; onClick: () => void }) => (
   <button type="button" className="cc-btn cc-btn--ghost cc-row-remove" onClick={onClick}>
-    Hapus<span className="cc-sr"> {name}</span>
+    Delete<span className="cc-sr"> {name}</span>
   </button>
 );
 
@@ -138,16 +138,16 @@ export function ScopeRows(props: RowsProps) {
   const indexOf = (id: string) => list.rows.findIndex((row) => row.id === id);
   return (
     <EditorSection part="scope" issue={issues.scope}>
-      {units.length === 0 ? <p className="cc-ss-muted">Pilih unit dulu lewat Ubah model atau unit.</p> : null}
+      {units.length === 0 ? <p className="cc-ss-muted">Choose units first with Change model or units.</p> : null}
       <div ref={list.ref} className="cc-stack">
         {units.map((unit) => {
           const isChosen = values.units.includes(unit);
           const own = list.rows.filter((row) => row.unit === unit);
           return (
-            <div key={unit} role="group" aria-label={`Cakupan ${UNIT_LABELS[unit]}`} className="cc-stack cc-stack--tight">
+            <div key={unit} role="group" aria-label={`Scope ${UNIT_LABELS[unit]}`} className="cc-stack cc-stack--tight">
               <h3 className="cc-section-title">
                 {UNIT_LABELS[unit]}
-                {isChosen ? null : <span className="cc-ss-error"> Unit ini tidak dipilih</span>}
+                {isChosen ? null : <span className="cc-ss-error"> This unit is not chosen</span>}
               </h3>
               {own.map((row) => {
                 const index = indexOf(row.id);
@@ -164,7 +164,7 @@ export function ScopeRows(props: RowsProps) {
                       onRemove={() => list.remove(row.id)}
                     />
                     {isChosen ? null : (
-                      <RowField label="Pindahkan ke unit" path={unitPath} error={issues[unitPath]}>
+                      <RowField label="Move to unit" path={unitPath} error={issues[unitPath]}>
                         {(control) => (
                           <select
                             {...control}
@@ -193,7 +193,7 @@ export function ScopeRows(props: RowsProps) {
                     list.add({ unit, text: '' }, last ? indexOf(last.id) + 1 : undefined);
                   }}
                 >
-                  Tambah cakupan {UNIT_LABELS[unit]}
+                  Add scope {UNIT_LABELS[unit]}
                 </AddButton>
               ) : null}
             </div>
@@ -213,7 +213,7 @@ export function ExclusionRows(props: RowsProps) {
         {list.rows.map((row, index) => (
           <div key={row.id} data-row={row.id} className="cc-text-row">
             <TextRow
-              name={`Tidak termasuk ${index + 1}`}
+              name={`Not included ${index + 1}`}
               path={`exclusions.${index}.text`}
               value={row.text}
               issues={issues}
@@ -222,7 +222,7 @@ export function ExclusionRows(props: RowsProps) {
             />
           </div>
         ))}
-        {list.canAdd ? <AddButton onClick={() => list.add({ text: '' })}>Tambah yang tidak termasuk</AddButton> : null}
+        {list.canAdd ? <AddButton onClick={() => list.add({ text: '' })}>Add an exclusion</AddButton> : null}
       </div>
     </EditorSection>
   );
@@ -322,24 +322,24 @@ export function PriceRows(props: RowsProps) {
   const { values, issues, set } = props;
   const list = useRows(props, 'lines');
   const unitOptions = (current: string): Options => [
-    ['', 'Tanpa unit'],
+    ['', 'No unit'],
     ...optionsOf(UNIT_LABELS).filter(([unit]) => unit === current || values.units.includes(unit)),
   ];
   return (
     <EditorSection part="lines" issue={issues.lines}>
       <p className="cc-ss-muted">
-        Baris Rp0 boleh, misalnya untuk konsultasi. Titipan adalah uang klien yang diteruskan, misalnya anggaran iklan.
+        A row of Rp0 is fine, for example for a consultation. Pass-through is client money that is passed on, for example an ad budget.
       </p>
       <div ref={list.ref} className="cc-stack">
         {list.rows.map((row, index) => {
           const field = rowFields(`lines.${index}`, issues);
           return (
-            <RowCard key={row.id} id={row.id} name={`Harga ${index + 1}`} onRemove={() => list.remove(row.id)}>
-              {field.text('description', 'Uraian', row.description, 300, (description) => list.change(row.id, { description }))}
-              {field.amount('Nominal', row.amount, (amount) => list.change(row.id, { amount }))}
+            <RowCard key={row.id} id={row.id} name={`Price ${index + 1}`} onRemove={() => list.remove(row.id)}>
+              {field.text('description', 'Description', row.description, 300, (description) => list.change(row.id, { description }))}
+              {field.amount('Amount', row.amount, (amount) => list.change(row.id, { amount }))}
               {field.select('unit', 'Unit', unitOptions(row.unit), row.unit, (unit) => list.change(row.id, { unit }))}
-              {field.select('kind', 'Jenis', optionsOf(KIND_LABELS), row.kind, (kind) => list.change(row.id, { kind }))}
-              {field.select('billing', 'Penagihan', optionsOf(BILLING_LABELS), row.billing, (billing) => {
+              {field.select('kind', 'Type', optionsOf(KIND_LABELS), row.kind, (kind) => list.change(row.id, { kind }))}
+              {field.select('billing', 'Billing', optionsOf(BILLING_LABELS), row.billing, (billing) => {
                 list.change(row.id, { billing });
                 // Its terms are needed then, so show them at once.
                 if (billing === 'bulanan') set('monthly', true);
@@ -359,7 +359,7 @@ export function PriceRows(props: RowsProps) {
               })
             }
           >
-            Tambah harga
+            Add price
           </AddButton>
         ) : null}
       </div>
@@ -372,7 +372,7 @@ export function MilestoneRows({ onReleased, ...props }: RowsProps & { onReleased
   const list = useRows(props, 'milestones');
   return (
     <EditorSection part="milestones" issue={issues.milestones}>
-      <p className="cc-ss-muted">Tahap pekerjaan yang bisa dipakai untuk menagih termin.</p>
+      <p className="cc-ss-muted">Stages of the work that installments can be billed on.</p>
       <div ref={list.ref} className="cc-stack">
         {list.rows.map((row, index) => {
           const field = rowFields(`milestones.${index}`, issues);
@@ -389,13 +389,13 @@ export function MilestoneRows({ onReleased, ...props }: RowsProps & { onReleased
                 onReleased(released);
               }}
             >
-              {field.text('title', 'Nama', row.title, 200, (title) => list.change(row.id, { title }))}
-              {field.date('dueOn', 'Target tanggal (opsional)', row.dueOn, (dueOn) => list.change(row.id, { dueOn }))}
+              {field.text('title', 'Name', row.title, 200, (title) => list.change(row.id, { title }))}
+              {field.date('dueOn', 'Target date (optional)', row.dueOn, (dueOn) => list.change(row.id, { dueOn }))}
             </RowCard>
           );
         })}
         {list.canAdd ? (
-          <AddButton onClick={() => list.add({ title: '', dueOn: '' })}>Tambah milestone</AddButton>
+          <AddButton onClick={() => list.add({ title: '', dueOn: '' })}>Add milestone</AddButton>
         ) : null}
       </div>
     </EditorSection>
@@ -406,23 +406,23 @@ export function InstallmentRows(props: RowsProps) {
   const { values, issues } = props;
   const list = useRows(props, 'installments');
   const moments: Options = [
-    ['', ON_APPROVAL.id],
+    ['', ON_APPROVAL.en],
     ...rowsOf('milestones', values.milestones).map(({ id, title }, index) => [id, title || `Milestone ${index + 1}`] as const),
-    [ON_DATE, 'Tanggal tertentu'],
+    [ON_DATE, 'A set date'],
   ];
   return (
     <EditorSection part="installments" issue={issues.installments}>
-      <p className="cc-ss-muted">Jumlah semua termin harus sama dengan total sekali bayar. Biaya bulanan ditagih terpisah.</p>
+      <p className="cc-ss-muted">All installments must add up to the one-time total. Monthly costs are billed separately.</p>
       <div ref={list.ref} className="cc-stack">
         {list.rows.map((row, index) => {
           const field = rowFields(`installments.${index}`, issues);
           return (
-            <RowCard key={row.id} id={row.id} name={`Termin ${index + 1}`} onRemove={() => list.remove(row.id)}>
-              {field.text('label', 'Nama', row.label, 200, (label) => list.change(row.id, { label }))}
-              {field.amount('Nominal', row.amount, (amount) => list.change(row.id, { amount }))}
-              {field.select('milestoneId', 'Ditagih saat', moments, row.when, (when) => list.change(row.id, { when }))}
+            <RowCard key={row.id} id={row.id} name={`Installment ${index + 1}`} onRemove={() => list.remove(row.id)}>
+              {field.text('label', 'Name', row.label, 200, (label) => list.change(row.id, { label }))}
+              {field.amount('Amount', row.amount, (amount) => list.change(row.id, { amount }))}
+              {field.select('milestoneId', 'Billed when', moments, row.when, (when) => list.change(row.id, { when }))}
               {row.when === ON_DATE
-                ? field.date('dueOn', 'Tanggal', row.dueOn, (dueOn) => list.change(row.id, { dueOn }))
+                ? field.date('dueOn', 'Date', row.dueOn, (dueOn) => list.change(row.id, { dueOn }))
                 : null}
             </RowCard>
           );
@@ -435,7 +435,7 @@ export function InstallmentRows(props: RowsProps) {
               list.add({ label: '', amount: left > 0 ? rupiahText(left) : '', when: '', dueOn: '' });
             }}
           >
-            Tambah termin
+            Add installment
           </AddButton>
         ) : null}
       </div>

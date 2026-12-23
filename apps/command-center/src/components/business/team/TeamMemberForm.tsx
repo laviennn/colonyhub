@@ -77,15 +77,15 @@ export function TeamMemberForm({
   const url = '/api/business/team';
   const form = useRecordForm<Values, unknown>({
     fields: {
-      name: { label: 'Nama' },
-      kind: { label: 'Jenis', show: labelOf(TEAM_KIND_LABELS) },
-      units: { label: 'Unit', show: labelOf(UNIT_LABELS) },
-      maxActive: { label: 'Paling banyak deliverable aktif' },
-      userId: { label: 'Akun Command Center', show: labelOf(Object.fromEntries(accountOptions)) },
+      name: { label: 'Name' },
+      kind: { label: 'Type', show: labelOf(TEAM_KIND_LABELS) },
+      units: { label: 'Units', show: labelOf(UNIT_LABELS) },
+      maxActive: { label: 'Most active deliverables' },
+      userId: { label: 'Command Center account', show: labelOf(Object.fromEntries(accountOptions)) },
       email: { label: 'Email' },
-      whatsappDigits: { label: 'Nomor WhatsApp' },
-      defaultRate: { label: 'Tarif (Rp)' },
-      rateUnit: { label: 'Satuan tarif', show: labelOf(RATE_UNIT_LABELS) },
+      whatsappDigits: { label: 'WhatsApp number' },
+      defaultRate: { label: 'Rate (Rp)' },
+      rateUnit: { label: 'Rate unit', show: labelOf(RATE_UNIT_LABELS) },
     },
     values: member ? valuesOf(member) : EMPTY,
     revision: member?.revision,
@@ -107,8 +107,8 @@ export function TeamMemberForm({
   return (
     <RecordFormView
       form={form}
-      label={member ? 'Ubah anggota' : 'Tambah anggota'}
-      submitLabel="Simpan anggota"
+      label={member ? 'Edit member' : 'Add member'}
+      submitLabel="Save member"
       onCancel={onCancel}
     >
       <TextField form={form} name="name" autoFocus inputProps={{ maxLength: 160 }} />
@@ -117,10 +117,10 @@ export function TeamMemberForm({
       <TextField
         form={form}
         name="maxActive"
-        hint="Dari 1 sampai 50. Dipakai untuk menandai siapa yang sudah penuh."
+        hint="From 1 to 50. Used to mark who is full."
         inputProps={{ inputMode: 'numeric', maxLength: 2 }}
       />
-      <TextField form={form} name="whatsappDigits" type="tel" optional hint="Nomor luar negeri diawali tanda +." inputProps={{ maxLength: 40 }} />
+      <TextField form={form} name="whatsappDigits" type="tel" optional hint="Start foreign numbers with a + sign." inputProps={{ maxLength: 40 }} />
       <TextField form={form} name="email" type="email" optional inputProps={{ maxLength: 254 }} />
       {accounts.error ? (
         <RefusalAlert refusal={accounts.error} onRetry={accounts.reload} />
@@ -129,9 +129,9 @@ export function TeamMemberForm({
           form={form}
           name="userId"
           optional
-          empty="Tidak ditautkan"
+          empty="Not linked"
           options={accountOptions}
-          hint="Hanya menandai akun ini milik siapa. Hak aksesnya tetap diatur di Pengaturan."
+          hint="Only shows whose account this is. Access rights are still set in Settings."
         />
       ) : null}
       {canSeeMoney ? (
@@ -142,7 +142,7 @@ export function TeamMemberForm({
             optional
             inputProps={{ inputMode: 'numeric', className: 'cc-input cc-input--amount' }}
           />
-          <SelectField form={form} name="rateUnit" optional empty="Pilih satuan" options={optionsOf(RATE_UNIT_LABELS)} />
+          <SelectField form={form} name="rateUnit" optional empty="Choose a rate unit" options={optionsOf(RATE_UNIT_LABELS)} />
         </div>
       ) : null}
     </RecordFormView>

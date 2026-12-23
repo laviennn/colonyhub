@@ -50,14 +50,14 @@ export function BusinessProfileForm({
   const [isChecking, setIsChecking] = useState(false);
   const form = useRecordForm<Values, BusinessProfile>({
     fields: {
-      legalName: { label: 'Nama legal' },
-      address: { label: 'Alamat' },
+      legalName: { label: 'Legal name' },
+      address: { label: 'Address' },
       email: { label: 'Email' },
-      phone: { label: 'Telepon' },
+      phone: { label: 'Phone' },
       taxId: { label: 'NPWP' },
-      bankAccounts: { label: 'Rekening', show: (text) => accountLabel(textToAccounts([text])[0]!) },
-      'documentFooter.id': { label: 'Catatan kaki dokumen, Indonesia' },
-      'documentFooter.en': { label: 'Catatan kaki dokumen, Inggris' },
+      bankAccounts: { label: 'Accounts', show: (text) => accountLabel(textToAccounts([text])[0]!) },
+      'documentFooter.id': { label: 'Document footer, Indonesian' },
+      'documentFooter.en': { label: 'Document footer, English' },
     },
     values: valuesOf(profile),
     // There is one profile, so the first save is a change of revision 0.
@@ -99,8 +99,8 @@ export function BusinessProfileForm({
   return (
     <RecordFormView
       form={{ ...form, submit }}
-      label="Profil bisnis"
-      submitLabel="Simpan profil"
+      label="Business profile"
+      submitLabel="Save profile"
       onCancel={onCancel}
     >
       <TextField form={form} name="legalName" autoFocus inputProps={{ maxLength: 160 }} />

@@ -9,21 +9,24 @@ import { ON_DATE, readAmount, readDraft, rowsOf, wholeNumber, type EditorValues 
 
 /** The parts of the editor by the first word of a path, under the name their heading has. */
 export const PLACES: Record<string, string> = {
-  title: 'Judul',
-  leadId: 'Prospek',
-  validUntil: 'Berlaku sampai',
-  units: 'Unit',
+  title: 'Title',
+  leadId: 'Lead',
+  validUntil: 'Valid until',
+  units: 'Units',
   model: 'Model',
-  locale: 'Bahasa',
-  summary: 'Ringkasan',
-  scope: 'Cakupan',
-  exclusions: 'Tidak termasuk',
-  lines: 'Harga',
-  milestones: 'Milestone',
-  installments: 'Termin',
-  monthly: 'Tagihan bulanan',
-  assumptions: 'Asumsi',
+  locale: 'Language',
+  summary: 'Summary',
+  scope: 'Scope',
+  exclusions: 'Not included',
+  lines: 'Prices',
+  milestones: 'Milestones',
+  installments: 'Installments',
+  monthly: 'Monthly billing',
+  assumptions: 'Assumptions',
 };
+
+/** One row of a list that has a plural heading. */
+const ROW_NAMES: Record<string, string> = { lines: 'Price', milestones: 'Milestone', installments: 'Installment' };
 
 /** A row of the scope as people count it: per unit, because the screen shows it per unit. */
 export function scopeRowName(scope: readonly { unit: UnitSlug }[], index: number): string {
@@ -36,12 +39,12 @@ export function scopeRowName(scope: readonly { unit: UnitSlug }[], index: number
 export function placeOf(path: string, scope: readonly { unit: UnitSlug }[]): string {
   const [part = '', row] = path.split('.');
   const name = PLACES[part];
-  if (!name) return 'Isian lain';
+  if (!name) return 'Other fields';
   if (row === undefined || !/^\d+$/.test(row)) return name;
-  return part === 'scope' ? scopeRowName(scope, Number(row)) : `${name} ${Number(row) + 1}`;
+  return part === 'scope' ? scopeRowName(scope, Number(row)) : `${ROW_NAMES[part] ?? name} ${Number(row) + 1}`;
 }
 
-const AMOUNT_UNCLEAR = 'Nominal ini tidak terbaca. Isi angka saja, contoh 250.000.';
+const AMOUNT_UNCLEAR = 'This amount cannot be read. Enter digits only, for example 250.000.';
 const isBetween = (text: string, min: number, max: number) => {
   const value = wholeNumber(text);
   return value !== null && value >= min && value <= max;
@@ -56,12 +59,12 @@ function unsavable(values: EditorValues): Record<string, string> {
     });
   }
   rowsOf('installments', values.installments).forEach(({ when, dueOn }, index) => {
-    if (when === ON_DATE && !dueOn) problems[`installments.${index}.dueOn`] = 'Pilih tanggalnya.';
+    if (when === ON_DATE && !dueOn) problems[`installments.${index}.dueOn`] = 'Choose the date.';
   });
   if (values.monthly) {
     const months = values['monthly.months'];
-    if (months.trim() && !isBetween(months, 1, 120)) problems['monthly.months'] = 'Isi angka bulat dari 1 sampai 120.';
-    if (!isBetween(values['monthly.issueDay'], 1, 31)) problems['monthly.issueDay'] = 'Isi angka bulat dari 1 sampai 31.';
+    if (months.trim() && !isBetween(months, 1, 120)) problems['monthly.months'] = 'Enter a whole number from 1 to 120.';
+    if (!isBetween(values['monthly.issueDay'], 1, 31)) problems['monthly.issueDay'] = 'Enter a whole number from 1 to 31.';
   }
   return problems;
 }

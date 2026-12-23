@@ -18,7 +18,7 @@ import { RENEWAL_KIND_LABELS, RENEWAL_PAYER_LABELS, RENEWAL_STATUS_LABELS } from
 import type { RenewalItem, SavedRenewal } from './types';
 
 const URL = '/api/business/renewals';
-const OWN = 'colonyhub sendiri';
+const OWN = 'colonyhub itself';
 const REMIND_DAYS = [60, 30, 14, 7, 1];
 
 /** Who a renewal can belong to, next to colonyhub itself. */
@@ -71,15 +71,15 @@ export function RenewalForm({
   const days = [...new Set([...REMIND_DAYS, ...(renewal?.remindDays ?? [])])].sort((a, b) => b - a);
   const form = useRecordForm<Values, SavedRenewal>({
     fields: {
-      clientId: { label: 'Milik', show: (id) => (id ? labelOf(Object.fromEntries(owners))(id) : OWN) },
-      kind: { label: 'Jenis', show: labelOf(RENEWAL_KIND_LABELS) },
-      name: { label: 'Nama' },
-      vendor: { label: 'Penyedia' },
-      expiresOn: { label: 'Berakhir pada', show: formatDate },
-      cost: { label: 'Biaya (Rp)' },
-      payer: { label: 'Dibayar oleh', show: labelOf(RENEWAL_PAYER_LABELS) },
-      autoRenew: { label: 'Diperpanjang otomatis oleh penyedia' },
-      remindDays: { label: 'Ingatkan sebelum berakhir', show: (day) => `${day} hari` },
+      clientId: { label: 'Belongs to', show: (id) => (id ? labelOf(Object.fromEntries(owners))(id) : OWN) },
+      kind: { label: 'Type', show: labelOf(RENEWAL_KIND_LABELS) },
+      name: { label: 'Name' },
+      vendor: { label: 'Provider' },
+      expiresOn: { label: 'Expires on', show: formatDate },
+      cost: { label: 'Cost (Rp)' },
+      payer: { label: 'Paid by', show: labelOf(RENEWAL_PAYER_LABELS) },
+      autoRenew: { label: 'Renewed automatically by the provider' },
+      remindDays: { label: 'Remind me before it expires', show: (day) => `${day} days` },
       status: { label: 'Status', show: labelOf(RENEWAL_STATUS_LABELS) },
     },
     values: renewal
@@ -110,8 +110,8 @@ export function RenewalForm({
   return (
     <RecordFormView
       form={form}
-      label={renewal ? 'Ubah perpanjangan' : 'Tambah perpanjangan'}
-      submitLabel="Simpan perpanjangan"
+      label={renewal ? 'Edit renewal' : 'Add renewal'}
+      submitLabel="Save renewal"
       onCancel={onCancel}
     >
       <ChoiceField form={form} name="kind" options={optionsOf(RENEWAL_KIND_LABELS)} />
@@ -119,7 +119,7 @@ export function RenewalForm({
         form={form}
         name="name"
         autoFocus
-        inputProps={{ maxLength: 160, placeholder: 'Contoh: contoh.com, atau kontrak perawatan' }}
+        inputProps={{ maxLength: 160, placeholder: 'For example: example.com, or a maintenance contract' }}
       />
       {clientId === undefined ? <SelectField form={form} name="clientId" empty={OWN} options={owners} /> : null}
       <TextField form={form} name="expiresOn" type="date" />
@@ -129,12 +129,12 @@ export function RenewalForm({
           form={form}
           name="cost"
           optional
-          hint="Angka saja, contoh 250.000."
+          hint="Digits only, for example 250.000."
           inputProps={{ inputMode: 'numeric', maxLength: 20 }}
         />
         <SelectField form={form} name="payer" options={optionsOf(RENEWAL_PAYER_LABELS)} />
       </div>
-      <ChoiceField form={form} name="remindDays" options={days.map((day) => [String(day), `${day} hari`] as const)} />
+      <ChoiceField form={form} name="remindDays" options={days.map((day) => [String(day), `${day} days`] as const)} />
       <CheckField form={form} name="autoRenew" />
       {renewal ? <SelectField form={form} name="status" options={optionsOf(RENEWAL_STATUS_LABELS)} /> : null}
     </RecordFormView>
@@ -144,7 +144,7 @@ export function RenewalForm({
 /** Asks for the new date only. It starts from one year later, the usual period. */
 export function ExtendForm({ renewal, onSaved, onCancel }: FormProps & { renewal: RenewalItem }) {
   const form = useRecordForm<{ expiresOn: string }, SavedRenewal>({
-    fields: { expiresOn: { label: 'Berlaku sampai', show: formatDate } },
+    fields: { expiresOn: { label: 'Valid until', show: formatDate } },
     values: { expiresOn: renewal.expiresOn },
     draft: { expiresOn: shiftDate(renewal.expiresOn, { months: 12 }) },
     revision: renewal.revision,
@@ -155,17 +155,17 @@ export function ExtendForm({ renewal, onSaved, onCancel }: FormProps & { renewal
   });
   const { expiresOn: current } = form.stored;
   return (
-    <RecordFormView form={form} label="Sudah diperpanjang" submitLabel="Simpan tanggal baru" onCancel={onCancel}>
+    <RecordFormView form={form} label="Renewed" submitLabel="Save new date" onCancel={onCancel}>
       <p>
         <strong className="cc-anywhere">{renewal.name}</strong>{' '}
-        {current < todayJakarta() ? 'sudah berakhir' : 'berakhir'} {formatDate(current)}.
+        {current < todayJakarta() ? 'expired' : 'berakhir'} {formatDate(current)}.
       </p>
       <TextField
         form={form}
         name="expiresOn"
         type="date"
         autoFocus
-        hint="Harus lebih lambat dari tanggal lama."
+        hint="Must be later than the old date."
         inputProps={{ min: shiftDate(current, { days: 1 }) }}
       />
     </RecordFormView>

@@ -15,7 +15,7 @@ describe('attention items', () => {
     const dates = ['2027-01-09', '2027-01-06', '2027-01-05', '2027-01-07', '2026-12-30'];
     const sorted = sortAttention(dates.map(item));
     expect(sorted.map(({ dueOn }) => dueOn)).toEqual(['2026-12-30', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-09']);
-    expect(sorted.map((one) => dueText(one, TODAY))).toEqual(['Terlambat 7 hari', 'Terlambat 1 hari', 'Hari ini', 'Besok', '3 hari lagi']);
+    expect(sorted.map((one) => dueText(one, TODAY))).toEqual(['7 days overdue', '1 day overdue', 'Today', 'Tomorrow', 'In 3 days']);
   });
 
   it.each([
@@ -27,7 +27,7 @@ describe('attention items', () => {
     ['Paket 1.500.000', 'Paket …'],
     // These are fine.
     ['Invoice INV-2027-0001', 'Invoice INV-2027-0001'],
-    ['Domain contoh.id habis', 'Domain contoh.id habis'],
+    ['Domain contoh.id expires', 'Domain contoh.id expires'],
     ['PT Contoh 88', 'PT Contoh 88'],
     ['Kampanye 2026-2027', 'Kampanye 2026-2027'],
   ])('takes private text out of %s', (typed, shown) => {

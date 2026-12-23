@@ -36,9 +36,9 @@ export const accountName = ({ platform, handle }: Pick<PlatformAccount, 'platfor
 
 /** A number of followers never stands without the day it was looked up. */
 export function followersText({ followers, followersAsOf }: PlatformAccount): string {
-  if (followers === null) return 'Pengikut belum dicatat';
-  return `${formatFollowers(followers)}${followersAsOf ? ` · dicatat ${formatDate(followersAsOf)}` : ''}`;
+  if (followers === null) return 'Followers not recorded yet';
+  return `${formatFollowers(followers)}${followersAsOf ? ` · recorded ${formatDate(followersAsOf)}` : ''}`;
 }
 
-export const rateText = ({ amount, validFrom }: KolRate) => `${formatRupiah(amount)}, berlaku sejak ${formatDate(validFrom)}`;
-export const feeText = (fee: number | null | undefined) => (fee == null ? 'Honor belum diisi' : `Honor ${formatRupiah(fee)}`);
+export const rateText = ({ amount, validFrom }: KolRate) => `${formatRupiah(amount)}, valid since ${formatDate(validFrom)}`;
+export const feeText = (fee: number | null | undefined) => (fee == null ? 'Fee not filled in yet' : `Fee ${formatRupiah(fee)}`);

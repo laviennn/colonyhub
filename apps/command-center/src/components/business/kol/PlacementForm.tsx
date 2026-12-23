@@ -70,13 +70,13 @@ export function PlacementForm({
 
   const form = useRecordForm<Values, unknown>({
     fields: {
-      kolId: { label: 'Kreator', show: labelOf(Object.fromEntries(options)) },
-      deliverable: { label: 'Yang dikerjakan' },
-      agreedFee: { label: 'Honor (Rp)' },
+      kolId: { label: 'Creator', show: labelOf(Object.fromEntries(options)) },
+      deliverable: { label: 'What they do' },
+      agreedFee: { label: 'Fee (Rp)' },
       status: { label: 'Status', show: labelOf(PLACEMENT_STATUS_LABELS) },
-      dueOn: { label: 'Tayang paling lambat', show: formatDate },
-      postUrl: { label: 'Tautan konten yang tayang' },
-      results: { label: 'Hasil', show: showResult },
+      dueOn: { label: 'Publish by', show: formatDate },
+      postUrl: { label: 'Link to the published content' },
+      results: { label: 'Results', show: showResult },
     },
     values: placement
       ? valuesOf(placement)
@@ -102,19 +102,19 @@ export function PlacementForm({
   return (
     <RecordFormView
       form={form}
-      label={placement ? 'Ubah kerja sama' : 'Tambah kerja sama'}
-      submitLabel="Simpan kerja sama"
+      label={placement ? 'Edit collaboration' : 'Add collaboration'}
+      submitLabel="Save collaboration"
       onCancel={onCancel}
     >
       {isPaid ? (
-        <p className="cc-alert">Honor sudah dibayar, jadi honor dan statusnya tetap. Batalkan pengeluarannya di Finance untuk mengubahnya.</p>
+        <p className="cc-alert">The fee has been paid, so the fee and status are fixed. Cancel its expense in Finance to change them.</p>
       ) : null}
       {canPick ? (
         <SelectField
           form={form}
           name="kolId"
           autoFocus
-          empty={kols.loading ? 'Memuat kreator…' : 'Pilih kreator'}
+          empty={kols.loading ? 'Loading creators…' : 'Choose a creator'}
           options={options}
           hint={kols.error ? kols.error.message : undefined}
         />
@@ -122,7 +122,7 @@ export function PlacementForm({
       <TextField
         form={form}
         name="deliverable"
-        hint="Misalnya 1 Reels dan 2 Story. Jangan menulis nama kreator di sini."
+        hint="For example 1 Reels and 2 Stories. Do not write the name of the creator here."
         inputProps={{ maxLength: 300 }}
       />
       {isPaid ? null : (
@@ -148,15 +148,15 @@ export function PlacementForm({
           <TextField form={form} name="postUrl" type="url" optional inputProps={{ maxLength: 2048, placeholder: 'https://' }} />
           <RowsField
             name="results"
-            legend="Hasil"
-            rowLabel="hasil"
-            hint="Setiap angka butuh sumber, supaya bisa diperiksa lagi. Jangan menulis nama kreator di sini."
+            legend="Results"
+            rowLabel="result"
+            hint="Every number needs a source, so that it can be checked. Do not write the name of the creator here."
             max={30}
             columns={[
-              { name: RESULT_FIELDS[0], label: 'Metrik', input: { maxLength: 100, placeholder: 'Jangkauan' } },
-              { name: RESULT_FIELDS[1], label: 'Nilai', input: { maxLength: 60, placeholder: '12.400' } },
-              { name: RESULT_FIELDS[2], label: 'Sumber', input: { maxLength: 200, placeholder: 'Insight Instagram, tangkapan layar' } },
-              { name: RESULT_FIELDS[3], label: 'Dicatat tanggal', input: { type: 'date', max: today } },
+              { name: RESULT_FIELDS[0], label: 'Metric', input: { maxLength: 100, placeholder: 'Reach' } },
+              { name: RESULT_FIELDS[1], label: 'Value', input: { maxLength: 60, placeholder: '12,400' } },
+              { name: RESULT_FIELDS[2], label: 'Source', input: { maxLength: 200, placeholder: 'Instagram Insights, screenshot' } },
+              { name: RESULT_FIELDS[3], label: 'Recorded on', input: { type: 'date', max: today } },
             ]}
             rows={form.values.results}
             issues={form.issues}

@@ -23,7 +23,7 @@ export function LongList({ rows, about }: { rows: { key: string; row: ReactNode 
           aria-controls={id}
           onClick={() => setShowsAll(!showsAll)}
         >
-          {showsAll ? 'Tampilkan lebih sedikit' : `Lihat semua (${rows.length})`}
+          {showsAll ? 'Show less' : `View all (${rows.length})`}
           <span className="cc-sr"> {about}</span>
         </button>
       ) : null}

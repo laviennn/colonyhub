@@ -175,7 +175,7 @@ describe.skipIf(!databaseUrl)('client and lead routes', () => {
       activities.POST,
       () => ({
         params: { id: ids.lead },
-        body: { operationId: op(), input: { happenedOn: today, channel: 'telepon', summary: 'Catatan' } },
+        body: { operationId: op(), input: { happenedOn: today, channel: 'telepon', summary: 'Notes' } },
       }),
     ],
     ['POST clients', CREATE, clientList.POST, () => ({ body: { operationId: op(), input: newClient() } })],
@@ -199,7 +199,7 @@ describe.skipIf(!databaseUrl)('client and lead routes', () => {
       'PATCH leads/[id]',
       EDIT,
       lead.PATCH,
-      () => ({ params: { id: ids.lead }, body: { operationId: op(), expectedRevision: 1, patch: { title: 'Baru' } } }),
+      () => ({ params: { id: ids.lead }, body: { operationId: op(), expectedRevision: 1, patch: { title: 'New' } } }),
     ],
     [
       'PATCH clients/[id]',
@@ -386,8 +386,8 @@ describe.skipIf(!databaseUrl)('client and lead routes', () => {
   it('anonymizes for good', async () => {
     const params = { id: ids.client };
     expect(await call(anonymize.POST, { params, body: { operationId: op() } })).toMatchObject({ status: 200 });
-    expect((await getClient(ids.client))!.client.name).toBe('Klien terhapus');
-    expect((await getLead(ids.lead))!.title).toBe('Prospek terhapus');
+    expect((await getClient(ids.client))!.client.name).toBe('Deleted client');
+    expect((await getLead(ids.lead))!.title).toBe('Deleted lead');
   });
 
   it('refuses to anonymize from the 12-month list once someone is active again', async () => {

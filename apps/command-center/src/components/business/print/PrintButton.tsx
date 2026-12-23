@@ -28,11 +28,11 @@ export function PrintButton() {
   return (
     <>
       <button type="button" className="cc-btn cc-btn--navy" onClick={print}>
-        Cetak atau simpan PDF
+        Print or save as PDF
       </button>
       <p role="status" className="pd-status">
         {isMissing
-          ? 'Browser ini tidak bisa mencetak. Buka halaman ini di browser lain, misalnya Chrome atau Safari, lalu coba lagi.'
+          ? 'This browser cannot print. Open this page in another browser, such as Chrome or Safari, and try again.'
           : ''}
       </p>
     </>

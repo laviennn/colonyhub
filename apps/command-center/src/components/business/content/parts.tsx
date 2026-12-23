@@ -12,7 +12,7 @@ const STATUS_BADGES: Record<ContentStatus, string> = {
   batal: 'cc-badge--closed',
 };
 
-export const RESEND = 'Perlu dikirim lagi';
+export const RESEND = 'Needs to be sent again';
 
 export const placeOf = ({ channel, format }: Pick<ContentItem, 'channel' | 'format'>) =>
   `${CHANNEL_LABELS[channel]}, ${FORMAT_LABELS[format]}`;

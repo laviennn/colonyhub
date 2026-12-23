@@ -11,21 +11,21 @@ it('names the place of a problem as the screen does', () => {
       (path) => placeOf(path, [...scope]),
     ),
   ).toEqual([
-    'Judul',
-    'Cakupan',
-    'Cakupan Creative 2',
-    'Tidak termasuk 1',
-    'Harga',
-    'Harga 2',
+    'Title',
+    'Scope',
+    'Scope Creative 2',
+    'Not included 1',
+    'Prices',
+    'Price 2',
     'Milestone 1',
-    'Termin 4',
-    'Tagihan bulanan',
-    'Tagihan bulanan',
-    'Berlaku sampai',
-    'Prospek',
+    'Installment 4',
+    'Monthly billing',
+    'Monthly billing',
+    'Valid until',
+    'Lead',
   ]);
   // A field that a later version of the screen no longer knows is still named somehow.
-  expect(placeOf('lain.0', [...scope])).toBe('Isian lain');
+  expect(placeOf('lain.0', [...scope])).toBe('Other fields');
 });
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;

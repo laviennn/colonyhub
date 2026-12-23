@@ -27,7 +27,7 @@ const EMPTY: BusinessProfileInput = {
 
 const UNCONFIRMED = invalid(
   'bank_change_unconfirmed',
-  'Rekening berubah dan belum dikonfirmasi. Periksa perubahannya, lalu simpan lagi.',
+  'The bank accounts have changed and are not confirmed yet. Check the changes, then save again.',
 );
 
 /** Postgres gives the keys inside jsonb in an order of its own, so they are put in ours to compare. */

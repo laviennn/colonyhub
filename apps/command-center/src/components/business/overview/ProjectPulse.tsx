@@ -8,10 +8,10 @@ export function ProjectPulse({ counts }: { counts: Record<ProjectStage, number> 
     <section className="cc-card cc-stack" aria-labelledby="project-pulse">
       <div className="cc-section-head">
         <h2 id="project-pulse" className="cc-card-title">
-          Proyek berjalan
+          Running projects
         </h2>
         <Link href="/projects" className="cc-text-link">
-          Buka papan proyek
+          Open project board
         </Link>
       </div>
       <dl className="cc-today-stages">

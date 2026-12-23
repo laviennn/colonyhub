@@ -28,5 +28,5 @@ export const DeliverableStatusBadge = ({ status }: { status: DeliverableStatus }
 export function Due({ date, today, empty }: { date: IsoDate | null; today: IsoDate; empty?: string }) {
   const { state, text } = dueState(date, today);
   if (state === 'none') return empty ? <span>{empty}</span> : null;
-  return <span className={`cc-due cc-due--${state}`}>{state === 'late' ? text : `Tenggat ${text}`}</span>;
+  return <span className={`cc-due cc-due--${state}`}>{state === 'late' ? text : `Due ${text}`}</span>;
 }

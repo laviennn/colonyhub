@@ -8,7 +8,7 @@ import { BusinessScreen } from '@/components/business/shared';
 import { businessPage } from '@/lib/business-page';
 import { kolAccess } from '@/lib/kol-access';
 
-export const metadata: Metadata = { title: 'KOL & Kreator | colonyhub' };
+export const metadata: Metadata = { title: 'KOL & Creators | colonyhub' };
 
 type Props = { searchParams: Promise<{ bagian?: string | string[] }> };
 

@@ -8,7 +8,7 @@ import { PortfolioEditor } from '@/components/business/showcase/PortfolioEditor'
 import { businessPage } from '@/lib/business-page';
 import { getPublicWebUrl } from '@/lib/revalidate-web';
 
-export const metadata: Metadata = { title: 'Portofolio | colonyhub' };
+export const metadata: Metadata = { title: 'Portfolio | colonyhub' };
 
 type Props = { params: Promise<{ id: string }> };
 

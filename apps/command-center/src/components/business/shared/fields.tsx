@@ -10,7 +10,7 @@ type FieldProps<V extends FormValues, Kind> = {
   form: RecordForm<V>;
   name: NameOf<V, Kind>;
   hint?: ReactNode;
-  /** Adds "opsional" to the label. Every other field must be filled in. */
+  /** Adds "optional" to the label. Every other field must be filled in. */
   optional?: boolean;
   /** Gets the focus when a panel opens. */
   autoFocus?: boolean;
@@ -38,7 +38,7 @@ function fieldParts<V extends FormValues>(props: FieldProps<V, unknown>, id: str
   const label = (
     <>
       {form.fields[name]!.label}
-      {optional ? <span className="cc-optional"> opsional</span> : null}
+      {optional ? <span className="cc-optional"> optional</span> : null}
     </>
   );
   const notes = (

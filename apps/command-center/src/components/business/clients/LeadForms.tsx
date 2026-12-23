@@ -36,8 +36,8 @@ const urlOf = (lead: LeadItem) => `/api/business/leads/${lead.id}`;
 type MoveValues = { stage: string; lostReason: string };
 
 const MOVE_FIELDS: Fields<MoveValues> = {
-  stage: { label: 'Pindahkan ke', show: labelOf(LEAD_STAGE_LABELS) },
-  lostReason: { label: 'Alasan kalah' },
+  stage: { label: 'Move to', show: labelOf(LEAD_STAGE_LABELS) },
+  lostReason: { label: 'Reason lost' },
 };
 
 const moveValuesOf = (lead: LeadItem): MoveValues => ({ stage: lead.stage, lostReason: lead.lostReason ?? '' });
@@ -65,7 +65,7 @@ export function MoveLeadForm({ lead, onSaved, onCancel }: FormProps<SavedLead>) 
   });
   const stages = LEAD_STAGES.filter((stage) => canMoveLead(form.stored.stage as LeadStage, stage));
   return (
-    <RecordFormView form={form} label="Pindahkan prospek" submitLabel="Pindahkan" onCancel={onCancel}>
+    <RecordFormView form={form} label="Move lead" submitLabel="Move" onCancel={onCancel}>
       <ChoiceField
         form={form}
         name="stage"
@@ -74,7 +74,7 @@ export function MoveLeadForm({ lead, onSaved, onCancel }: FormProps<SavedLead>) 
         options={stages.map((stage) => [stage, LEAD_STAGE_LABELS[stage]])}
       />
       {form.values.stage === 'kalah' ? (
-        <TextAreaField form={form} name="lostReason" hint="Contoh: anggaran belum cocok, atau memilih pihak lain." />
+        <TextAreaField form={form} name="lostReason" hint="For example: the budget did not fit, or they chose someone else." />
       ) : null}
     </RecordFormView>
   );
@@ -112,16 +112,16 @@ export function LeadForm({ lead, people, onSaved, onCancel }: FormProps<SavedLea
   const owners = ownerOptions(people, lead.ownerId);
   const form = useRecordForm<LeadValues, SavedLead>({
     fields: {
-      stage: { label: 'Tahap', show: labelOf(LEAD_STAGE_LABELS) },
-      title: { label: 'Kebutuhan' },
-      source: { label: 'Sumber', show: labelOf(SOURCE_LABELS) },
-      sourceDetail: { label: 'Keterangan sumber' },
-      units: { label: 'Unit', show: labelOf(UNIT_LABELS) },
-      receivedOn: { label: 'Tanggal masuk', show: formatDate },
-      nextAction: { label: 'Tindak lanjut' },
-      nextActionOn: { label: 'Tanggal tindak lanjut', show: formatDate },
-      ownerId: { label: 'Penanggung jawab', show: labelOf(Object.fromEntries(owners)) },
-      lostReason: { label: 'Alasan kalah' },
+      stage: { label: 'Stage', show: labelOf(LEAD_STAGE_LABELS) },
+      title: { label: 'Need' },
+      source: { label: 'Source', show: labelOf(SOURCE_LABELS) },
+      sourceDetail: { label: 'Source details' },
+      units: { label: 'Units', show: labelOf(UNIT_LABELS) },
+      receivedOn: { label: 'Date received', show: formatDate },
+      nextAction: { label: 'Follow-up' },
+      nextActionOn: { label: 'Follow-up date', show: formatDate },
+      ownerId: { label: 'Owner', show: labelOf(Object.fromEntries(owners)) },
+      lostReason: { label: 'Reason lost' },
     },
     values: leadValuesOf(lead),
     revision: lead.revision,
@@ -135,7 +135,7 @@ export function LeadForm({ lead, people, onSaved, onCancel }: FormProps<SavedLea
     onSaved,
   });
   return (
-    <RecordFormView form={form} label="Ubah prospek" submitLabel="Simpan perubahan" onCancel={onCancel}>
+    <RecordFormView form={form} label="Edit lead" submitLabel="Save changes" onCancel={onCancel}>
       <TextField form={form} name="title" autoFocus inputProps={{ maxLength: 200 }} />
       <ChoiceField form={form} name="units" optional options={optionsOf(UNIT_LABELS)} />
       <SelectField form={form} name="source" options={optionsOf(SOURCE_LABELS)} />
@@ -143,13 +143,13 @@ export function LeadForm({ lead, people, onSaved, onCancel }: FormProps<SavedLea
         form={form}
         name="sourceDetail"
         optional
-        hint="Contoh: judul artikel, atau siapa yang mereferensikan."
+        hint="For example: the title of an article, or who referred them."
         inputProps={{ maxLength: 200 }}
       />
       <TextField form={form} name="receivedOn" type="date" />
       <TextField form={form} name="nextAction" optional inputProps={{ maxLength: 200 }} />
       <TextField form={form} name="nextActionOn" type="date" optional />
-      <SelectField form={form} name="ownerId" optional empty="Belum ada" options={owners} />
+      <SelectField form={form} name="ownerId" optional empty="None yet" options={owners} />
       {form.values.stage === 'kalah' ? <TextAreaField form={form} name="lostReason" /> : null}
     </RecordFormView>
   );
@@ -160,9 +160,9 @@ export function LeadForm({ lead, people, onSaved, onCancel }: FormProps<SavedLea
 type ActivityValues = { happenedOn: string; channel: string; summary: string };
 
 const ACTIVITY_FIELDS: Fields<ActivityValues> = {
-  happenedOn: { label: 'Tanggal' },
-  channel: { label: 'Lewat', show: labelOf(CHANNEL_LABELS) },
-  summary: { label: 'Ringkasan' },
+  happenedOn: { label: 'Date' },
+  channel: { label: 'Via', show: labelOf(CHANNEL_LABELS) },
+  summary: { label: 'Summary' },
 };
 
 export function ActivityForm({ lead, onSaved, onCancel }: FormProps<unknown>) {
@@ -174,8 +174,8 @@ export function ActivityForm({ lead, onSaved, onCancel }: FormProps<unknown>) {
     onSaved,
   });
   return (
-    <RecordFormView form={form} label="Catat aktivitas" submitLabel="Simpan aktivitas" onCancel={onCancel}>
-      <TextAreaField form={form} name="summary" autoFocus hint="Apa yang dibicarakan dan apa hasilnya." />
+    <RecordFormView form={form} label="Log activity" submitLabel="Save activity" onCancel={onCancel}>
+      <TextAreaField form={form} name="summary" autoFocus hint="What was discussed and what came out of it." />
       <ChoiceField form={form} name="channel" options={optionsOf(CHANNEL_LABELS)} />
       <TextField form={form} name="happenedOn" type="date" />
     </RecordFormView>
@@ -187,8 +187,8 @@ export function ActivityForm({ lead, onSaved, onCancel }: FormProps<unknown>) {
 type FollowUpValues = { nextActionOn: string; nextAction: string };
 
 const FOLLOW_UP_FIELDS: Fields<FollowUpValues> = {
-  nextActionOn: { label: 'Tanggal tindak lanjut berikutnya', show: formatDate },
-  nextAction: { label: 'Yang akan dilakukan' },
+  nextActionOn: { label: 'Next follow-up date', show: formatDate },
+  nextAction: { label: 'What will be done' },
 };
 
 const followUpValuesOf = (lead: LeadItem): FollowUpValues => ({
@@ -216,10 +216,10 @@ export function FollowUpForm({ lead, onSaved, onCancel }: FormProps<SavedLead>) 
   return (
     <RecordFormView
       form={form}
-      label="Tindak lanjut berikutnya"
-      submitLabel="Simpan tindak lanjut"
+      label="Next follow-up"
+      submitLabel="Save follow-up"
       onCancel={onCancel}
-      cancelLabel="Lewati"
+      cancelLabel="Skip"
     >
       <TextField form={form} name="nextActionOn" type="date" autoFocus />
       <TextField form={form} name="nextAction" optional inputProps={{ maxLength: 200 }} />

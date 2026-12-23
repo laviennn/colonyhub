@@ -7,7 +7,7 @@ import { CC_URL, WEB_URL } from './settings';
 
 const printOf = (id: string, version?: number) => `/proposals/${id}/print${version ? `?versi=${version}` : ''}`;
 const sheet = (page: Page) => page.locator('.pd');
-const button = (page: Page) => page.getByRole('button', { name: 'Cetak atau simpan PDF', exact: true });
+const button = (page: Page) => page.getByRole('button', { name: 'Print or save as PDF', exact: true });
 const newId = () => crypto.randomUUID();
 
 /** Six units and 60 priced rows, so every kind of table and list goes over a page break. */
@@ -111,7 +111,7 @@ test.describe('Who may print', () => {
     const context = await browser.newContext({ storageState: sessionOf('clientsView') });
     const page = await context.newPage();
     const response = await page.goto(`${CC_URL}${printOf(id)}`);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Akses ditolak');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Access denied');
     for (const secret of [title, number, 'PT Contoh Satu']) expect(await response!.text()).not.toContain(secret);
     await context.close();
   });
@@ -158,7 +158,7 @@ test('prints the version that was sent, and tells about a newer draft on the scr
   const response = await page.goto(printOf(id), { waitUntil: 'networkidle' });
   await expect(sheet(page).getByRole('heading', { level: 1 })).toHaveText(title);
   expect(await response!.text()).not.toContain('Judul draft rahasia');
-  const notice = page.getByText('Ada draft yang lebih baru dan belum dikirim. Yang tercetak di sini tetap versi 1');
+  const notice = page.getByText('There is a newer draft that has not been sent. What prints here is still version 1');
   await expect(notice).toBeVisible();
   await page.emulateMedia({ media: 'print' });
   await expect(notice).toBeHidden();
@@ -169,7 +169,7 @@ test('prints the version that was sent, and tells about a newer draft on the scr
   await expect(notice).toHaveCount(0);
   await expect(sheet(page).getByRole('heading', { level: 1 })).toHaveText('Judul versi dua');
   await expect(sheet(page)).not.toContainText('sudah diganti');
-  await page.getByRole('link', { name: 'Versi 1, sudah diganti' }).click();
+  await page.getByRole('link', { name: 'Version 1, replaced' }).click();
   await expect(page).toHaveURL(new RegExp(`${id}/print\\?versi=1$`));
   await expect(sheet(page).getByRole('heading', { level: 1 })).toHaveText(title);
   await expect(page).toHaveTitle(`Proposal ${number} versi 1 - colonyhub`);
@@ -213,16 +213,16 @@ for (const locale of ['id', 'en'] as const) {
     await expect(mark).toHaveCount(0);
     await data.expireLink(lapsed.linkId);
     expect((await data.proposal(lapsed.id))!.proposal.status).toBe('terkirim');
-    await expectMark(lapsed.id, marks.kedaluwarsa, 'Masa berlaku versi 1 sudah habis.');
+    await expectMark(lapsed.id, marks.kedaluwarsa, 'Version 1 has expired.');
 
     const declined = await sent(data, { draft: { locale } });
     await data.answer(declined.rawToken, 'tolak', 'Belum tahun ini');
-    await expectMark(declined.id, marks.ditolak, 'Klien menolak versi 1.');
+    await expectMark(declined.id, marks.ditolak, 'The client declined version 1.');
 
     const cancelled = await sent(data, { draft: { locale } });
     const { revision } = await data.changeProposal(cancelled.id, { title: 'Judul draft rahasia' });
     await done(cancelProposal(cancelled.id, revision, actorOf('superadmin'), newId()));
-    await expectMark(cancelled.id, marks.dibatalkan, 'Proposal ini sudah dibatalkan.');
+    await expectMark(cancelled.id, marks.dibatalkan, 'This proposal is cancelled.');
   });
 }
 
@@ -232,14 +232,14 @@ test('a declined version keeps its mark when a new draft is started', async ({ p
   await data.changeProposal(id, { title: 'Judul draft rahasia' });
   await open(page, printOf(id));
   await expect(sheet(page).locator('.pd-mark')).toHaveText(MARKS.id.ditolak);
-  await expect(page.locator('.cc-alert')).toContainText(['Ada draft yang lebih baru', 'Klien menolak versi 1.']);
+  await expect(page.locator('.cc-alert')).toContainText(['There is a newer draft', 'The client declined version 1.']);
 });
 
 test('tells on the screen only that the client asked for a revision', async ({ page, data }) => {
   const { id, rawToken } = await sent(data);
   await data.answer(rawToken, 'revisi', 'Tolong ubah');
   await open(page, printOf(id));
-  const notice = page.getByText('Klien meminta revisi untuk versi 1.');
+  const notice = page.getByText('The client asked for changes to version 1.');
   await expect(notice).toBeVisible();
   await expect(sheet(page).locator('.pd-mark')).toHaveCount(0);
   await expect(sheet(page)).not.toContainText(/revisi/i);
@@ -274,16 +274,16 @@ test('an empty profile prints without gaps or labels, and the screen says what i
   await expect(sheet(page).locator('.pd-head')).toHaveText('colonyhub');
   await expect(sheet(page)).not.toContainText(/NPWP|undefined|null|belum/i);
   await expect(sheet(page).locator('.pd-foot')).toHaveCount(0);
-  const notice = page.getByText('Belum ada di profil bisnis, jadi tidak ikut tercetak');
-  await expect(notice).toContainText('nama legal, alamat, email, telepon, NPWP, catatan kaki bahasa Indonesia.');
-  await expect(notice.getByRole('link', { name: 'Lengkapi di Settings' })).toHaveAttribute('href', '/settings#business-profile');
+  const notice = page.getByText('Missing from the business profile, so not printed');
+  await expect(notice).toContainText('legal name, address, email, phone, NPWP, Indonesian footer.');
+  await expect(notice.getByRole('link', { name: 'Complete it in Settings' })).toHaveAttribute('href', '/settings#business-profile');
   await page.emulateMedia({ media: 'print' });
   await expect(notice).toBeHidden();
 
   const context = await browser.newContext({ storageState: sessionOf('proposalsView') });
   const other = await context.newPage();
   await open(other, `${CC_URL}${printOf(id)}`);
-  await expect(other.locator('.cc-alert')).toContainText('Superadmin bisa melengkapinya di Settings.');
+  await expect(other.locator('.cc-alert')).toContainText('A superadmin can complete it in Settings.');
   await expect(other.locator('a[href^="/settings"]')).toHaveCount(0);
   await context.close();
 });
@@ -300,22 +300,22 @@ test('a filled profile is printed with its footer in the language of the proposa
 test('without a sent version there is no link to print, and the page says why', async ({ page, data }) => {
   const proposal = await data.addProposal();
   await open(page, `/proposals/${proposal.id}`);
-  await expect(page.getByRole('link', { name: 'Cetak', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Print', exact: true })).toHaveCount(0);
   await open(page, printOf(proposal.id));
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Belum ada yang bisa dicetak');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Nothing to print yet');
   await expect(sheet(page)).toHaveCount(0);
   await expect(button(page)).toHaveCount(0);
   expect(await page.content()).not.toContain(proposal.title);
-  await page.getByRole('link', { name: 'Kembali ke proposal' }).click();
+  await page.getByRole('link', { name: 'Back to proposal' }).click();
   await expect(page).toHaveURL(new RegExp(`/proposals/${proposal.id}$`));
 
   await data.sendProposal(proposal);
   await open(page, `/proposals/${proposal.id}`);
-  await page.getByRole('link', { name: 'Cetak', exact: true }).click();
+  await page.getByRole('link', { name: 'Print', exact: true }).click();
   await expect(sheet(page).getByRole('heading', { level: 1 })).toHaveText(proposal.title);
   // Also when the page is not loaded anew.
   await expect(page).toHaveTitle(/^Proposal PRO-\d{4}-\d{4} versi 1 - colonyhub$/);
-  await page.getByRole('link', { name: 'Kembali ke proposal' }).click();
+  await page.getByRole('link', { name: 'Back to proposal' }).click();
   await expect(page).toHaveTitle('Proposal | colonyhub');
   await page.goBack();
   await expect(page).toHaveTitle(/^Proposal PRO-/);
@@ -331,7 +331,7 @@ test('an anonymized client keeps the billing name on what was sent', async ({ pa
   await open(page, printOf(id));
   await expect(sheet(page)).toContainText(`Proposal untuk ${billingName}`);
   await expect(sheet(page).getByRole('heading', { level: 1 })).toHaveText(title);
-  await expect(page.locator('.cc-alert')).not.toContainText(['Ada draft']);
+  await expect(page.locator('.cc-alert')).not.toContainText(['newer draft']);
 });
 
 test.describe('On paper', () => {
@@ -441,11 +441,11 @@ test.describe('The print button', () => {
     };
     // Another version is another document, on the same page.
     await pressThen(async () => {
-      await page.getByRole('link', { name: 'Versi 1, sudah diganti' }).click();
+      await page.getByRole('link', { name: 'Version 1, replaced' }).click();
       await expect(sheet(page).locator('.pd-mark')).toBeVisible();
     });
     await pressThen(async () => {
-      await page.getByRole('link', { name: 'Kembali ke proposal' }).click();
+      await page.getByRole('link', { name: 'Back to proposal' }).click();
       await expect(sheet(page)).toHaveCount(0);
     });
   });
@@ -455,7 +455,7 @@ test.describe('The print button', () => {
     await page.addInitScript(() => Object.assign(window, { print: undefined }));
     await open(page, printOf(id));
     await button(page).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Browser ini tidak bisa mencetak' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'This browser cannot print' })).toBeVisible();
   });
 });
 

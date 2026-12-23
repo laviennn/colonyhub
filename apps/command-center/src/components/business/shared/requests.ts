@@ -59,7 +59,7 @@ export async function askBusiness<T>(
     if (response.ok && answer?.ok) return { ok: true, value: answer.value };
     const { status } = response;
     if (response.ok || !answer?.code) {
-      return refusal('unreadable', 'Server tidak menjawab dengan benar. Coba lagi.', { status });
+      return refusal('unreadable', 'The server did not answer correctly. Try again.', { status });
     }
     const issues = Object.entries((answer.issues ?? {}) as Record<string, string>).map(
       ([field, message]) => [field.replace(/^(input|patch)\.(draft\.)?/, ''), message] as const,
@@ -95,7 +95,7 @@ export function readBusiness<T>(
       headers: q?.trim() ? { [SEARCH_HEADER]: encodeURIComponent(q.trim()) } : {},
       signal,
     },
-    { offline: 'Koneksi terputus. Coba lagi.' },
+    { offline: 'The connection was lost. Try again.' },
   );
 }
 
@@ -123,13 +123,13 @@ export function createSender(): <T>(mutation: Mutation) => Promise<Answer<T>> {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...body, operationId }),
       },
-      { offline: 'Koneksi terputus, jadi belum tentu tersimpan. Coba lagi; data tidak akan tercatat dua kali.' },
+      { offline: 'The connection was lost, so it may not be saved. Try again; nothing will be recorded twice.' },
     );
     if (answer.ok) open = null;
     else if (open || isUnsettled(answer)) open = { target, key, operationId };
     if (answer.ok || answer.code !== OPERATION_REUSED) return answer;
     const message =
-      'Isian pertama sudah tersimpan, jadi perubahan setelahnya belum dipakai. Muat ulang halaman, lalu ubah data yang sudah tersimpan itu.';
+      'Your first input is already saved, so later changes are not used yet. Reload the page, then change the saved record.';
     return { ...answer, message };
   };
 }

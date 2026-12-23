@@ -14,10 +14,10 @@ it('splits renewals by how soon they end, and keeps the order inside a group', (
     item('2026-01-01', 'dihentikan'),
   ];
   expect(groupRenewals(items, today).map(({ title, items: group }) => [title, group.map((r) => r.expiresOn)])).toEqual([
-    ['Terlambat', ['2026-11-01', '2026-12-22']],
-    ['30 hari ke depan', [today, '2027-01-22']],
-    ['Nanti', ['2027-01-23']],
-    ['Dihentikan', ['2026-01-01']],
+    ['Overdue', ['2026-11-01', '2026-12-22']],
+    ['Next 30 days', [today, '2027-01-22']],
+    ['Later', ['2027-01-23']],
+    ['Stopped', ['2026-01-01']],
   ]);
 });
 

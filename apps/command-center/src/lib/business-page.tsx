@@ -35,20 +35,19 @@ export function businessPage<P>(
 
     if (!can(access.menu, access.action)) {
       return (
-        <Notice user={user} title="Akses ditolak">
-          Peran Anda (<strong>{user.roleName}</strong>) belum punya izin{' '}
+        <Notice user={user} title="Access denied">
+          Your role (<strong>{user.roleName}</strong>) does not have{' '}
           <span className="mono">
             {access.menu}:{access.action}
           </span>
-          . Minta superadmin untuk membukanya di Settings.
+           permission. Ask a superadmin to grant it in Settings.
         </Notice>
       );
     }
     if (!hasDatabaseUrl()) {
       return (
-        <Notice user={user} title="Butuh database">
-          Bagian ini menyimpan datanya di PostgreSQL. Isi <span className="mono">DATABASE_URL</span>, lalu jalankan
-          ulang Command Center.
+        <Notice user={user} title="Database needed">
+          This section stores its data in PostgreSQL. Set <span className="mono">DATABASE_URL</span>, then restart the Command Center.
         </Notice>
       );
     }

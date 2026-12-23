@@ -75,7 +75,7 @@ export function createLinkMaker(
     if (!answer?.ok) return answer;
     const { rawToken } = answer.value;
     return rawToken === null
-      ? refusal('no_token', 'Tautannya belum bisa ditampilkan. Coba lagi.')
+      ? refusal('no_token', 'The link cannot be shown yet. Try again.')
       : { ok: true, value: { linkId: answer.value.linkId, rawToken } };
   };
 }

@@ -9,7 +9,7 @@ import { businessPage } from '@/lib/business-page';
 import { kolAccess } from '@/lib/kol-access';
 
 /** Never the name of the creator: titles end up in the history of the browser and in screen shares. */
-export const metadata: Metadata = { title: 'Kreator | colonyhub' };
+export const metadata: Metadata = { title: 'Creator | colonyhub' };
 
 type Props = { params: Promise<{ id: string }> };
 

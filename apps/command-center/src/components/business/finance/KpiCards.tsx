@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { formatRupiah, type Compared } from '@colonyhub/content/business';
+import { plural, formatRupiah, type Compared } from '@colonyhub/content/business';
 import type { FinanceSummary } from '@colonyhub/db';
 import { comparisonText } from './figures';
 import { listHref, type FinanceParams } from './params';
@@ -11,23 +11,23 @@ export function KpiCards({ summary, params }: { summary: FinanceSummary; params:
   const toIncome = listHref(params, 'invoice', { dari: 'pemasukan' });
   const toExpense = listHref(params, 'pengeluaran', { dana: 'bisnis' });
   return (
-    <section aria-label="Ringkasan bulan ini" className="cc-fin-cards">
-      <Card title="Pemasukan" figure={income} previous={previous} href={toIncome} />
-      <Card title="Pengeluaran" figure={expense} previous={previous} href={toExpense} />
-      <Card title="Bersih" figure={net} previous={previous} isMain>
-        {net.current < 0 ? <p className="cc-fin-minus">Minus bulan ini</p> : null}
+    <section aria-label="This month at a glance" className="cc-fin-cards">
+      <Card title="Income" figure={income} previous={previous} href={toIncome} />
+      <Card title="Expenses" figure={expense} previous={previous} href={toExpense} />
+      <Card title="Net" figure={net} previous={previous} isMain>
+        {net.current < 0 ? <p className="cc-fin-minus">Negative this month</p> : null}
         <p>
-          <Link href={toIncome}>masuk</Link> − <Link href={toExpense}>keluar</Link>
+          <Link href={toIncome}>in</Link> − <Link href={toExpense}>out</Link>
         </p>
       </Card>
       <Card
-        title="Belum dibayar"
+        title="Unpaid"
         figure={outstanding}
         previous={previous}
         href={listHref(params, 'invoice', { dari: 'belum-dibayar' })}
       >
         <p>
-          {outstanding.invoices} invoice, {outstanding.overdue} terlambat
+          {plural(outstanding.invoices, 'invoice')}, {outstanding.overdue} overdue
         </p>
       </Card>
     </section>

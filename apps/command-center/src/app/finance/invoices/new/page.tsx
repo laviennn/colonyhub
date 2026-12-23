@@ -6,7 +6,7 @@ import { NewInvoiceForm } from '@/components/business/finance/InvoiceEditor';
 import { BusinessScreen } from '@/components/business/shared';
 import { businessPage } from '@/lib/business-page';
 
-export const metadata: Metadata = { title: 'Buat invoice | colonyhub' };
+export const metadata: Metadata = { title: 'New invoice | colonyhub' };
 
 type Props = { searchParams: Promise<{ klien?: string | string[]; proyek?: string | string[] }> };
 const one = (value: string | string[] | undefined) => (typeof value === 'string' && isUuid(value) ? value : '');

@@ -5,9 +5,9 @@ const MAX_RUPIAH = 1_000_000_000_000;
 
 export const rupiahSchema: z.ZodType<number> = z
   .number()
-  .int('Nominal harus bilangan bulat.')
-  .min(0, 'Nominal tidak boleh negatif.')
-  .max(MAX_RUPIAH, 'Nominal paling besar Rp1.000.000.000.000.');
+  .int('The amount must be a whole number.')
+  .min(0, 'The amount cannot be negative.')
+  .max(MAX_RUPIAH, 'The amount can be at most Rp1.000.000.000.000.');
 
 export function formatRupiah(amount: number): string {
   if (!Number.isSafeInteger(amount)) throw new RangeError('Expected a whole Rupiah amount.');

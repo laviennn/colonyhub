@@ -274,12 +274,12 @@ export async function saveProposal(
         if ('ok' in locked) return locked;
         stored = locked.proposal;
         if (stored.clientId !== clientId) {
-          return invalid('client_fixed', 'Klien proposal tidak bisa diganti. Buat proposal baru untuk klien lain.');
+          return invalid('client_fixed', 'The client of a proposal cannot be changed. Create a new proposal for another client.');
         }
         if (stored.status === 'disetujui' || stored.status === 'dibatalkan') {
           return invalid(
             'proposal_final',
-            'Proposal yang disetujui atau dibatalkan tidak bisa diubah. Buat proposal baru untuk perubahannya.',
+            'An approved or cancelled proposal cannot be changed. Create a new proposal for the changes.',
           );
         }
       }
@@ -288,7 +288,7 @@ export async function saveProposal(
           .select({ id: leads.id })
           .from(leads)
           .where(and(eq(leads.id, leadId), eq(leads.clientId, clientId)));
-        if (!lead) return invalid('lead_not_found', 'Prospek ini tidak ada pada klien yang dipilih.');
+        if (!lead) return invalid('lead_not_found', 'This lead does not belong to the chosen client.');
       }
 
       if (!stored) {
@@ -316,14 +316,14 @@ export async function saveProposal(
   });
 }
 
-const INCOMPLETE = 'Proposal ini belum bisa dikirim. Lengkapi bagian yang ditandai.';
+const INCOMPLETE = 'This proposal cannot be sent yet. Complete the marked parts.';
 
 /** For a draft that was saved before the schema became stricter. The editor can still repair it. */
 function outdatedDraft(error: z.ZodError): MutationFailure {
   const fields = error.issues.flatMap((issue) =>
     issue.code === 'unrecognized_keys' ? issue.keys.map((key) => [...issue.path, key]) : [issue.path],
   );
-  const message = 'Isian ini tidak sesuai aturan sekarang. Periksa lagi, lalu simpan.';
+  const message = 'This field does not follow the current rules. Check it, then save again.';
   return invalid('proposal_incomplete', INCOMPLETE, Object.fromEntries(fields.map((path) => [path.join('.') || '_', message])));
 }
 
@@ -354,7 +354,7 @@ export async function sendProposal(
       if ('ok' in locked) return locked;
       const { client, proposal } = locked;
       if (proposal.status !== 'draft') {
-        return invalid('not_a_draft', 'Hanya draft yang bisa dikirim. Muat ulang halaman untuk melihat status terakhirnya.');
+        return invalid('not_a_draft', 'Only a draft can be sent. Reload the page to see its latest status.');
       }
       const parsed = proposalDraftSchema.safeParse(proposal.draftJson);
       if (!parsed.success) return outdatedDraft(parsed.error);
@@ -449,7 +449,7 @@ export async function cancelProposal(
       if ('ok' in locked) return locked;
       const { proposal } = locked;
       if (proposal.status !== 'draft') {
-        return invalid('not_a_draft', 'Hanya draft yang bisa dibatalkan. Ubah proposalnya dulu supaya menjadi draft lagi.');
+        return invalid('not_a_draft', 'Only a draft can be cancelled. Edit the proposal first so that it becomes a draft again.');
       }
       await tx
         .update(proposals)
@@ -579,11 +579,11 @@ export const proposalReview: ReviewKindRules = {
       // The date belongs to what the client has read, so a new token does not extend it.
       renewUntil: (now) => {
         if (proposal.status === 'kedaluwarsa' || (isWaiting && hasExpired(link, now))) {
-          return invalid('link_expired', 'Masa berlaku proposal ini sudah lewat. Ubah tanggalnya, lalu kirim lagi.');
+          return invalid('link_expired', 'This proposal has expired. Change its date, then send it again.');
         }
         return isWaiting
           ? link.expiresAt
-          : invalid('proposal_not_waiting', 'Proposal ini tidak sedang menunggu jawaban klien. Kirim lagi untuk membuat tautan.');
+          : invalid('proposal_not_waiting', 'This proposal is not waiting for an answer from the client. Send it again to create a link.');
       },
     };
   },

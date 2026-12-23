@@ -187,7 +187,7 @@ async function clearReviewLinks(tx: BusinessTx, clientId: string): Promise<strin
     .where(and(ofClient, eq(reviewLinks.kind, 'proposal'), eq(proposals.status, 'disetujui')));
   await tx
     .update(reviewDecisions)
-    .set({ decidedByName: 'Terhapus', note: null, payloadJson: null, updatedAt: now })
+    .set({ decidedByName: 'Deleted', note: null, payloadJson: null, updatedAt: now })
     .where(
       and(
         inArray(reviewDecisions.linkId, tx.select({ id: reviewLinks.id }).from(reviewLinks).where(ofClient)),
@@ -203,14 +203,14 @@ async function clearLeads(tx: BusinessTx, clientId: string): Promise<string[]> {
     await tx
       .update(leads)
       .set({
-        title: 'Prospek terhapus',
+        title: 'Deleted lead',
         sourceDetail: null,
         units: [],
         nextAction: null,
         nextActionOn: null,
         ownerId: null,
         // A lost lead must have a reason.
-        lostReason: sql`case when ${leads.stage} = 'kalah' then 'Terhapus' end`,
+        lostReason: sql`case when ${leads.stage} = 'kalah' then 'Deleted' end`,
         revision: nextRevision(leads.revision),
         updatedAt: new Date(),
       })
@@ -230,10 +230,10 @@ async function clearProjects(tx: BusinessTx, clientId: string): Promise<string[]
   const cleared = await tx
     .update(clientProjects)
     .set({
-      name: 'Proyek terhapus',
+      name: 'Deleted project',
       notes: null,
       // A cancelled project must have a reason.
-      cancelReason: sql`case when ${clientProjects.status} = 'batal' then 'Terhapus' end`,
+      cancelReason: sql`case when ${clientProjects.status} = 'batal' then 'Deleted' end`,
       revision: nextRevision(clientProjects.revision),
       updatedAt,
     })
@@ -242,7 +242,7 @@ async function clearProjects(tx: BusinessTx, clientId: string): Promise<string[]
   const deliverables = await tx
     .update(projectDeliverables)
     .set({
-      title: sql`case when ${projectDeliverables.sourceScopeId} is null then 'Deliverable terhapus' else ${projectDeliverables.title} end`,
+      title: sql`case when ${projectDeliverables.sourceScopeId} is null then 'Deleted deliverable' else ${projectDeliverables.title} end`,
       linkUrl: null,
       clientNote: null,
       revision: nextRevision(projectDeliverables.revision),
@@ -261,12 +261,12 @@ async function clearProjects(tx: BusinessTx, clientId: string): Promise<string[]
     .returning({ id: projectLinks.id });
   const reviewPoints = await tx
     .update(projectReviewPoints)
-    .set({ title: 'Titik review terhapus', revision: nextRevision(projectReviewPoints.revision), updatedAt })
+    .set({ title: 'Deleted review point', revision: nextRevision(projectReviewPoints.revision), updatedAt })
     .where(inArray(projectReviewPoints.projectId, ofClient))
     .returning({ id: projectReviewPoints.id });
   await tx
     .update(projectMilestones)
-    .set({ title: 'Milestone terhapus', revision: nextRevision(projectMilestones.revision), updatedAt })
+    .set({ title: 'Deleted milestone', revision: nextRevision(projectMilestones.revision), updatedAt })
     .where(
       and(
         inArray(projectMilestones.projectId, ofClient),
@@ -287,7 +287,7 @@ async function clearRetainers(tx: BusinessTx, clientId: string): Promise<string[
   return idsOf(
     await tx
       .update(retainers)
-      .set({ name: 'Retainer terhapus', status: 'selesai', revision: nextRevision(retainers.revision), updatedAt: new Date() })
+      .set({ name: 'Deleted retainer', status: 'selesai', revision: nextRevision(retainers.revision), updatedAt: new Date() })
       .where(eq(retainers.clientId, clientId))
       .returning({ id: retainers.id }),
   );
@@ -308,7 +308,7 @@ async function clearInvoices(tx: BusinessTx, clientId: string): Promise<string[]
     .where(inArray(projectMilestones.invoiceId, tx.select({ id: invoices.id }).from(invoices).where(drafts)));
   await tx
     .update(invoices)
-    .set({ status: 'batal', voidReason: 'Terhapus', notes: null, revision: nextRevision(invoices.revision), updatedAt })
+    .set({ status: 'batal', voidReason: 'Deleted', notes: null, revision: nextRevision(invoices.revision), updatedAt })
     .where(drafts);
   const all = await tx.select({ id: invoices.id }).from(invoices).where(ofClient);
   const received = await tx
@@ -332,9 +332,9 @@ async function clearAccessRecords(tx: BusinessTx, clientId: string): Promise<str
     await tx
       .update(clientAccessRecords)
       .set({
-        serviceName: 'Akses terhapus',
+        serviceName: 'Deleted access',
         accountHint: null,
-        holderName: 'Terhapus',
+        holderName: 'Deleted',
         vaultReference: null,
         updatedAt: new Date(),
       })
@@ -349,7 +349,7 @@ async function clearRenewals(tx: BusinessTx, clientId: string): Promise<string[]
     await tx
       .update(renewals)
       .set({
-        name: 'Perpanjangan terhapus',
+        name: 'Deleted renewal',
         vendor: null,
         status: 'dihentikan',
         revision: nextRevision(renewals.revision),
@@ -365,7 +365,7 @@ async function clearClient(tx: BusinessTx, clientId: string): Promise<string[]> 
     await tx
       .update(clients)
       .set({
-        name: 'Klien terhapus',
+        name: 'Deleted client',
         industry: null,
         website: null,
         billingName: null,
@@ -415,7 +415,7 @@ export async function anonymizeClient(
         if (!inactive) {
           return invalid(
             'not_inactive',
-            'Datanya tidak dihapus: orang ini punya aktivitas dalam 12 bulan terakhir atau pernah menjadi klien.',
+            'The data was not deleted: this person had activity in the last 12 months or has been a client.',
           );
         }
       }
@@ -423,7 +423,7 @@ export async function anonymizeClient(
         if (await hasActiveWork(tx, clientId)) {
           return invalid(
             'has_active_work',
-            'Klien ini masih punya proyek, honor KOL, retainer, invoice, atau dana titipan yang belum selesai. Selesaikan dulu, lalu coba lagi.',
+            'This client still has an unfinished project, KOL fee, retainer, invoice or client funds. Finish those first, then try again.',
           );
         }
       }

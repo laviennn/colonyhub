@@ -6,7 +6,7 @@ import { SidePanel } from './SidePanel';
 import { RefusalAlert } from './states';
 import { useMutation } from './use-mutation';
 
-const WORD = 'hapus';
+const WORD = 'delete';
 
 type FormProps = {
   /** Whose data goes. */
@@ -27,7 +27,7 @@ type FormProps = {
 /** Erases the personal data of someone. Asks for a typed word, because nothing brings the data back. */
 export function ErasePanel({ open, ...props }: FormProps & { open: boolean }) {
   return (
-    <SidePanel open={open} onClose={props.onClose} title="Hapus data pribadi" variant="dialog">
+    <SidePanel open={open} onClose={props.onClose} title="Delete personal data" variant="dialog">
       <EraseForm key={props.url} {...props} />
     </SidePanel>
   );
@@ -53,12 +53,12 @@ function EraseForm({ name, url, body = {}, removed, kept, children, isReady = tr
   };
 
   return (
-    <form className="cc-form" aria-label="Hapus data pribadi" noValidate onSubmit={submit}>
+    <form className="cc-form" aria-label="Delete personal data" noValidate onSubmit={submit}>
       <p>
-        Data pribadi <strong className="cc-anywhere">{name}</strong> akan dihapus. Ini tidak bisa dibatalkan.
+        The personal data of <strong className="cc-anywhere">{name}</strong> will be deleted. This cannot be undone.
       </p>
       <div>
-        <p className="cc-section-title">Yang dihapus</p>
+        <p className="cc-section-title">What is deleted</p>
         <ul className="cc-bullets">
           {removed.map((item) => (
             <li key={item}>{item}</li>
@@ -69,7 +69,7 @@ function EraseForm({ name, url, body = {}, removed, kept, children, isReady = tr
       <p className="cc-ss-muted">{kept}</p>
       {refusal ? <RefusalAlert refusal={refusal} /> : null}
       <div className="cc-field">
-        <label htmlFor={id}>Ketik {WORD} untuk melanjutkan</label>
+        <label htmlFor={id}>Type {WORD} to continue</label>
         <input
           id={id}
           className="cc-input"
@@ -84,16 +84,16 @@ function EraseForm({ name, url, body = {}, removed, kept, children, isReady = tr
         />
         {needsWord ? (
           <p id={`${id}-error`} className="cc-ss-error">
-            Ketik kata {WORD} dulu.
+            Type the word {WORD} first.
           </p>
         ) : null}
       </div>
       <div className="cc-actions cc-form-actions">
         <button type="submit" className="cc-btn cc-btn--danger" aria-disabled={busy || !isReady}>
-          {busy ? 'Menghapus…' : 'Hapus data pribadi'}
+          {busy ? 'Deleting…' : 'Delete personal data'}
         </button>
         <button type="button" className="cc-btn cc-btn--ghost" aria-disabled={busy} onClick={() => (busy ? undefined : onClose())}>
-          Batal
+          Cancel
         </button>
       </div>
     </form>

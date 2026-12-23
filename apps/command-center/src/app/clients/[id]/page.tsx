@@ -18,7 +18,7 @@ import { BusinessScreen } from '@/components/business/shared';
 import { businessPage } from '@/lib/business-page';
 
 /** Never the name of the client: titles end up in the history of the browser and in screen shares. */
-export const metadata: Metadata = { title: 'Klien | colonyhub' };
+export const metadata: Metadata = { title: 'Client | colonyhub' };
 
 type Props = { params: Promise<{ id: string }> };
 

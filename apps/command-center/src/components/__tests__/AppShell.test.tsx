@@ -58,7 +58,7 @@ describe('with the suite switched off', () => {
     const sidebar = ['Overview', 'Insights', 'Tracking', 'Site Settings', 'Changelog', 'Settings'];
     expect(labels(desktop).filter((label) => label !== 'Dark mode')).toEqual(sidebar);
     expect(labels(tabbar)).toEqual(['Overview', 'Insights', 'Tracking', 'Site', 'Log', 'Settings']);
-    expect(html).not.toMatch(/Lainnya|cc-sheet|cc-nav-group|grouped|Bisnis/);
+    expect(html).not.toMatch(/Other|cc-sheet|cc-nav-group|grouped|Business/);
   });
 });
 
@@ -70,22 +70,22 @@ describe('with the suite switched on', () => {
     );
     expect(lines).toEqual([
       'Overview',
-      '# Bisnis',
-      'Prospek & Klien',
-      'Proposal',
-      'Proyek',
+      '# Business',
+      'Leads & Clients',
+      'Proposals',
+      'Projects',
       'Finance',
-      'Laporan',
-      'Tim',
-      '# Sosial',
-      'Kalender Konten',
+      'Reports',
+      'Team',
+      '# Social',
+      'Content Calendar',
       'KOL',
       '# Website',
       'Insights',
-      'Portofolio',
+      'Portfolio',
       'Tracking',
       'Site Settings',
-      '# Sistem',
+      '# System',
       'Settings',
       'Changelog',
     ]);
@@ -93,13 +93,13 @@ describe('with the suite switched on', () => {
 
   it('offers four tabs and a closed sheet with the rest', () => {
     const { tabbar, sheet, labels } = shell(person('superadmin'), true);
-    expect(labels(tabbar)).toEqual(['Overview', 'Klien', 'Proyek', 'Finance', 'Lainnya']);
+    expect(labels(tabbar)).toEqual(['Overview', 'Clients', 'Projects', 'Finance', 'More']);
     expect(labels(sheet)).toHaveLength(11);
     expect(sheet).toMatch(/^[^>]*inert/);
     expect(tabbar).toMatch(/<button[^>]*aria-expanded="false"/);
   });
 
-  it('marks Lainnya while the open page is in the sheet', () => {
+  it('marks More while the open page is in the sheet', () => {
     const moreButton = (path: string) => {
       address.path = path;
       return shell(person('superadmin'), true).tabbar.match(/<button[^>]*>/)![0];
@@ -111,7 +111,7 @@ describe('with the suite switched on', () => {
   it('gives a role without business grants no business menu and no sheet', () => {
     const { html, tabbar, labels } = shell(person(['overview', 'insights']), true);
     expect(labels(tabbar)).toEqual(['Overview', 'Insights']);
-    expect(html).not.toMatch(/Lainnya|cc-sheet|Bisnis|Finance/);
+    expect(html).not.toMatch(/Other|cc-sheet|Business|Finance/);
   });
 
   it('offers no menu while the password is temporary', () => {

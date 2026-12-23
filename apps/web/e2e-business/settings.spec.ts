@@ -4,50 +4,50 @@ import { expect, expectNoSidewaysScroll, expectPanelClosed, noticeOf, open, open
 import { SERVER_ENV } from './settings';
 
 const PROFILE = '/api/business/profile';
-const cardOf = (page: Page) => page.getByRole('region', { name: 'Profil bisnis' });
-const openForm = (page: Page, button = 'Ubah profil bisnis') =>
-  openPanel(page, page.getByRole('button', { name: button }), 'Profil bisnis');
-const save = (panel: Locator) => panel.getByRole('button', { name: 'Simpan profil' }).click();
-const checkOf = (panel: Locator) => panel.getByRole('region', { name: 'Periksa perubahan rekening' });
+const cardOf = (page: Page) => page.getByRole('region', { name: 'Business profile' });
+const openForm = (page: Page, button = 'Edit business profile') =>
+  openPanel(page, page.getByRole('button', { name: button }), 'Business profile');
+const save = (panel: Locator) => panel.getByRole('button', { name: 'Save profile' }).click();
+const checkOf = (panel: Locator) => panel.getByRole('region', { name: 'Check the account changes' });
 
 test.describe('Business profile', () => {
   test('375px: the first profile is filled in, with a check of the bank account', async ({ page, data }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await data.clearProfile();
     await open(page, '/settings');
-    await expect(cardOf(page)).toContainText('Profil bisnis belum diisi.');
+    await expect(cardOf(page)).toContainText('The business profile is empty.');
     await expectNoSidewaysScroll(page);
 
-    const panel = await openForm(page, 'Isi profil bisnis');
-    await expect(panel.getByLabel('Nama legal')).toBeFocused();
+    const panel = await openForm(page, 'Fill in the business profile');
+    await expect(panel.getByLabel('Legal name')).toBeFocused();
     await save(panel);
-    await expect(panel.getByLabel('Nama legal')).toBeFocused();
-    await expect(panel).toContainText('Wajib diisi.');
+    await expect(panel.getByLabel('Legal name')).toBeFocused();
+    await expect(panel).toContainText('Required.');
 
-    await panel.getByLabel('Nama legal').fill('PT Contoh Satu');
-    await panel.getByLabel('Alamat').fill('Jalan Contoh 1\nJakarta');
+    await panel.getByLabel('Legal name').fill('PT Contoh Satu');
+    await panel.getByLabel('Address').fill('Jalan Contoh 1\nJakarta');
     await panel.getByLabel('Email').fill('tagihan@contoh.test');
-    await panel.getByLabel('Telepon').fill('021 555 0100');
-    await panel.getByRole('button', { name: '+ Tambah rekening' }).click();
-    const account = panel.getByRole('group', { name: 'Rekening 1' });
+    await panel.getByLabel('Phone').fill('021 555 0100');
+    await panel.getByRole('button', { name: '+ Add account' }).click();
+    const account = panel.getByRole('group', { name: 'Account 1' });
     await expect(account.getByLabel('Bank')).toBeFocused();
     await account.getByLabel('Bank').fill('Bank Contoh');
-    await account.getByLabel('Nomor rekening').fill('12');
-    await account.getByLabel('Atas nama').fill('PT Contoh Satu');
+    await account.getByLabel('Account number').fill('12');
+    await account.getByLabel('Account name').fill('PT Contoh Satu');
     // The server says what is wrong with it, so there is nothing to check yet.
     await save(panel);
-    await expect(account.getByLabel('Nomor rekening')).toBeFocused();
-    await expect(account).toContainText('Nomor rekening tidak valid.');
-    await account.getByLabel('Nomor rekening').fill('1234-5678 90');
+    await expect(account.getByLabel('Account number')).toBeFocused();
+    await expect(account).toContainText('The account number is not valid.');
+    await account.getByLabel('Account number').fill('1234-5678 90');
     await save(panel);
 
     const check = checkOf(panel);
-    await expect(check).toContainText('Ditambah');
+    await expect(check).toContainText('Added');
     await expect(check).toContainText('Bank Contoh 1234567890');
     await expectNoSidewaysScroll(page);
     expect(await data.profile()).toBeNull();
-    await check.getByRole('button', { name: 'Sudah benar, simpan' }).click();
-    await expect(noticeOf(page)).toContainText('Profil bisnis tersimpan.');
+    await check.getByRole('button', { name: 'Correct, save' }).click();
+    await expect(noticeOf(page)).toContainText('Business profile saved.');
     await expectPanelClosed(page);
     await expect(cardOf(page)).toContainText('1234567890');
     expect(await data.profile()).toMatchObject({ legalName: 'PT Contoh Satu', address: 'Jalan Contoh 1\nJakarta', revision: 1 });
@@ -64,30 +64,30 @@ test.describe('Business profile', () => {
       if (request.method() === 'PATCH') confirmations.push(request.postDataJSON().confirmBankChange);
     });
     let panel = await openForm(page);
-    await panel.getByLabel('Telepon').fill('021 555 0199');
+    await panel.getByLabel('Phone').fill('021 555 0199');
     await save(panel);
-    await expect(noticeOf(page)).toContainText('Profil bisnis tersimpan.');
+    await expect(noticeOf(page)).toContainText('Business profile saved.');
     await expectPanelClosed(page);
 
     panel = await openForm(page);
-    await panel.getByRole('group', { name: 'Rekening 2' }).getByLabel('Nomor rekening').fill('9876543211');
+    await panel.getByRole('group', { name: 'Account 2' }).getByLabel('Account number').fill('9876543211');
     await save(panel);
     const check = checkOf(panel);
     await expect(check.getByRole('listitem')).toHaveCount(1);
-    await expect(check).toContainText(/Diubah\s*Sebelumnya\s*Bank Lain 9876543210[\s\S]*Menjadi\s*Bank Lain 9876543211/);
+    await expect(check).toContainText(/Changed\s*Before\s*Bank Lain 9876543210[\s\S]*Now\s*Bank Lain 9876543211/);
     await expect(check).not.toContainText(first.number);
-    await check.getByRole('button', { name: 'Kembali' }).click();
-    await expect(panel.getByRole('group', { name: 'Rekening 2' }).getByLabel('Nomor rekening')).toHaveValue('9876543211');
+    await check.getByRole('button', { name: 'Back' }).click();
+    await expect(panel.getByRole('group', { name: 'Account 2' }).getByLabel('Account number')).toHaveValue('9876543211');
     expect(await data.profile()).toMatchObject({ bankAccounts: [first, second], revision: revision + 1 });
 
     // Someone else saves another phone number in the meantime.
     await data.fillProfile({ bankAccounts: [first, second], phone: '021 555 0000' });
     await save(panel);
-    await check.getByRole('button', { name: 'Sudah benar, simpan' }).click();
-    await expect(panel.getByRole('alert')).toContainText('baru saja diubah orang lain');
-    await expect(panel.getByLabel('Telepon')).toHaveValue('021 555 0000');
+    await check.getByRole('button', { name: 'Correct, save' }).click();
+    await expect(panel.getByRole('alert')).toContainText('Someone else has just changed this record');
+    await expect(panel.getByLabel('Phone')).toHaveValue('021 555 0000');
     await save(panel);
-    await check.getByRole('button', { name: 'Sudah benar, simpan' }).click();
+    await check.getByRole('button', { name: 'Correct, save' }).click();
     await expectPanelClosed(page);
     expect(await data.profile()).toMatchObject({
       phone: '021 555 0000',
@@ -109,10 +109,10 @@ test.describe('Business profile', () => {
     await data.fillProfile();
     await open(page, '/settings');
     const panel = await openForm(page);
-    await panel.getByRole('button', { name: 'Hapus rekening 1' }).click();
-    await expect(panel.getByRole('button', { name: '+ Tambah rekening' })).toBeFocused();
+    await panel.getByRole('button', { name: 'Delete account 1' }).click();
+    await expect(panel.getByRole('button', { name: '+ Add account' })).toBeFocused();
     await page.keyboard.press('Escape');
-    await panel.getByRole('button', { name: 'Buang isian' }).click();
+    await panel.getByRole('button', { name: 'Discard input' }).click();
     await expectPanelClosed(page);
     expect((await data.profile())!.bankAccounts).toHaveLength(1);
   });

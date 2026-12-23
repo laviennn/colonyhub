@@ -17,7 +17,7 @@ export type LineRow = {
   discount: string;
 };
 
-export const AMOUNT_HELP = 'Nominal ini tidak terbaca. Tulis seperti 1.500.000.';
+export const AMOUNT_HELP = 'This amount cannot be read. Write it like 1.500.000.';
 
 export const EMPTY_LINE: LineRow = {
   id: 'baris-1',
@@ -33,7 +33,7 @@ export const EMPTY_LINE: LineRow = {
 export const packLines = (lines: readonly (InvoiceLineInput & { id?: string })[]): string[] =>
   lines.map(({ id, kind, unit, description, quantity, unitPrice, discount }, index) =>
     JSON.stringify({
-      id: id ?? `baris-${index + 1}`,
+      id: id ?? `line-${index + 1}`,
       kind,
       unit: unit ?? '',
       description,
@@ -55,9 +55,9 @@ const quantityOf = (text: string) => (/^\d{1,6}$/.test(text.trim()) ? Number(tex
 export function lineIssues(texts: readonly string[]): Record<string, string> {
   const issues: Record<string, string> = {};
   readLines(texts).forEach((row, index) => {
-    if (!row.description.trim()) issues[`lines.${index}.description`] = 'Wajib diisi.';
-    if (row.kind === 'jasa' && !row.unit) issues[`lines.${index}.unit`] = 'Pilih unit untuk baris jasa ini.';
-    if (!quantityOf(row.quantity)) issues[`lines.${index}.quantity`] = 'Isi angka mulai dari 1.';
+    if (!row.description.trim()) issues[`lines.${index}.description`] = 'Required.';
+    if (row.kind === 'jasa' && !row.unit) issues[`lines.${index}.unit`] = 'Choose a unit for this service line.';
+    if (!quantityOf(row.quantity)) issues[`lines.${index}.quantity`] = 'Enter a number from 1.';
     if (amountOf(row.unitPrice) === null) issues[`lines.${index}.unitPrice`] = AMOUNT_HELP;
     if (amountOf(row.discount) === null) issues[`lines.${index}.discount`] = AMOUNT_HELP;
   });

@@ -24,7 +24,7 @@ const TIMEOUT_MS = 90_000;
 const formatSize = (bytes: number) =>
   bytes < 1024 * 1024
     ? `${Math.max(1, Math.round(bytes / 1024))} KB`
-    : `${(bytes / 1024 / 1024).toLocaleString('id-ID', { maximumFractionDigits: 1 })} MB`;
+    : `${(bytes / 1024 / 1024).toLocaleString('en-US', { maximumFractionDigits: 1 })} MB`;
 
 /**
  * Uploads one file and hands the result to the form around it, which sends the id along when it saves.
@@ -49,11 +49,11 @@ export function FileUpload({
 
   const isImageOnly = purpose === 'portofolio';
   const types = isImageOnly ? IMAGE_TYPES : UPLOAD_TYPES;
-  const typeNames = isImageOnly ? 'JPG, PNG, atau WebP' : 'JPG, PNG, WebP, atau PDF';
-  const wrongType = `Berkas ini tidak bisa dipakai. Pilih ${typeNames}.`;
+  const typeNames = isImageOnly ? 'JPG, PNG or WebP' : 'JPG, PNG, WebP or PDF';
+  const wrongType = `This file cannot be used. Choose ${typeNames}.`;
 
   const send = async (attempt: Attempt) => {
-    setState({ step: 'busy', message: 'Mengunggah berkas…' });
+    setState({ step: 'busy', message: 'Uploading file…' });
     const answer = await askBusiness<UploadedFile>(
       `/api/business/files/upload/${purpose}`,
       {
@@ -65,13 +65,13 @@ export function FileUpload({
         },
         body: attempt.file,
       },
-      { offline: `Koneksi terputus. ${attempt.file.name} belum tersimpan.`, timeoutMs: TIMEOUT_MS },
+      { offline: `The connection was lost. ${attempt.file.name} is not saved yet.`, timeoutMs: TIMEOUT_MS },
     );
     if (!answer.ok) {
       const canRetry = isUnsettled(answer) || answer.status === 429;
       return setState({
         step: 'error',
-        message: answer.message + (answer.correlationId ? ` Kode: ${answer.correlationId}` : ''),
+        message: answer.message + (answer.correlationId ? ` Code: ${answer.correlationId}` : ''),
         retry: canRetry ? attempt : undefined,
       });
     }
@@ -85,16 +85,16 @@ export function FileUpload({
     if (!types.includes(chosen.type)) return setState({ step: 'error', message: wrongType });
     let file = chosen;
     if (IMAGE_TYPES.includes(chosen.type)) {
-      setState({ step: 'busy', message: 'Menyiapkan gambar…' });
+      setState({ step: 'busy', message: 'Preparing image…' });
       try {
         file = await resizeImage(chosen);
       } catch (error) {
-        const message = error instanceof UnreadableImageError ? wrongType : 'Gambar ini gagal disiapkan. Coba gambar lain.';
+        const message = error instanceof UnreadableImageError ? wrongType : 'This image could not be prepared. Try another image.';
         return setState({ step: 'error', message });
       }
     }
     if (file.size > MAX_UPLOAD_BYTES) {
-      const message = `Berkas ini ${formatSize(file.size)}. Ukuran paling besar 4 MB.`;
+      const message = `This file is ${formatSize(file.size)}. The largest size is 4 MB.`;
       return setState({ step: 'error', message });
     }
     await send({ file, operationId: randomUuid() });
@@ -106,7 +106,7 @@ export function FileUpload({
         {label}
       </p>
       <p id={hintId} className="cc-ss-muted">
-        {isImageOnly ? `${typeNames}.` : `${typeNames}, paling besar 4 MB.`} Foto dikecilkan otomatis sebelum dikirim.
+        {isImageOnly ? `${typeNames}.` : `${typeNames}, up to 4 MB.`} Photos are made smaller automatically before upload.
       </p>
       <input
         ref={input}
@@ -125,7 +125,7 @@ export function FileUpload({
           <span className="cc-upload-name">{saved.originalName}</span>
           <span className="cc-ss-muted">{formatSize(saved.byteSize)}</span>
           <a href={saved.url ?? `/api/business/files/${saved.id}`} target="_blank" rel="noreferrer">
-            Lihat berkas<span className="cc-sr"> {saved.originalName} (tab baru)</span>
+            View file<span className="cc-sr"> {saved.originalName} (new tab)</span>
           </a>
         </p>
       ) : null}
@@ -146,7 +146,7 @@ export function FileUpload({
             if (!isBusy) input.current?.click();
           }}
         >
-          {saved ? 'Ganti berkas' : 'Pilih berkas'}
+          {saved ? 'Replace file' : 'Choose file'}
         </button>
         {state.step === 'error' && state.retry ? (
           <button
@@ -157,11 +157,11 @@ export function FileUpload({
               void send(state.retry!);
             }}
           >
-            Coba lagi
+            Try again
           </button>
         ) : null}
         <span role="status" className="cc-ss-muted">
-          {isBusy ? state.message : saved && state.step === 'idle' ? 'Berkas tersimpan.' : ''}
+          {isBusy ? state.message : saved && state.step === 'idle' ? 'File saved.' : ''}
         </span>
       </div>
     </div>

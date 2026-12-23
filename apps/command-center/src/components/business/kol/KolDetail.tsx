@@ -52,7 +52,7 @@ export function KolDetail({
       body: { expectedRevision: kol.revision, patch: { name, platforms, niches, status: 'aktif' } },
     });
     setRefusal(answer && !answer.ok ? answer : null);
-    if (answer?.ok) notify('Kreator ini aktif lagi.');
+    if (answer?.ok) notify('This creator is active again.');
   };
 
   return (
@@ -60,7 +60,7 @@ export function KolDetail({
       <div className="cc-page-head cc-client-head">
         <div>
           <Link href="/kol" className="cc-text-link">
-            Semua kreator
+            All creators
           </Link>
           <h1 className="cc-anywhere">{kol.name}</h1>
           <p className="cc-list-meta">
@@ -70,37 +70,37 @@ export function KolDetail({
         <ContactLinks contact={kol} name={kol.name} />
       </div>
       {isAnonymized ? (
-        <p className="cc-alert">Data pribadi kreator ini sudah dihapus. Hasil dan honornya tetap ada untuk laporan.</p>
+        <p className="cc-alert">The personal data of this creator has been deleted. Results and fees are kept for reports.</p>
       ) : null}
       {refusal ? <RefusalAlert refusal={refusal} /> : null}
 
       <section className="cc-card cc-stack" aria-labelledby="kol-summary">
         <div className="cc-section-head">
           <h2 id="kol-summary" className="cc-card-title">
-            Ringkasan
+            Summary
           </h2>
           {isAnonymized ? null : (
             <div className="cc-actions">
               {access.edit ? (
                 <button type="button" className="cc-btn cc-btn--ghost" onClick={() => setOpened('edit')}>
-                  Ubah kreator
+                  Edit creator
                 </button>
               ) : null}
               {isArchived && access.edit ? (
                 <button type="button" className="cc-btn cc-btn--ghost" aria-disabled={busy} onClick={reactivate}>
-                  Aktifkan lagi
+                  Reactivate
                 </button>
               ) : null}
               {!isArchived && access.delete ? (
                 <button type="button" className="cc-btn cc-btn--ghost" onClick={() => setOpened('archive')}>
-                  Arsipkan
+                  Archive
                 </button>
               ) : null}
             </div>
           )}
         </div>
         <dl className="cc-facts cc-facts--wide">
-          <Fact term="Akun">
+          <Fact term="Accounts">
             {kol.platforms.length > 0 ? (
               <ul>
                 {kol.platforms.map((account) => (
@@ -114,7 +114,7 @@ export function KolDetail({
             ) : null}
           </Fact>
           {access.money ? (
-            <Fact term="Tarif">
+            <Fact term="Rates">
               {kol.rates && kol.rates.length > 0 ? (
                 <ul>
                   {kol.rates.map((rate, index) => (
@@ -129,19 +129,19 @@ export function KolDetail({
             </Fact>
           ) : null}
           <Fact term="Niche">{kol.niches.join(', ')}</Fact>
-          <Fact term="Kota">{kol.city}</Fact>
+          <Fact term="City">{kol.city}</Fact>
           <Fact term="WhatsApp">{kol.whatsappDigits ? formatWhatsappDisplay(kol.whatsappDigits) : null}</Fact>
           <Fact term="Email">{kol.email}</Fact>
-          <Fact term="Catatan">{kol.notes}</Fact>
+          <Fact term="Notes">{kol.notes}</Fact>
         </dl>
       </section>
 
       <section className="cc-card cc-stack" aria-labelledby="kol-work">
         <h2 id="kol-work" className="cc-card-title">
-          Kerja sama
+          Collaborations
         </h2>
         {placements.items.length === 0 ? (
-          <EmptyState>Belum ada kerja sama. Tambahkan dari halaman kampanye.</EmptyState>
+          <EmptyState>No collaborations yet. Add one from the campaign page.</EmptyState>
         ) : (
           <ul className="cc-list">
             {placements.items.map((placement) => (
@@ -155,7 +155,7 @@ export function KolDetail({
                     <PlacementBadge status={placement.status} />
                     <span>{placement.clientName}</span>
                     {access.money ? <span>{feeText(placement.agreedFee)}</span> : null}
-                    {placement.dueOn ? <span>Tayang paling lambat {formatDate(placement.dueOn)}</span> : null}
+                    {placement.dueOn ? <span>Publish by {formatDate(placement.dueOn)}</span> : null}
                   </p>
                 </div>
               </li>
@@ -168,38 +168,38 @@ export function KolDetail({
       {access.delete && !isAnonymized ? (
         <section className="cc-card cc-stack" aria-labelledby="kol-remove">
           <h2 id="kol-remove" className="cc-card-title">
-            Hapus data pribadi
+            Delete personal data
           </h2>
-          <p className="cc-ss-muted">Untuk kreator yang memintanya. Tidak bisa dibatalkan.</p>
+          <p className="cc-ss-muted">For a creator who asks for it. This cannot be undone.</p>
           <div className="cc-actions">
             <button type="button" className="cc-btn cc-btn--danger" onClick={() => setOpened('remove')}>
-              Hapus data pribadi
+              Delete personal data
             </button>
           </div>
         </section>
       ) : null}
 
-      <SidePanel open={opened === 'edit'} onClose={close} title="Ubah kreator">
-        <KolForm kol={kol} today={today} canSeeMoney={access.money} onCancel={close} onSaved={() => finish('Data kreator tersimpan.')} />
+      <SidePanel open={opened === 'edit'} onClose={close} title="Edit creator">
+        <KolForm kol={kol} today={today} canSeeMoney={access.money} onCancel={close} onSaved={() => finish('Creator saved.')} />
       </SidePanel>
       <ConfirmDialog
         open={opened === 'archive'}
-        title="Arsipkan kreator"
-        submitLabel="Arsipkan"
+        title="Archive creator"
+        submitLabel="Archive"
         mutation={{ method: 'POST', url: `/api/business/kols/${kol.id}/archive`, body: { expectedRevision: kol.revision } }}
         onClose={close}
-        onDone={() => finish('Kreator diarsipkan.')}
+        onDone={() => finish('Creator archived.')}
       >
-        <p>Kreator ini tidak bisa dipilih untuk kerja sama baru. Riwayatnya tetap ada, dan Anda bisa mengaktifkannya lagi.</p>
+        <p>This creator can no longer be chosen for new collaborations. The history stays, and you can reactivate the creator later.</p>
       </ConfirmDialog>
       <ErasePanel
         open={opened === 'remove'}
         name={kol.name}
         url={`/api/business/kols/${kol.id}/anonymize`}
-        removed={['nama, akun, dan jumlah pengikut', 'nomor WhatsApp, email, dan kota', 'catatan dan tautan kontennya']}
-        kept="Niche, tarif, hasil, dan honor yang sudah dibayar tetap tersimpan tanpa nama, untuk laporan."
+        removed={['name, accounts and follower counts', 'WhatsApp number, email and city', 'notes and links to their content']}
+        kept="The niche, rates, results and paid fees are kept without a name, for reports."
         onClose={close}
-        onDone={() => finish('Data pribadi sudah dihapus.')}
+        onDone={() => finish('Personal data deleted.')}
       />
     </>
   );

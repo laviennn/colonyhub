@@ -24,7 +24,7 @@ export const contentDue: AttentionRule = {
         dueOn,
         kind: 'content_due',
         menu: 'content-calendar',
-        title: `Konten ${title} belum disetujui`,
+        title: `Content ${title} not approved yet`,
         href: `/content-calendar?bulan=${periodOf(dueOn)}&klien=${clientId}`,
       }),
     );

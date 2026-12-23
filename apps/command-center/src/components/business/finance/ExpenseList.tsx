@@ -60,8 +60,8 @@ export function ExpenseList({
     close();
     notify(
       saved.warning === 'talangan'
-        ? 'Pengeluaran tersimpan. Saldo titipan klien ini kurang, jadi selisihnya ditalangi colonyhub.'
-        : 'Pengeluaran tersimpan.',
+        ? 'Expense saved. The funds balance of this client is too low, so colonyhub covers the difference.'
+        : 'Expense saved.',
     );
   };
   return (
@@ -69,52 +69,52 @@ export function ExpenseList({
       <div className="cc-toolbar">
         <div className="cc-fin-filters">
           <FilterSelect
-            label="Waktu"
+            label="Period"
             all={formatPeriod(bulan)}
-            options={{ semua: 'Semua bulan' }}
+            options={{ semua: 'All months' }}
             value={waktu ?? ''}
             onChange={(value) => go({ waktu: value === 'semua' ? 'semua' : undefined })}
           />
           <FilterSelect
-            label="Kategori"
-            all="Semua kategori"
+            label="Category"
+            all="All categories"
             options={Object.fromEntries(categories.map(({ key, label }) => [key, label]))}
             value={kategori ?? ''}
             onChange={(value) => go({ kategori: value || undefined })}
           />
           <FilterSelect
-            label="Dana"
-            all="Semua dana"
+            label="Fund"
+            all="All funds"
             options={FUND_LABELS}
             value={dana ?? ''}
             onChange={(value) => go({ dana: (value || undefined) as FinanceParams['dana'] })}
           />
           <FilterSelect
             label="Status"
-            all="Tercatat"
-            options={{ batal: 'Batal' }}
+            all="Recorded"
+            options={{ batal: 'Cancelled' }}
             value={status ?? ''}
             onChange={(value) => go({ status: value === 'batal' ? 'batal' : undefined })}
           />
         </div>
         {access.create ? (
           <button type="button" className="cc-btn cc-btn--navy" onClick={() => setOpened({ mode: 'new' })}>
-            + Catat pengeluaran
+            + Record expense
           </button>
         ) : null}
       </div>
       {klien || proyek ? (
         <p className="cc-fin-origin">
-          Hanya {proyek ? `proyek ${items[0]?.projectName ?? 'ini'}` : `klien ${items[0]?.clientName ?? 'ini'}`}.{' '}
+          Only {proyek ? `project ${items[0]?.projectName ?? 'selected'}` : `client ${items[0]?.clientName ?? 'selected'}`}.{' '}
           <Link href={listHref(params, 'pengeluaran')} className="cc-text-link">
-            Tampilkan semua pengeluaran
+            Show all expenses
           </Link>
         </p>
       ) : null}
       {items.length === 0 ? (
         <EmptyState>
-          {status ? 'Tidak ada pengeluaran yang dibatalkan' : 'Belum ada pengeluaran'}
-          {waktu ? '' : ` di ${formatPeriod(bulan)}`} dengan pilihan ini.
+          {status ? 'No cancelled expenses' : 'No expenses yet'}
+          {waktu ? '' : ` in ${formatPeriod(bulan)}`} with these filters.
         </EmptyState>
       ) : (
         <ul className="cc-list">
@@ -132,7 +132,7 @@ export function ExpenseList({
                 <div className="cc-list-main">
                   <p className="cc-list-title">{description}</p>
                   <p className="cc-list-meta">
-                    {isValid ? null : <span className="cc-badge cc-badge--archived">Dibatalkan</span>}
+                    {isValid ? null : <span className="cc-badge cc-badge--archived">Cancelled</span>}
                     <span>{formatDate(item.spentOn)}</span>
                     <span>{item.categoryLabel}</span>
                     {item.fund === 'titipan' ? <span>{FUND_LABELS.titipan}</span> : null}
@@ -145,16 +145,16 @@ export function ExpenseList({
                     )}
                     {item.proofFileId ? (
                       <a href={`/api/business/files/${item.proofFileId}`} target="_blank" rel="noreferrer" className="cc-text-link">
-                        Lihat bukti<span className="cc-sr"> (tab baru)</span>
+                        View proof<span className="cc-sr"> (new tab)</span>
                       </a>
                     ) : null}
                     {item.proofUrl ? (
                       <a href={item.proofUrl} target="_blank" rel="noreferrer" className="cc-text-link">
-                        Buka tautan bukti<span className="cc-sr"> (tab baru)</span>
+                        Open proof link<span className="cc-sr"> (new tab)</span>
                       </a>
                     ) : null}
                   </p>
-                  {item.voidReason ? <p className="cc-ss-muted">Alasan: {item.voidReason}</p> : null}
+                  {item.voidReason ? <p className="cc-ss-muted">Reason: {item.voidReason}</p> : null}
                 </div>
                 <p className="cc-proposal-sum">
                   <span>{formatRupiah(amount)}</span>
@@ -166,12 +166,12 @@ export function ExpenseList({
                       className="cc-btn cc-btn--ghost"
                       onClick={() => setOpened({ mode: 'successor', expense: item })}
                     >
-                      Lihat penggantinya{forReader}
+                      View replacement{forReader}
                     </button>
                   ) : null}
                   {isValid && access.edit ? (
                     <button type="button" className="cc-btn cc-btn--ghost" onClick={() => setOpened({ mode: 'edit', expense: item })}>
-                      Ubah{forReader}
+                      Edit{forReader}
                     </button>
                   ) : null}
                   {isValid && access.delete && access.create ? (
@@ -180,12 +180,12 @@ export function ExpenseList({
                       className="cc-btn cc-btn--ghost"
                       onClick={() => setOpened({ mode: 'replace', expense: item })}
                     >
-                      Perbaiki{forReader}
+                      Correct{forReader}
                     </button>
                   ) : null}
                   {isValid && access.delete ? (
                     <button type="button" className="cc-btn cc-btn--ghost" onClick={() => setOpened({ mode: 'void', expense: item })}>
-                      Batalkan{forReader}
+                      Cancel{forReader}
                     </button>
                   ) : null}
                 </div>
@@ -200,7 +200,7 @@ export function ExpenseList({
       <SidePanel
         open={form !== null}
         onClose={close}
-        title={form === 'edit' ? 'Ubah pengeluaran' : form === 'replace' ? 'Perbaiki pengeluaran' : 'Catat pengeluaran'}
+        title={form === 'edit' ? 'Edit expense' : form === 'replace' ? 'Correct expense' : 'Record expense'}
       >
         {form ? (
           <ExpenseForm
@@ -216,9 +216,9 @@ export function ExpenseList({
       </SidePanel>
       <ActionDialog
         open={opened?.mode === 'void'}
-        title="Batalkan pengeluaran"
-        submitLabel="Batalkan pengeluaran"
-        fields={{ reason: { label: 'Alasan' } }}
+        title="Cancel expense"
+        submitLabel="Cancel expense"
+        fields={{ reason: { label: 'Reason' } }}
         values={{ reason: '' }}
         mutation={({ reason }) => ({
           method: 'POST',
@@ -228,12 +228,12 @@ export function ExpenseList({
         onClose={close}
         onDone={() => {
           close();
-          notify('Pengeluaran dibatalkan.');
+          notify('Expense cancelled.');
         }}
       >
-        <p>Pengeluaran ini keluar dari semua laporan. Catatannya tetap terlihat di filter Batal.</p>
+        <p>This expense leaves all reports. Its record stays visible under the Cancelled filter.</p>
       </ActionDialog>
-      <SidePanel open={opened?.mode === 'successor'} onClose={close} title="Catatan pengganti" variant="dialog">
+      <SidePanel open={opened?.mode === 'successor'} onClose={close} title="Replacement record" variant="dialog">
         {expense?.replacedById ? <Successor id={expense.replacedById} categories={categories} /> : null}
       </SidePanel>
     </>
@@ -246,12 +246,12 @@ function Successor({ id, categories }: { id: string; categories: Category[] }) {
   if (!data) return <LoadingState />;
   return (
     <dl className="cc-facts">
-      <Fact term="Nominal">{formatRupiah(data.amount)}</Fact>
-      <Fact term="Tanggal">{formatDate(data.spentOn)}</Fact>
-      <Fact term="Keterangan">{data.description}</Fact>
-      <Fact term="Kategori">{categories.find(({ key }) => key === data.categoryKey)?.label ?? data.categoryKey}</Fact>
-      <Fact term="Dibayar dari">{FUND_LABELS[data.fund]}</Fact>
-      {data.status === 'batal' ? <Fact term="Status">Sudah dibatalkan juga: {data.voidReason}</Fact> : null}
+      <Fact term="Amount">{formatRupiah(data.amount)}</Fact>
+      <Fact term="Date">{formatDate(data.spentOn)}</Fact>
+      <Fact term="Description">{data.description}</Fact>
+      <Fact term="Category">{categories.find(({ key }) => key === data.categoryKey)?.label ?? data.categoryKey}</Fact>
+      <Fact term="Paid from">{FUND_LABELS[data.fund]}</Fact>
+      {data.status === 'batal' ? <Fact term="Status">Already cancelled as well: {data.voidReason}</Fact> : null}
     </dl>
   );
 }

@@ -40,7 +40,7 @@ export function ContactLinks({
     <div className="cc-actions">
       {whatsapp ? (
         <a className="cc-btn cc-btn--ghost" href={whatsapp} target="_blank" rel="noreferrer">
-          WhatsApp<span className="cc-sr"> {name} (tab baru)</span>
+          WhatsApp<span className="cc-sr"> {name} (new tab)</span>
         </a>
       ) : null}
       {mail ? (
@@ -57,7 +57,7 @@ export function FollowUp({ date, today }: { date: string | null; today: string }
   const isPlanned = state === 'today' || state === 'later';
   return (
     <span className={`cc-due cc-due--${state}`}>
-      {state === 'none' ? 'Belum ada tindak lanjut' : isPlanned ? `Tindak lanjut ${text}` : text}
+      {state === 'none' ? 'No follow-up yet' : isPlanned ? `Follow up ${text}` : text}
     </span>
   );
 }

@@ -8,7 +8,7 @@ import { TestimonialView } from '@/components/business/showcase/TestimonialView'
 import { businessPage } from '@/lib/business-page';
 import { getPublicWebUrl } from '@/lib/revalidate-web';
 
-export const metadata: Metadata = { title: 'Testimoni | colonyhub' };
+export const metadata: Metadata = { title: 'Testimonials | colonyhub' };
 
 type Props = { params: Promise<{ id: string }> };
 

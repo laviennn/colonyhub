@@ -7,7 +7,7 @@ import { RefusalAlert, SidePanel, useMutation, type Refusal } from '../shared';
 export function WithdrawDialog({
   open,
   url,
-  title = 'Tarik dari situs',
+  title = 'Take off the site',
   onClose,
   onDone,
   children,
@@ -49,7 +49,7 @@ function WithdrawForm({ title, url, onClose, onDone, children }: Omit<Parameters
       <p>{children}</p>
       {refusal ? <RefusalAlert refusal={refusal} /> : null}
       <div className="cc-field">
-        <label htmlFor={id}>Alasan</label>
+        <label htmlFor={id}>Reason</label>
         <input
           id={id}
           className="cc-input"
@@ -64,16 +64,16 @@ function WithdrawForm({ title, url, onClose, onDone, children }: Omit<Parameters
         />
         {isMissing ? (
           <p id={`${id}-error`} className="cc-ss-error">
-            Wajib diisi.
+            Required.
           </p>
         ) : null}
       </div>
       <div className="cc-actions cc-form-actions">
         <button type="submit" className="cc-btn cc-btn--danger" aria-disabled={busy}>
-          {busy ? 'Menarik…' : title}
+          {busy ? 'Taking off…' : title}
         </button>
         <button type="button" className="cc-btn cc-btn--ghost" aria-disabled={busy} onClick={() => (busy ? undefined : onClose())}>
-          Batal
+          Cancel
         </button>
       </div>
     </form>

@@ -24,21 +24,21 @@ export function ProjectFinancePanel({
     <section className="cc-card cc-stack" aria-labelledby="project-finance">
       <div className="cc-section-head">
         <h2 id="project-finance" className="cc-card-title">
-          Keuangan proyek
+          Project finances
         </h2>
         {canCreate ? (
           <Link href={`/finance/invoices/new?klien=${clientId}&proyek=${projectId}`} className="cc-btn cc-btn--ghost">
-            + Buat invoice
+            + New invoice
           </Link>
         ) : null}
       </div>
       <dl className="cc-facts cc-facts--wide">
-        <Fact term="Pemasukan">
+        <Fact term="Income">
           <Link href={`${financeHref({ daftar: 'invoice', proyek: projectId })}#daftar`} className="cc-text-link">
             {formatRupiah(income)}
           </Link>
         </Fact>
-        <Fact term="Pengeluaran">
+        <Fact term="Expenses">
           <Link
             href={`${financeHref({ daftar: 'pengeluaran', proyek: projectId, dana: 'bisnis', waktu: 'semua' })}#daftar`}
             className="cc-text-link"
@@ -46,7 +46,7 @@ export function ProjectFinancePanel({
             {formatRupiah(expense)}
           </Link>
         </Fact>
-        <Fact term="Laba proyek">
+        <Fact term="Project profit">
           <strong>{formatRupiah(profit)}</strong>
         </Fact>
       </dl>
@@ -83,7 +83,7 @@ export function MilestoneInvoiceButton({
   if (invoiceId) {
     return (
       <Link href={`/finance/invoices/${invoiceId}`} className="cc-btn cc-btn--ghost">
-        Buka invoice<span className="cc-sr"> {title}</span>
+        Open invoice<span className="cc-sr"> {title}</span>
       </Link>
     );
   }
@@ -104,7 +104,7 @@ export function MilestoneInvoiceButton({
   return (
     <>
       <button type="button" className={`cc-btn ${isReady ? 'cc-btn--navy' : 'cc-btn--ghost'}`} aria-disabled={busy} onClick={bill}>
-        {isReady ? 'Buat invoice' : 'Tagih lebih awal'}
+        {isReady ? 'New invoice' : 'Bill early'}
         <span className="cc-sr"> {title}</span>
       </button>
       {refusal ? <RefusalAlert refusal={refusal} /> : null}

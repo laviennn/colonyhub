@@ -15,7 +15,7 @@ export function ContentRows({ items, showClient, onOpen }: RowsProps) {
               {item.title}
             </button>
             <p className="cc-client-contact">
-              {[placeOf(item), item.plannedTime?.replace(':', '.'), showClient && item.clientName].filter(Boolean).join(' · ')}
+              {[placeOf(item), item.plannedTime, showClient && item.clientName].filter(Boolean).join(' · ')}
             </p>
             <p className="cc-list-meta">
               <ContentStatusBadge item={item} />
@@ -35,14 +35,14 @@ export function ContentAgenda({
   ...rows
 }: { weeks: CalendarDay<ContentItem>[][]; today: IsoDate } & Omit<RowsProps, 'items'>) {
   const days = weeks.flat().filter(({ items }) => items.length > 0);
-  if (days.length === 0) return <EmptyState>Belum ada konten yang dijadwalkan bulan ini.</EmptyState>;
+  if (days.length === 0) return <EmptyState>No content planned this month.</EmptyState>;
   return (
     <div className="cc-stack">
       {days.map(({ date, items }) => (
         <section key={date} className="cc-stack cc-stack--tight" aria-labelledby={`agenda-${date}`}>
           <h2 id={`agenda-${date}`} className="cc-section-title">
             {formatDay(date, today)}
-            {date === today ? ', hari ini' : ''}
+            {date === today ? ', today' : ''}
           </h2>
           <ContentRows items={items} {...rows} />
         </section>

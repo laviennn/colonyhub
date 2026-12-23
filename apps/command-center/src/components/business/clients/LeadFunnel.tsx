@@ -3,7 +3,7 @@ import { EmptyState, formatPeriod, SOURCE_LABELS } from '../shared';
 
 type Row = { source: LeadSource; masuk: number; konsultasi: number; proposal: number; menang: number };
 
-const STEPS = { masuk: 'Masuk', konsultasi: 'Konsultasi', proposal: 'Proposal', menang: 'Menang' } as const;
+const STEPS = { masuk: 'Received', konsultasi: 'Consultation', proposal: 'Proposal', menang: 'Won' } as const;
 const STEP_KEYS = Object.keys(STEPS) as (keyof typeof STEPS)[];
 
 export function LeadFunnel({ from, to, rows }: { from: Period; to: Period; rows: Row[] }) {
@@ -12,20 +12,20 @@ export function LeadFunnel({ from, to, rows }: { from: Period; to: Period; rows:
     <section className="cc-card" aria-labelledby="lead-funnel">
       <div className="cc-card-head">
         <h2 id="lead-funnel" className="cc-card-title">
-          Sumber prospek
+          Lead sources
         </h2>
         <p className="cc-ss-muted">
-          Masuk dari {formatPeriod(from)} sampai {formatPeriod(to)}
+          Received from {formatPeriod(from)} to {formatPeriod(to)}
         </p>
       </div>
       {total('masuk') === 0 ? (
-        <EmptyState>Belum ada prospek yang masuk dalam tiga bulan ini.</EmptyState>
+        <EmptyState>No leads came in during these three months.</EmptyState>
       ) : (
         <>
           <table className="cc-table">
             <thead>
               <tr>
-                <th scope="col">Sumber</th>
+                <th scope="col">Source</th>
                 {STEP_KEYS.map((step) => (
                   <th key={step} scope="col">
                     {STEPS[step]}
@@ -45,7 +45,7 @@ export function LeadFunnel({ from, to, rows }: { from: Period; to: Period; rows:
             </tbody>
             <tfoot>
               <tr>
-                <th scope="row">Semua</th>
+                <th scope="row">All</th>
                 {STEP_KEYS.map((step) => (
                   <td key={step}>{total(step)}</td>
                 ))}
@@ -53,7 +53,7 @@ export function LeadFunnel({ from, to, rows }: { from: Period; to: Period; rows:
             </tfoot>
           </table>
           <p className="cc-ss-muted">
-            Prospek dihitung di setiap tahap yang pernah dicapai, juga bila akhirnya kalah.
+            A lead counts in every stage it has reached, even when it was lost in the end.
           </p>
         </>
       )}

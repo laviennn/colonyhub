@@ -97,18 +97,18 @@ export function ExpenseForm({
   });
   const form = useRecordForm<Values, SavedExpense>({
     fields: {
-      amount: { label: 'Nominal (Rp)' },
-      categoryKey: { label: 'Kategori', show: labelOf(categoryNames) },
-      spentOn: { label: 'Tanggal', show: formatDate },
-      description: { label: 'Keterangan' },
-      fund: { label: 'Dibayar dari', show: labelOf(FUND_LABELS) },
-      clientId: { label: 'Klien' },
-      projectId: { label: 'Proyek' },
-      teamMemberId: { label: 'Freelancer atau anggota tim', show: labelOf(Object.fromEntries(memberOptions)) },
-      vendor: { label: 'Dibayarkan kepada' },
-      proofFileId: { label: 'Berkas bukti', show: () => 'berkas lain' },
-      proofUrl: { label: 'Tautan bukti' },
-      reason: { label: 'Alasan perbaikan' },
+      amount: { label: 'Amount (Rp)' },
+      categoryKey: { label: 'Category', show: labelOf(categoryNames) },
+      spentOn: { label: 'Date', show: formatDate },
+      description: { label: 'Description' },
+      fund: { label: 'Paid from', show: labelOf(FUND_LABELS) },
+      clientId: { label: 'Client' },
+      projectId: { label: 'Project' },
+      teamMemberId: { label: 'Freelancer or team member', show: labelOf(Object.fromEntries(memberOptions)) },
+      vendor: { label: 'Paid to' },
+      proofFileId: { label: 'Proof file', show: () => 'other file' },
+      proofUrl: { label: 'Proof link' },
+      reason: { label: 'Reason for the correction' },
     },
     values: expense
       ? valuesOf(expense)
@@ -130,12 +130,12 @@ export function ExpenseForm({
     url: isLocked ? `${URL}/${expense?.id}` : URL,
     prepare: async (values) =>
       localRefusal({
-        ...(parseRupiah(values.amount) === null ? { amount: values.amount.trim() ? AMOUNT_HELP : 'Wajib diisi.' } : {}),
-        ...(values.categoryKey ? {} : { categoryKey: 'Pilih kategorinya.' }),
-        ...(values.spentOn ? {} : { spentOn: 'Wajib diisi.' }),
-        ...(values.description.trim() ? {} : { description: 'Wajib diisi.' }),
-        ...(values.fund === 'titipan' && !values.clientId ? { clientId: 'Pilih klien pemilik dana titipan ini.' } : {}),
-        ...(mode === 'replace' && !values.reason.trim() ? { reason: 'Wajib diisi.' } : {}),
+        ...(parseRupiah(values.amount) === null ? { amount: values.amount.trim() ? AMOUNT_HELP : 'Required.' } : {}),
+        ...(values.categoryKey ? {} : { categoryKey: 'Choose a category.' }),
+        ...(values.spentOn ? {} : { spentOn: 'Required.' }),
+        ...(values.description.trim() ? {} : { description: 'Required.' }),
+        ...(values.fund === 'titipan' && !values.clientId ? { clientId: 'Choose the client these funds belong to.' } : {}),
+        ...(mode === 'replace' && !values.reason.trim() ? { reason: 'Required.' } : {}),
       }),
     toBody,
     mutation:
@@ -161,22 +161,21 @@ export function ExpenseForm({
   return (
     <RecordFormView
       form={form}
-      label={mode === 'new' ? 'Catat pengeluaran' : mode === 'edit' ? 'Ubah pengeluaran' : 'Perbaiki pengeluaran'}
-      submitLabel={mode === 'replace' ? 'Simpan perbaikan' : 'Simpan pengeluaran'}
+      label={mode === 'new' ? 'Record expense' : mode === 'edit' ? 'Edit expense' : 'Correct expense'}
+      submitLabel={mode === 'replace' ? 'Save correction' : 'Save expense'}
       onCancel={onCancel}
     >
       {isLocked && expense ? (
         <p className="cc-ss-muted">
-          {formatRupiah(expense.amount)} pada {formatDate(expense.spentOn)}, {FUND_LABELS[expense.fund]}
-          {expense.clientName ? `, ${expense.clientName}` : ''}. Untuk mengubah nominal, tanggal, dana, klien, atau proyek,
-          pakai Perbaiki.
+          {formatRupiah(expense.amount)} on {formatDate(expense.spentOn)}, {FUND_LABELS[expense.fund]}
+          {expense.clientName ? `, ${expense.clientName}` : ''}. To change the amount, date, fund, client or project, use Correct.
         </p>
       ) : (
         <>
           {mode === 'replace' ? (
             <>
               <p className="cc-ss-muted">
-                Catatan lama dibatalkan dan tetap terlihat di filter Batal. Yang dihitung hanya penggantinya.
+                The old record is cancelled and stays visible under the Cancelled filter. Only the replacement counts.
               </p>
               <TextAreaField form={form} name="reason" rows={2} autoFocus />
             </>
@@ -184,18 +183,18 @@ export function ExpenseForm({
           <AmountField form={form} name="amount" autoFocus={mode === 'new'} />
         </>
       )}
-      <SelectField form={form} name="categoryKey" empty="Pilih kategori" options={categoryOptions} autoFocus={isLocked} />
+      <SelectField form={form} name="categoryKey" empty="Choose a category" options={categoryOptions} autoFocus={isLocked} />
       {isLocked ? null : <TextField form={form} name="spentOn" type="date" inputProps={{ max: today }} />}
       <TextField form={form} name="description" inputProps={{ maxLength: 500 }} />
       <div className="cc-stack cc-stack--tight">
         {hasProof && values.proofFileId === expense?.proofFileId ? (
           <a href={`/api/business/files/${values.proofFileId}`} target="_blank" rel="noreferrer" className="cc-text-link">
-            Lihat bukti yang tersimpan<span className="cc-sr"> (tab baru)</span>
+            View saved proof<span className="cc-sr"> (new tab)</span>
           </a>
         ) : null}
         <FileUpload
           purpose="pengeluaran"
-          label={hasProof && expense?.proofFileId ? 'Ganti foto atau berkas bukti' : 'Foto atau berkas bukti (opsional)'}
+          label={hasProof && expense?.proofFileId ? 'Replace photo or proof file' : 'Photo or proof file (optional)'}
           onUploaded={({ id }) => form.set('proofFileId', id)}
         />
         {issues.proofFileId ? <p className="cc-ss-error">{issues.proofFileId}</p> : null}
@@ -205,7 +204,7 @@ export function ExpenseForm({
         name="proofUrl"
         type="url"
         optional
-        hint="Jika buktinya ada di tempat lain. Diawali https://."
+        hint="If the proof is somewhere else. Starts with https://."
         inputProps={{ maxLength: 2048 }}
       />
       {isLocked ? null : (
@@ -214,7 +213,7 @@ export function ExpenseForm({
             form={form}
             name="fund"
             options={optionsOf(FUND_LABELS)}
-            hint="Budget klien (titipan) tidak dihitung sebagai pengeluaran colonyhub, tetapi mengurangi saldo titipan klien itu."
+            hint="Client funds (pass-through) do not count as a colonyhub expense, but they lower the funds balance of that client."
           />
           <FinanceClientPicker
             value={client}
@@ -229,12 +228,12 @@ export function ExpenseForm({
           />
           {work.error ? <RefusalAlert refusal={work.error} onRetry={work.reload} /> : null}
           {client ? (
-            <SelectField form={form} name="projectId" optional empty="Tanpa proyek" options={work.projects} />
+            <SelectField form={form} name="projectId" optional empty="No project" options={work.projects} />
           ) : null}
         </>
       )}
       {memberOptions.length > 0 ? (
-        <SelectField form={form} name="teamMemberId" optional empty="Tidak ada" options={memberOptions} />
+        <SelectField form={form} name="teamMemberId" optional empty="None" options={memberOptions} />
       ) : null}
       <TextField form={form} name="vendor" optional inputProps={{ maxLength: 160 }} />
     </RecordFormView>

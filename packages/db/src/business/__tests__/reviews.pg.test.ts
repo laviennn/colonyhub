@@ -146,9 +146,9 @@ describe.skipIf(!databaseUrl)('client links', () => {
     it('a request to revise or a rejection keeps the note and leaves the lead open', async () => {
       for (const [decision, status] of [['revisi', 'revisi'], ['tolak', 'ditolak']] as const) {
         const { rawToken, proposal, lead } = await addSent();
-        expect(await decide(rawToken, decision, { note: 'Harga <script>' })).toEqual(stored());
+        expect(await decide(rawToken, decision, { note: 'Price <script>' })).toEqual(stored());
         expect(await proposalNow(proposal.id)).toMatchObject({ status, decidedAt: expect.any(Date) });
-        expect((await decisionRows()).at(-1)).toMatchObject({ decision, note: 'Harga <script>' });
+        expect((await decisionRows()).at(-1)).toMatchObject({ decision, note: 'Price <script>' });
         expect(await getLead(lead.id)).toMatchObject({ stage: 'proposal', closedAt: null });
         expect((await getClient(lead.clientId))!.client.stage).toBe('prospek');
       }

@@ -1,4 +1,4 @@
-import { daysBetween, type IsoDate } from './common';
+import { daysBetween, plural, type IsoDate } from './common';
 import type { ReviewDecision, ReviewKind } from './reviews';
 
 /* What needs someone today. It is worked out from the records each time and never stored. */
@@ -21,9 +21,9 @@ export type AttentionKind = (typeof ATTENTION_KINDS)[number];
 export const ATTENTION_STATES = ['terlambat', 'hari_ini', 'mendatang'] as const;
 export type AttentionState = (typeof ATTENTION_STATES)[number];
 export const ATTENTION_STATE_LABELS: Record<AttentionState, string> = {
-  terlambat: 'Terlambat',
-  hari_ini: 'Hari ini',
-  mendatang: 'Mendatang',
+  terlambat: 'Overdue',
+  hari_ini: 'Today',
+  mendatang: 'Upcoming',
 };
 
 /** `Menu` is the MenuKey of packages/db, which this package cannot import. */
@@ -61,13 +61,13 @@ export function sortAttention<T extends Pick<AttentionItem, 'state' | 'dueOn'>>(
   return [...items].sort((a, b) => rank(a) - rank(b) || a.dueOn.localeCompare(b.dueOn));
 }
 
-/** Terlambat 2 hari, Hari ini, Besok or 3 hari lagi. */
+/** 2 days overdue, Today, Tomorrow or In 3 days. */
 export function dueText({ state, dueOn }: Pick<AttentionItem, 'state' | 'dueOn'>, today: IsoDate): string {
   const days = daysBetween(today, dueOn);
   // The scheduler can be late since earlier today.
-  if (state === 'terlambat') return days < 0 ? `Terlambat ${-days} hari` : 'Terlambat';
-  if (days === 0) return 'Hari ini';
-  return days === 1 ? 'Besok' : `${days} hari lagi`;
+  if (state === 'terlambat') return days < 0 ? `${plural(-days, 'day')} overdue` : 'Overdue';
+  if (days === 0) return 'Today';
+  return days === 1 ? 'Tomorrow' : `In ${days} days`;
 }
 
 const PRIVATE = [

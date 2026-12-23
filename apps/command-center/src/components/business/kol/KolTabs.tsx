@@ -1,11 +1,11 @@
 import Link from 'next/link';
 
 /** The tabs of /kol, by their value of `?bagian=`. */
-const KOL_TABS = { kreator: 'Kreator', kampanye: 'Kampanye' } as const;
+const KOL_TABS = { kreator: 'Creators', kampanye: 'Campaigns' } as const;
 
 export function KolTabs({ current }: { current: keyof typeof KOL_TABS }) {
   return (
-    <nav aria-label="Bagian KOL & Kreator" className="cc-filters">
+    <nav aria-label="KOL & Creators sections" className="cc-filters">
       {Object.entries(KOL_TABS).map(([tab, label]) => (
         <Link
           key={tab}

@@ -12,22 +12,22 @@ test('a month is planned, sent in one link, and answered item by item in two vis
   await open(page, calendarOf(client.id));
 
   // One is planned on the screen, the others were there already.
-  const form = await openPanel(page, page.getByRole('button', { name: '+ Konten' }), 'Tambah konten');
-  await form.getByLabel('Judul').fill('Proses produksi');
-  await form.getByLabel('Tanggal tayang').fill(todayJakarta());
+  const form = await openPanel(page, page.getByRole('button', { name: '+ Content' }), 'Add content');
+  await form.getByLabel('Title').fill('Proses produksi');
+  await form.getByLabel('Publish date').fill(todayJakarta());
   await form.getByLabel('Caption').fill('Dari biji sampai cangkir.');
-  await form.getByRole('button', { name: 'Simpan konten' }).click();
+  await form.getByRole('button', { name: 'Save content' }).click();
   await expectPanelClosed(page);
   await expect(page.locator('.cc-month').getByRole('button', { name: /Proses produksi/ })).toBeVisible();
   const promo = await data.addContent(client.id, { title: 'Promo akhir pekan' });
   const quiz = await data.addContent(client.id, { title: 'Kuis pelanggan' });
   await data.addContent(client.id, { title: 'Ide lama', status: 'ide', plannedOn: null });
   await open(page, calendarOf(client.id));
-  await expect(page.getByRole('region', { name: 'Belum dijadwalkan' }).getByText('Ide lama')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Not scheduled' }).getByText('Ide lama')).toBeVisible();
 
-  const dialog = await openPanel(page, page.getByRole('button', { name: 'Kirim 3 konten untuk disetujui' }), 'Kirim untuk disetujui');
+  const dialog = await openPanel(page, page.getByRole('button', { name: 'Send for approval (3)' }), 'Send for approval');
   await expect(dialog.getByRole('checkbox')).toHaveCount(3);
-  await dialog.getByRole('button', { name: 'Buat tautan untuk 3 konten' }).click();
+  await dialog.getByRole('button', { name: 'Create link (3)' }).click();
   const link = await dialog.locator('input[readonly], textarea[readonly]').first().inputValue();
   expect(link).toContain(`${WEB_URL}/review/`);
   await page.keyboard.press('Escape');
@@ -65,9 +65,9 @@ test('a month is planned, sent in one link, and answered item by item in two vis
   expect(await data.content(promo.id)).toMatchObject({ status: 'dikerjakan', clientNote: 'Ganti musiknya' });
   await open(page, calendarOf(client.id));
   const month = page.locator('.cc-month');
-  await expect(month.getByRole('button', { name: /Proses produksi/ })).toContainText('Disetujui');
-  await expect(month.getByRole('button', { name: /Kuis pelanggan/ })).toContainText('Perlu dikirim lagi');
-  const item = await openPanel(page, month.getByRole('button', { name: /Promo akhir pekan/ }), 'Konten');
+  await expect(month.getByRole('button', { name: /Proses produksi/ })).toContainText('Approved');
+  await expect(month.getByRole('button', { name: /Kuis pelanggan/ })).toContainText('Needs to be sent again');
+  const item = await openPanel(page, month.getByRole('button', { name: /Promo akhir pekan/ }), 'Content');
   await expect(item).toContainText('Ganti musiknya');
 });
 
@@ -99,13 +99,13 @@ test('what the client typed stays when the answer cannot be stored, and the rest
 
   // The studio is told as well, before and after it changes waiting content.
   await open(page, calendarOf(client.id));
-  const panel = await openPanel(page, page.locator('.cc-month').getByRole('button', { name: /Second post/ }), 'Konten');
-  await expect(panel).toContainText('Klien tidak bisa menjawab konten ini');
-  await panel.getByRole('button', { name: 'Ubah', exact: true }).click();
-  await expect(panel).toContainText('harus dikirim lagi ke klien');
-  await panel.getByLabel('Judul').fill('Second post, new');
-  await panel.getByRole('button', { name: 'Simpan konten' }).click();
-  await expect(noticeOf(page)).toContainText('kirim lagi ke klien');
+  const panel = await openPanel(page, page.locator('.cc-month').getByRole('button', { name: /Second post/ }), 'Content');
+  await expect(panel).toContainText('The client cannot answer this content');
+  await panel.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(panel).toContainText('must be sent to the client again');
+  await panel.getByLabel('Title').fill('Second post, new');
+  await panel.getByRole('button', { name: 'Save content' }).click();
+  await expect(noticeOf(page)).toContainText('send it to the client again');
 });
 
 test('going on without the client asks first, and a published item needs its link', async ({ page, data }) => {
@@ -113,15 +113,15 @@ test('going on without the client asks first, and a published item needs its lin
   const item = await data.addContent(client.id, { title: 'Tanpa persetujuan' });
   await open(page, calendarOf(client.id));
   const opener = page.locator('.cc-month').getByRole('button', { name: /Tanpa persetujuan/ });
-  let panel = await openPanel(page, opener, 'Konten');
-  await panel.getByRole('button', { name: 'Tandai dijadwalkan' }).click();
-  await expect(panel).toContainText('Klien belum menyetujui konten ini.');
-  await panel.getByRole('button', { name: 'Lanjut tanpa persetujuan' }).click();
+  let panel = await openPanel(page, opener, 'Content');
+  await panel.getByRole('button', { name: 'Mark as scheduled' }).click();
+  await expect(panel).toContainText('The client has not approved this content yet.');
+  await panel.getByRole('button', { name: 'Continue without approval' }).click();
   await expectPanelClosed(page);
-  panel = await openPanel(page, opener, 'Konten');
-  await panel.getByRole('button', { name: 'Tandai tayang' }).click();
-  await panel.getByLabel('Tautan konten yang tayang').fill('https://example.com/p/1');
-  await panel.getByRole('button', { name: 'Simpan', exact: true }).click();
+  panel = await openPanel(page, opener, 'Content');
+  await panel.getByRole('button', { name: 'Mark as published' }).click();
+  await panel.getByLabel('Link to the published content').fill('https://example.com/p/1');
+  await panel.getByRole('button', { name: 'Save', exact: true }).click();
   await expectPanelClosed(page);
   expect(await data.content(item.id)).toMatchObject({ status: 'tayang', publishedUrl: 'https://example.com/p/1' });
 });
@@ -129,7 +129,7 @@ test('going on without the client asks first, and a published item needs its lin
 test('every role gets its own part of the calendar', async ({ data, as, browser }) => {
   const client = await data.addClient();
   const item = await data.addContent(client.id);
-  const input = { clientId: client.id, channel: 'instagram', format: 'feed', title: 'Baru' };
+  const input = { clientId: client.id, channel: 'instagram', format: 'feed', title: 'New' };
   const list = '/api/business/content-items';
   const request = { operationId: crypto.randomUUID(), input: { clientId: client.id, itemIds: [item.id] } };
   const send = (role: Parameters<typeof as>[0]) =>
@@ -151,9 +151,9 @@ test('every role gets its own part of the calendar', async ({ data, as, browser 
   const context = await browser.newContext({ storageState: sessionOf('contentView') });
   const page = await context.newPage();
   await open(page, `${CC_URL}${calendarOf(client.id)}`);
-  await expect(page.getByRole('button', { name: /\+ Konten|untuk disetujui/ })).toHaveCount(0);
-  const panel = await openPanel(page, page.locator('.cc-month').getByRole('button', { name: new RegExp(item.title) }), 'Konten');
-  await expect(panel.getByRole('button', { name: /Ubah|Tandai|Batalkan/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /\+ Content|for approval/ })).toHaveCount(0);
+  const panel = await openPanel(page, page.locator('.cc-month').getByRole('button', { name: new RegExp(item.title) }), 'Content');
+  await expect(panel.getByRole('button', { name: /Edit|Mark|Cancel/ })).toHaveCount(0);
   await context.close();
 });
 
@@ -165,9 +165,9 @@ test.describe('On a phone', () => {
     await open(page, `${calendarOf(client.id)}&bulan=${periodOf(todayJakarta())}`);
     await expect(page.locator('.cc-month')).toBeHidden();
     await expect(page.getByRole('button', { name: 'Promo akhir pekan' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Daftar', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'List', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expectNoSidewaysScroll(page);
-    await page.getByRole('button', { name: 'Bulan', exact: true }).click();
+    await page.getByRole('button', { name: 'Month', exact: true }).click();
     await expect(page.locator('.cc-month')).toBeVisible();
     await expectNoSidewaysScroll(page);
   });

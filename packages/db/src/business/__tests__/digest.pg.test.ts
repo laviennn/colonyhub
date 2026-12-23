@@ -63,7 +63,7 @@ describe.skipIf(!databaseUrl)('morning digest', () => {
   });
 
   it('sends nothing when there is nothing to do', async () => {
-    const role = await createRole({ name: 'Proyek saja', permissions: { projects: { view: true } } });
+    const role = await createRole({ name: 'Project saja', permissions: { projects: { view: true } } });
     await user(state.actor.userId!, { roleId: role.id });
     expect(await run()).toEqual({ sent: 0, empty: 1, failed: 0 });
     expect(await run('08:20')).toEqual({ sent: 0, empty: 0, failed: 0 });

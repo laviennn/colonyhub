@@ -25,7 +25,7 @@ it('makes a preview link only for people who may view Insights', async () => {
     locale: 'en',
     slug: 'contoh-artikel',
     title: 'Contoh artikel',
-    dek: 'Ringkasan contoh.',
+    dek: 'Summary contoh.',
     status: 'draft',
     categorySlug: 'strategy',
     seriesKey: 'insights-default',

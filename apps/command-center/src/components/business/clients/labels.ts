@@ -9,47 +9,47 @@ import type {
 } from '@colonyhub/content/business';
 
 export const LEAD_STAGE_LABELS: Record<LeadStage, string> = {
-  baru: 'Baru',
-  dihubungi: 'Dihubungi',
-  konsultasi: 'Konsultasi',
+  baru: 'New',
+  dihubungi: 'Contacted',
+  konsultasi: 'Consultation',
   proposal: 'Proposal',
-  menang: 'Menang',
-  kalah: 'Kalah',
+  menang: 'Won',
+  kalah: 'Lost',
 };
 
 export const CLIENT_STAGE_LABELS: Record<ClientStage, string> = {
-  prospek: 'Prospek',
-  klien: 'Klien',
-  arsip: 'Arsip',
+  prospek: 'Lead',
+  klien: 'Client',
+  arsip: 'Archive',
 };
 
 export const CLIENT_KIND_LABELS: Record<ClientKind, string> = {
-  perusahaan: 'Perusahaan',
-  perorangan: 'Perorangan',
+  perusahaan: 'Company',
+  perorangan: 'Individual',
 };
 
 export const CHANNEL_LABELS: Record<LeadChannel, string> = {
   whatsapp: 'WhatsApp',
   email: 'Email',
-  telepon: 'Telepon',
-  pertemuan: 'Pertemuan',
-  lainnya: 'Lainnya',
+  telepon: 'Phone',
+  pertemuan: 'Meeting',
+  lainnya: 'Other',
 };
 
 export const RENEWAL_KIND_LABELS: Record<RenewalKind, string> = {
   domain: 'Domain',
   hosting: 'Hosting',
-  lisensi: 'Lisensi',
-  kontrak: 'Kontrak',
-  lainnya: 'Lainnya',
+  lisensi: 'Licence',
+  kontrak: 'Contract',
+  lainnya: 'Other',
 };
 
 export const RENEWAL_PAYER_LABELS: Record<RenewalPayer, string> = {
-  klien: 'Klien',
+  klien: 'Client',
   colonyhub: 'colonyhub',
 };
 
 export const RENEWAL_STATUS_LABELS: Record<RenewalStatus, string> = {
-  aktif: 'Aktif',
-  dihentikan: 'Dihentikan',
+  aktif: 'Active',
+  dihentikan: 'Stopped',
 };

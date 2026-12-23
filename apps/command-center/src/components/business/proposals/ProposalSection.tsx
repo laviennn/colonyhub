@@ -17,16 +17,16 @@ export function ProposalSection({
     <section className="cc-card cc-stack" aria-labelledby="client-proposals">
       <div className="cc-section-head">
         <h2 id="client-proposals" className="cc-card-title">
-          Proposal
+          Proposals
         </h2>
         {canCreate ? (
           <Link href={`/proposals/new?klien=${clientId}`} className="cc-btn cc-btn--ghost">
-            + Buat proposal
+            + New proposal
           </Link>
         ) : null}
       </div>
       {items.length === 0 ? (
-        <EmptyState>Belum ada proposal.</EmptyState>
+        <EmptyState>No proposals yet.</EmptyState>
       ) : (
         <ul className="cc-list">
           {items.map((item) => (

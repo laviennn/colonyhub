@@ -252,7 +252,7 @@ export async function anonymizeKol(id: string, actor: Actor, operationId: string
       await tx
         .update(kols)
         .set({
-          name: 'Kreator terhapus',
+          name: 'Deleted creator',
           platforms: [],
           city: null,
           email: null,
@@ -531,7 +531,7 @@ export async function savePlacement(
 }
 
 /** Without the name of the creator, so that anonymizing one leaves nothing behind in Finance. */
-const FEE_EXPENSE_DESCRIPTION = 'Honor KOL';
+const FEE_EXPENSE_DESCRIPTION = 'KOL fee';
 
 /**
  * Pays the whole fee: one expense and the status `dibayar`, together or not at all. The route asks for

@@ -18,7 +18,7 @@ const F1_YEAR = Number(today.slice(0, 4)) - 1;
 async function figures(page: Page) {
   await open(page, '/finance');
   const [income, expense, net, open_] = await Promise.all(
-    ['Pemasukan', 'Pengeluaran', 'Bersih', 'Belum dibayar'].map((name) => amountOf(page, name)),
+    ['Income', 'Expenses', 'Net', 'Unpaid'].map((name) => amountOf(page, name)),
   );
   return { income: income!, expense: expense!, net: net!, outstanding: open_! };
 }
@@ -30,26 +30,26 @@ test.beforeAll(async ({ database }) => {
 test('F1 on the screen: the cards, the comparison, the breakdowns and what is behind them', async ({ page, data }, info) => {
   await data.addF1(F1_YEAR);
   await open(page, `/finance?bulan=${F1_YEAR}-02`);
-  expect(await plain(card(page, 'Pemasukan'))).toMatch(/Rp12\.300\.000.*\+Rp2\.300\.000.*\+23,0% dari Jan/);
-  expect(await plain(card(page, 'Pengeluaran'))).toMatch(/Rp500\.000.*−Rp1\.500\.000.*−75,0% dari Jan/);
-  expect(await plain(card(page, 'Bersih'))).toMatch(/Rp11\.800\.000.*\+Rp3\.800\.000.*\+47,5% dari Jan.*masuk − keluar/);
-  expect(await plain(card(page, 'Belum dibayar'))).toMatch(
-    /Rp4\.000\.000.*−Rp4\.000\.000.*−50,0% dari Jan.*1 invoice, 1 terlambat/,
+  expect(await plain(card(page, 'Income'))).toMatch(/Rp12\.300\.000.*\+Rp2\.300\.000.*\+23.0% from Jan/);
+  expect(await plain(card(page, 'Expenses'))).toMatch(/Rp500\.000.*−Rp1\.500\.000.*−75.0% from Jan/);
+  expect(await plain(card(page, 'Net'))).toMatch(/Rp11\.800\.000.*\+Rp3\.800\.000.*\+47.5% from Jan.*in − out/);
+  expect(await plain(card(page, 'Unpaid'))).toMatch(
+    /Rp4\.000\.000.*−Rp4\.000\.000.*−50.0% from Jan.*1 invoice, 1 overdue/,
   );
-  await expect(page.getByRole('region', { name: 'Dana titipan' })).toContainText('Saldo Rp500.000');
+  await expect(page.getByRole('region', { name: 'Client funds' })).toContainText('Balance Rp500.000');
 
-  const parts = page.getByRole('region', { name: 'Rincian Pemasukan' });
+  const parts = page.getByRole('region', { name: 'Income breakdown' });
   await expect(parts.getByRole('row', { name: /Strategy/ })).toContainText('Rp9.800.000');
   await expect(parts.getByRole('row', { name: /Growth/ })).toContainText('Rp2.500.000');
   await expect(parts.getByRole('row').last()).toContainText('Rp12.300.000');
   await page.screenshot({ path: info.outputPath('f1.png'), fullPage: true });
 
   await parts.getByRole('row', { name: /Strategy/ }).getByRole('link').click();
-  const list = page.getByRole('region', { name: 'Invoice', exact: true });
+  const list = page.getByRole('region', { name: 'Invoices', exact: true });
   await expect(list.getByRole('listitem')).toHaveCount(1);
   await expect(list.getByRole('listitem')).toContainText('Rp9.800.000');
 
-  await button(page, 'Lihat sebagai tabel').click();
+  await button(page, 'Show as table').click();
   await expect(page.getByRole('row', { name: new RegExp(`Feb ${F1_YEAR}`) })).toContainText('Rp11.800.000');
 });
 
@@ -64,23 +64,23 @@ test('a milestone is billed, issued, paid in two parts with withheld tax, and th
   const { id } = billed.body.value;
 
   await open(page, `/finance/invoices/${id}?periksa=1`);
-  await expect(page.getByText('Periksa barisnya.')).toBeVisible();
+  await expect(page.getByText('Check the lines.')).toBeVisible();
   // An unsaved change is saved on the way to issuing.
-  await page.getByLabel('Uraian').fill('Desain website');
-  await button(page, 'Terbitkan…').click();
-  const issue = page.getByRole('dialog', { name: 'Terbitkan invoice' });
-  await button(issue, 'Terbitkan').click();
-  await expect(noticeOf(page)).toContainText('Invoice terbit.');
+  await page.getByLabel('Description').fill('Desain website');
+  await button(page, 'Issue…').click();
+  const issue = page.getByRole('dialog', { name: 'Issue invoice' });
+  await button(issue, 'Issue').click();
+  await expect(noticeOf(page)).toContainText('Invoice issued.');
   await expectPanelClosed(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^INV/);
   await expect(page.getByText('Desain website')).toBeVisible();
 
-  const first = await openPanel(page, button(page, 'Catat pembayaran'), 'Catat pembayaran');
-  await expect(first.getByLabel('Uang yang diterima (Rp)')).toHaveValue('10.000.000');
-  await first.getByLabel('Uang yang diterima (Rp)').fill('4.000.000');
-  await button(first, 'Simpan pembayaran').click();
+  const first = await openPanel(page, button(page, 'Record payment'), 'Record payment');
+  await expect(first.getByLabel('Money received (Rp)')).toHaveValue('10.000.000');
+  await first.getByLabel('Money received (Rp)').fill('4.000.000');
+  await button(first, 'Save payment').click();
   await expectPanelClosed(page);
-  await expect(page.locator('.cc-client-head .cc-badge')).toHaveText('Dibayar sebagian');
+  await expect(page.locator('.cc-client-head .cc-badge')).toHaveText('Partly paid');
   let now = await figures(page);
   expect(now).toEqual({
     income: before.income + 4_000_000,
@@ -90,14 +90,14 @@ test('a milestone is billed, issued, paid in two parts with withheld tax, and th
   });
 
   await open(page, `/finance/invoices/${id}`);
-  const last = await openPanel(page, button(page, 'Catat pembayaran'), 'Catat pembayaran');
-  await last.getByLabel('Ada pajak yang dipotong klien').check();
-  await last.getByLabel('Pajak yang dipotong (Rp)').fill('200.000');
-  await expect(last.getByLabel('Uang yang diterima (Rp)')).toHaveValue('5.800.000');
-  await expect(last.getByText('Diterima dan dipotong: Rp6.000.000')).toBeVisible();
-  await button(last, 'Simpan pembayaran').click();
+  const last = await openPanel(page, button(page, 'Record payment'), 'Record payment');
+  await last.getByLabel('The client withheld tax').check();
+  await last.getByLabel('Tax withheld (Rp)').fill('200.000');
+  await expect(last.getByLabel('Money received (Rp)')).toHaveValue('5.800.000');
+  await expect(last.getByText('Received and withheld: Rp6.000.000')).toBeVisible();
+  await button(last, 'Save payment').click();
   await expectPanelClosed(page);
-  await expect(page.locator('.cc-client-head .cc-badge')).toHaveText('Lunas');
+  await expect(page.locator('.cc-client-head .cc-badge')).toHaveText('Paid');
   now = await figures(page);
   expect(now).toEqual({
     income: before.income + 9_800_000,
@@ -126,52 +126,52 @@ test('the paper of an open invoice says what is left and where to pay, also afte
 test('an invoice is made by hand, and a wrong one is cancelled and copied', async ({ page, data }) => {
   const client = await data.addClient();
   await open(page, `/clients/${client.id}`);
-  await page.getByRole('link', { name: '+ Buat invoice' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Buat invoice');
+  await page.getByRole('link', { name: '+ New invoice' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('New invoice');
   await expect(page.getByText(client.name)).toBeVisible();
-  await button(page, 'Simpan draft').click();
-  await expect(page.getByText('Periksa lagi isian yang ditandai.')).toBeVisible();
-  await page.getByLabel('Uraian').fill('Desain logo');
+  await button(page, 'Save draft').click();
+  await expect(page.getByText('Check the marked fields again.')).toBeVisible();
+  await page.getByLabel('Description').fill('Desain logo');
   await page.getByLabel('Unit', { exact: true }).selectOption('creative');
-  await page.getByLabel('Harga satuan (Rp)').fill('1.500.000');
+  await page.getByLabel('Unit price (Rp)').fill('1.500.000');
   await expect(page.getByText('Total Rp1.500.000')).toBeVisible();
-  await button(page, 'Simpan draft').click();
+  await button(page, 'Save draft').click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Draft invoice');
 
-  const dialog = await openPanel(page, button(page, 'Batalkan draft'), 'Batalkan draft');
-  await button(dialog, 'Batalkan draft').click();
-  await expect(dialog.getByText('Wajib diisi.')).toBeVisible();
-  await dialog.getByLabel('Alasan').fill('Salah klien');
-  await button(dialog, 'Batalkan draft').click();
-  await expect(page.getByText('Alasan: Salah klien')).toBeVisible();
-  await button(page, 'Duplikat sebagai draft').click();
-  await expect(page.getByLabel('Uraian')).toHaveValue('Desain logo');
+  const dialog = await openPanel(page, button(page, 'Cancel draft'), 'Cancel draft');
+  await button(dialog, 'Cancel draft').click();
+  await expect(dialog.getByText('Required.')).toBeVisible();
+  await dialog.getByLabel('Reason').fill('Salah klien');
+  await button(dialog, 'Cancel draft').click();
+  await expect(page.getByText('Reason: Salah klien')).toBeVisible();
+  await button(page, 'Duplicate as draft').click();
+  await expect(page.getByLabel('Description')).toHaveValue('Desain logo');
 });
 
 test('an expense is recorded, corrected, and the old one points to its replacement', async ({ page }) => {
   const before = await figures(page);
   const name = uniqueName('Hosting');
-  await page.getByRole('navigation', { name: 'Daftar Finance' }).getByRole('link', { name: 'Pengeluaran' }).click();
-  const added = await openPanel(page, button(page, '+ Catat pengeluaran'), 'Catat pengeluaran');
-  await added.getByLabel('Nominal (Rp)').fill('250.000');
+  await page.getByRole('navigation', { name: 'Finance lists' }).getByRole('link', { name: 'Expenses' }).click();
+  const added = await openPanel(page, button(page, '+ Record expense'), 'Record expense');
+  await added.getByLabel('Amount (Rp)').fill('250.000');
   await expect(added.getByText('Rp250.000')).toBeVisible();
-  await added.getByLabel('Kategori').selectOption('tools');
-  await added.getByLabel('Keterangan').fill(name);
-  await button(added, 'Simpan pengeluaran').click();
+  await added.getByLabel('Category').selectOption('tools');
+  await added.getByLabel('Description').fill(name);
+  await button(added, 'Save expense').click();
   await expectPanelClosed(page);
-  await expect.poll(() => amountOf(page, 'Pengeluaran')).toBe(before.expense + 250_000);
+  await expect.poll(() => amountOf(page, 'Expenses')).toBe(before.expense + 250_000);
 
   const row = page.getByRole('listitem').filter({ hasText: name });
-  const fixed = await openPanel(page, row.getByRole('button', { name: /^Perbaiki/ }), 'Perbaiki pengeluaran');
-  await fixed.getByLabel('Alasan perbaikan').fill('Kurang satu nol');
-  await fixed.getByLabel('Nominal (Rp)').fill('2.500.000');
-  await button(fixed, 'Simpan perbaikan').click();
+  const fixed = await openPanel(page, row.getByRole('button', { name: /^Correct/ }), 'Correct expense');
+  await fixed.getByLabel('Reason for the correction').fill('Kurang satu nol');
+  await fixed.getByLabel('Amount (Rp)').fill('2.500.000');
+  await button(fixed, 'Save correction').click();
   await expectPanelClosed(page);
-  await expect.poll(() => amountOf(page, 'Pengeluaran')).toBe(before.expense + 2_500_000);
+  await expect.poll(() => amountOf(page, 'Expenses')).toBe(before.expense + 2_500_000);
 
   await page.getByLabel('Status', { exact: true }).selectOption('batal');
-  await expect(row).toContainText('Alasan: Kurang satu nol');
-  const next = await openPanel(page, row.getByRole('button', { name: /^Lihat penggantinya/ }), 'Catatan pengganti');
+  await expect(row).toContainText('Reason: Kurang satu nol');
+  const next = await openPanel(page, row.getByRole('button', { name: /^View replacement/ }), 'Replacement record');
   await expect(next).toContainText('Rp2.500.000');
 });
 
@@ -179,21 +179,21 @@ test('a retainer is made and activated', async ({ page, data }) => {
   const client = await data.addClient();
   const name = uniqueName('Kelola media sosial');
   await open(page, '/finance?daftar=retainer');
-  const panel = await openPanel(page, button(page, '+ Tambah retainer'), 'Tambah retainer');
-  await panel.getByLabel('Klien', { exact: true }).fill(client.name);
+  const panel = await openPanel(page, button(page, '+ Add retainer'), 'Add retainer');
+  await panel.getByLabel('Client', { exact: true }).fill(client.name);
   await button(panel, client.name).click();
-  await panel.getByLabel('Nama retainer').fill(name);
-  await panel.getByLabel('Uraian').fill('Konten bulanan');
+  await panel.getByLabel('Retainer name').fill(name);
+  await panel.getByLabel('Description').fill('Konten bulanan');
   await panel.getByLabel('Unit', { exact: true }).selectOption('social');
-  await panel.getByLabel('Harga satuan (Rp)').fill('3.000.000');
-  await button(panel, 'Simpan retainer').click();
+  await panel.getByLabel('Unit price (Rp)').fill('3.000.000');
+  await button(panel, 'Save retainer').click();
   await expectPanelClosed(page);
   const row = page.getByRole('listitem').filter({ hasText: name });
   await expect(row).toContainText('Rp3.000.000');
-  const dialog = await openPanel(page, row.getByRole('button', { name: /^Aktifkan/ }), 'Aktifkan retainer');
-  await button(dialog, 'Aktifkan').click();
+  const dialog = await openPanel(page, row.getByRole('button', { name: /^Activate/ }), 'Activate retainer');
+  await button(dialog, 'Activate').click();
   await expectPanelClosed(page);
-  await expect(row.locator('.cc-badge')).toHaveText('Aktif');
+  await expect(row.locator('.cc-badge')).toHaveText('Active');
 });
 
 test.describe('Who may do what', () => {
@@ -220,15 +220,15 @@ test.describe('Who may do what', () => {
       }
 
       await open(page, `/finance/invoices/${id}`);
-      await expect(button(page, 'Simpan draft')).toBeVisible();
-      await expect(button(page, 'Terbitkan…')).toHaveCount(0);
-      await expect(button(page, 'Batalkan draft')).toHaveCount(0);
+      await expect(button(page, 'Save draft')).toBeVisible();
+      await expect(button(page, 'Issue…')).toHaveCount(0);
+      await expect(button(page, 'Cancel draft')).toHaveCount(0);
       await open(page, `/finance/invoices/${issued.id}`);
-      await expect(button(page, 'Catat pembayaran')).toHaveCount(0);
-      await expect(page.getByRole('region', { name: 'Tindakan lain' })).toHaveCount(0);
+      await expect(button(page, 'Record payment')).toHaveCount(0);
+      await expect(page.getByRole('region', { name: 'Other actions' })).toHaveCount(0);
       await open(page, '/finance?daftar=pengeluaran');
-      await expect(button(page, '+ Catat pengeluaran')).toBeVisible();
-      await expect(page.getByRole('button', { name: /^(Perbaiki|Batalkan)/ })).toHaveCount(0);
+      await expect(button(page, '+ Record expense')).toBeVisible();
+      await expect(page.getByRole('button', { name: /^(Correct|Cancel)/ })).toHaveCount(0);
     });
   });
 
@@ -239,7 +239,7 @@ test.describe('Who may do what', () => {
       expect((await api.get('/api/business/finance/summary')).status).toBe(403);
       expect((await api.get(`/api/business/invoices/${invoice.id}`)).status).toBe(403);
       await open(page, `/clients/${invoice.clientId}`);
-      await expect(page.getByRole('heading', { name: 'Perpanjangan' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Renewals' })).toBeVisible();
       expect(await page.content()).not.toContain('7654321');
       await expect(page.getByRole('heading', { name: 'Invoice' })).toHaveCount(0);
 

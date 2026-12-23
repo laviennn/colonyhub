@@ -27,20 +27,20 @@ type Values = {
 };
 
 const FIELDS: Fields<Values> = {
-  clientName: { label: 'Nama' },
-  contact: { label: 'WhatsApp atau email' },
-  source: { label: 'Tahu colonyhub dari mana', show: labelOf(SOURCE_LABELS) },
-  units: { label: 'Unit yang diminati', show: labelOf(UNIT_LABELS) },
-  need: { label: 'Kebutuhan singkat' },
-  nextActionOn: { label: 'Tanggal tindak lanjut' },
+  clientName: { label: 'Name' },
+  contact: { label: 'WhatsApp or email' },
+  source: { label: 'How they found colonyhub', show: labelOf(SOURCE_LABELS) },
+  units: { label: 'Units of interest', show: labelOf(UNIT_LABELS) },
+  need: { label: 'What they need, in short' },
+  nextActionOn: { label: 'Follow-up date' },
 };
 
 type Match = { clientId: string; clientName: string; reason: 'email' | 'whatsapp' | 'nama' };
 
 const REASONS: Record<Match['reason'], string> = {
-  email: 'email sama',
-  whatsapp: 'nomor WhatsApp sama',
-  nama: 'nama mirip',
+  email: 'same email',
+  whatsapp: 'same WhatsApp number',
+  nama: 'similar name',
 };
 
 const TYPING_MS = 500;
@@ -101,7 +101,7 @@ export function QuickLeadForm({ onDone, onCancel }: { onDone: (notice: string) =
       if (chosen && (await isNewContact(chosen.clientId, contact))) {
         return setOffer({ client: chosen, name: clientName, contact });
       }
-      onDone(`Prospek ${chosen?.clientName ?? clientName} tersimpan.`);
+      onDone(`Lead ${chosen?.clientName ?? clientName} saved.`);
     },
   });
   const { matches, failed } = useMatches(form.values.contact, form.values.clientName);
@@ -112,44 +112,44 @@ export function QuickLeadForm({ onDone, onCancel }: { onDone: (notice: string) =
     return (
       <div className="cc-stack">
         <p role="status" className="cc-alert cc-alert--ok">
-          Prospek {client.clientName} tersimpan.
+          Lead {client.clientName} saved.
         </p>
         <p>
-          {isEmail ? 'Email' : 'Nomor'} ini belum ada di kontak {client.clientName}. Simpan juga sebagai kontak?
+          This {isEmail ? 'email address' : 'number'} is not in the contacts of {client.clientName} yet. Save it as a contact too?
         </p>
         <ContactForm
           clientId={client.clientId}
           draft={{ name, ...(isEmail ? { email: contact.trim() } : { whatsappDigits: contact.trim() }) }}
-          onSaved={() => onDone(`Prospek dan kontak baru ${client.clientName} tersimpan.`)}
-          onCancel={() => onDone(`Prospek ${client.clientName} tersimpan.`)}
-          cancelLabel="Lewati"
+          onSaved={() => onDone(`Lead and new contact ${client.clientName} saved.`)}
+          onCancel={() => onDone(`Lead ${client.clientName} saved.`)}
+          cancelLabel="Skip"
         />
       </div>
     );
   }
 
   return (
-    <RecordFormView form={form} label="Catat prospek" submitLabel="Simpan prospek" onCancel={onCancel}>
+    <RecordFormView form={form} label="Add lead" submitLabel="Save lead" onCancel={onCancel}>
       <TextField
         form={form}
         name="clientName"
         autoFocus
-        inputProps={{ maxLength: 160, placeholder: 'Nama orang atau perusahaan' }}
+        inputProps={{ maxLength: 160, placeholder: 'Name of person or company' }}
       />
       <TextField form={form} name="contact" inputProps={{ maxLength: 254, autoCapitalize: 'none', spellCheck: false }} />
       <div role="status" className="cc-matches">
         {chosen ? (
           <div className="cc-alert">
             <p>
-              Prospek ini akan ditambahkan ke <strong>{chosen.clientName}</strong>.
+              This lead will be added to <strong>{chosen.clientName}</strong>.
             </p>
             <button type="button" className="cc-btn cc-btn--ghost cc-btn--sm" onClick={() => setChosen(null)}>
-              Jadikan klien baru
+              Make it a new client
             </button>
           </div>
         ) : matches.length > 0 ? (
           <div className="cc-alert">
-            <p>Mungkin sudah tercatat. Anda tetap bisa menyimpannya sebagai prospek baru.</p>
+            <p>This may already be recorded. You can still save it as a new lead.</p>
             <ul>
               {matches.map((match) => (
                 <li key={match.clientId}>
@@ -157,19 +157,19 @@ export function QuickLeadForm({ onDone, onCancel }: { onDone: (notice: string) =
                     <strong>{match.clientName}</strong> ({REASONS[match.reason]})
                   </span>
                   <button type="button" className="cc-btn cc-btn--ghost cc-btn--sm" onClick={() => setChosen(match)}>
-                    Tambahkan ke klien ini<span className="cc-sr"> ({match.clientName})</span>
+                    Add to this client<span className="cc-sr"> ({match.clientName})</span>
                   </button>
                 </li>
               ))}
             </ul>
           </div>
         ) : failed ? (
-          <p className="cc-ss-muted">Belum bisa diperiksa apakah kontak ini sudah tercatat. Prospek tetap bisa disimpan.</p>
+          <p className="cc-ss-muted">It was not possible to check whether this contact is already recorded. You can still save the lead.</p>
         ) : null}
       </div>
       <ChoiceField form={form} name="source" options={optionsOf(SOURCE_LABELS)} />
       <ChoiceField form={form} name="units" optional options={optionsOf(UNIT_LABELS)} />
-      <TextField form={form} name="need" inputProps={{ maxLength: 200, placeholder: 'Contoh: website dan SEO' }} />
+      <TextField form={form} name="need" inputProps={{ maxLength: 200, placeholder: 'For example: website and SEO' }} />
       <TextField form={form} name="nextActionOn" type="date" />
     </RecordFormView>
   );

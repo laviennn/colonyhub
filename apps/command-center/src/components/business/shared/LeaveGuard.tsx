@@ -73,12 +73,12 @@ export function LeaveGuard({ when }: { when: boolean }) {
   }, [when, router]);
 
   return (
-    <SidePanel open={leave !== null} onClose={() => setLeave(null)} title="Perubahan belum disimpan" variant="dialog">
+    <SidePanel open={leave !== null} onClose={() => setLeave(null)} title="Changes not saved" variant="dialog">
       <div className="cc-form">
-        <p>Jika Anda meninggalkan halaman ini sekarang, perubahan yang belum disimpan akan hilang.</p>
+        <p>If you leave this page now, your unsaved changes are lost.</p>
         <div className="cc-actions cc-form-actions">
           <button type="button" className="cc-btn cc-btn--navy" data-autofocus onClick={() => setLeave(null)}>
-            Tetap di sini
+            Stay here
           </button>
           <button
             type="button"
@@ -89,7 +89,7 @@ export function LeaveGuard({ when }: { when: boolean }) {
               setLeave(null);
             }}
           >
-            Buang perubahan
+            Discard changes
           </button>
         </div>
       </div>

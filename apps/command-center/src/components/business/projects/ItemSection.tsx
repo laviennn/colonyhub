@@ -52,6 +52,7 @@ export function ItemSection<T extends Item>({
   const isNew = editing === 'new';
   const actions = { edit: setEditing, remove: setRemoving };
   const close = () => setEditing(null);
+  const named = noun.charAt(0).toUpperCase() + noun.slice(1);
   return (
     <section className="cc-card cc-stack" aria-labelledby={id}>
       <div className="cc-section-head">
@@ -60,7 +61,7 @@ export function ItemSection<T extends Item>({
         </h2>
         {canAdd ? (
           <button type="button" className="cc-btn cc-btn--ghost" onClick={() => setEditing('new')}>
-            + Tambah {noun}
+            + Add {noun}
           </button>
         ) : null}
       </div>
@@ -77,14 +78,14 @@ export function ItemSection<T extends Item>({
         </ul>
       )}
       <LimitNote reached={limitReached} count={items.length} />
-      <SidePanel open={editing !== null} onClose={close} title={`${isNew ? 'Tambah' : 'Ubah'} ${noun}`}>
+      <SidePanel open={editing !== null} onClose={close} title={`${isNew ? 'Add' : 'Edit'} ${noun}`}>
         {editing
           ? form({
               item: editing === 'new' ? undefined : editing,
               onCancel: close,
               onSaved: () => {
                 close();
-                notify(`${title} tersimpan.`);
+                notify(`${named} saved.`);
               },
             })
           : null}
@@ -92,8 +93,8 @@ export function ItemSection<T extends Item>({
       {removeUrl ? (
         <ConfirmDialog
           open={removing !== null}
-          title={`Hapus ${noun}`}
-          submitLabel={`Hapus ${noun}`}
+          title={`Delete ${noun}`}
+          submitLabel={`Delete ${noun}`}
           isDanger
           mutation={
             removing
@@ -103,11 +104,11 @@ export function ItemSection<T extends Item>({
           onClose={() => setRemoving(null)}
           onDone={() => {
             setRemoving(null);
-            notify(`${title} dihapus.`);
+            notify(`${named} deleted.`);
           }}
         >
           <p className="cc-anywhere">
-            <strong>{removing ? nameOf(removing) : ''}</strong> dihapus untuk selamanya.
+            <strong>{removing ? nameOf(removing) : ''}</strong> will be deleted for good.
           </p>
         </ConfirmDialog>
       ) : null}

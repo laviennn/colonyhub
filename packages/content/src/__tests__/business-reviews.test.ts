@@ -15,10 +15,10 @@ const refused = (value: unknown) =>
 
 describe('reviewSubmissionSchema', () => {
   it('cleans up the name and the note and keeps line breaks', () => {
-    const decisions = [answer({ decision: 'revisi', note: ' Baris satu\r\nBaris <b>dua</b> ' })];
+    const decisions = [answer({ decision: 'revisi', note: " Line satu\r\nLine <b>dua</b> " })];
     expect(reviewSubmissionSchema.parse(submission({ name: '  Budi   Contoh ', decisions }))).toEqual({
       name: 'Budi Contoh',
-      decisions: [{ itemRef: 'utama', decision: 'revisi', note: 'Baris satu\nBaris <b>dua</b>', payload: null }],
+      decisions: [{ itemRef: 'utama', decision: 'revisi', note: "Line satu\nLine <b>dua</b>", payload: null }],
     });
     expect(reviewSubmissionSchema.parse(submission({ decisions: [answer({ note: '  ' })] })).decisions[0]!.note).toBeNull();
   });

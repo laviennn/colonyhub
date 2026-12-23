@@ -18,10 +18,10 @@ type Panel = {
 /** What the panel asks before it drops something. */
 export type ClosingQuestion = { label: string; text: string; stay: string; leave: string };
 const UNSAVED: ClosingQuestion = {
-  label: 'Isian belum disimpan',
-  text: 'Isian ini belum disimpan. Tutup dan buang isiannya?',
-  stay: 'Lanjut mengisi',
-  leave: 'Buang isian',
+  label: 'Input not saved',
+  text: 'This input is not saved yet. Close and discard it?',
+  stay: 'Keep editing',
+  leave: 'Discard input',
 };
 
 const PanelContext = createContext<Panel | null>(null);
@@ -144,7 +144,7 @@ export function SidePanel({
 
   if (!isMounted) return null;
   return createPortal(
-    <div lang="id" className={`cc-panel cc-panel--${variant}${isShown ? ' is-open' : ''}`} inert={!isShown}>
+    <div className={`cc-panel cc-panel--${variant}${isShown ? ' is-open' : ''}`} inert={!isShown}>
       <div className="cc-panel-backdrop" onClick={() => requestClose()} />
       <div
         ref={panel}
@@ -160,7 +160,7 @@ export function SidePanel({
             {shown.current.title}
           </h2>
           <button type="button" className="cc-btn cc-btn--ghost" onClick={() => requestClose()}>
-            Tutup
+            Close
           </button>
         </div>
         {isAsking ? (
@@ -178,7 +178,7 @@ export function SidePanel({
         ) : null}
         {isWaiting ? (
           <p role="status" className="cc-panel-ask">
-            Tunggu sebentar, isian ini masih disimpan.
+            One moment, this input is still being saved.
           </p>
         ) : null}
         <div

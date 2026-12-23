@@ -74,7 +74,7 @@ export function createRecordForm<V extends FormValues>({
       try {
         await onSaved(answer.value, sent);
       } catch {
-        fail(refusal(SAVED_ONLY, 'Data sudah tersimpan, tetapi halaman ini gagal melanjutkan. Muat ulang halaman.'));
+        fail(refusal(SAVED_ONLY, 'The record is saved, but this page could not continue. Reload the page.'));
       }
       return;
     }

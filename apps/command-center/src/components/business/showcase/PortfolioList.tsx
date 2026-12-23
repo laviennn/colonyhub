@@ -45,27 +45,27 @@ export function PortfolioList({
   return (
     <>
       <div className="cc-page-head">
-        <h1>Portofolio</h1>
+        <h1>Portfolio</h1>
         {projects ? (
           <button type="button" className="cc-btn cc-btn--lime" onClick={() => setIsAdding(true)}>
-            + Tambah karya
+            + Add portfolio item
           </button>
         ) : null}
       </div>
       {tabs}
-      <div className="cc-toolbar" role="search" aria-label="Cari karya">
-        <SearchField label="Cari karya" placeholder="Cari judul atau klien" value={filters.q} onChange={(value) => setFilter('q', value)} />
+      <div className="cc-toolbar" role="search" aria-label="Search portfolio">
+        <SearchField label="Search portfolio" placeholder="Search title or client" value={filters.q} onChange={(value) => setFilter('q', value)} />
         <div className="cc-toolbar-filters">
           <FilterSelect
-            label="Status karya"
-            all="Semua status"
+            label="Portfolio status"
+            all="All statuses"
             options={WORK_STATUS_LABELS}
             value={filters.status}
             onChange={(value) => setFilter('status', value)}
           />
           <FilterSelect
-            label="Jenis karya"
-            all="Semua jenis"
+            label="Kind of work"
+            all="All kinds"
             options={WORK_KIND_LABELS}
             value={filters.kind}
             onChange={(value) => setFilter('kind', value)}
@@ -74,17 +74,17 @@ export function PortfolioList({
       </div>
       <div aria-busy={list.loading} className="cc-stack">
         <p role="status" className="cc-sr">
-          {list.loading ? 'Memuat…' : list.isFiltered ? `${items.length} karya cocok.` : ''}
+          {list.loading ? 'Loading…' : list.isFiltered ? `Portfolio items found: ${items.length}.` : ''}
         </p>
         {list.error ? (
           <RefusalAlert refusal={list.error} onRetry={list.reload} />
         ) : items.length === 0 ? (
           <EmptyState>
             {list.loading
-              ? 'Memuat…'
+              ? 'Loading…'
               : list.isFiltered
-                ? 'Tidak ada karya yang cocok.'
-                : 'Belum ada karya. Halaman Work di situs muncul setelah karya pertama terbit.'}
+                ? 'No portfolio items match.'
+                : 'No portfolio items yet. The Work page on the site appears after the first one is published.'}
           </EmptyState>
         ) : (
           <ul className="cc-list">
@@ -102,7 +102,7 @@ export function PortfolioList({
                   <p className="cc-list-meta">
                     <span className={`cc-badge ${WORK_STATUS_BADGES[status]}`}>{WORK_STATUS_LABELS[status]}</span>
                     <span>{WORK_KIND_LABELS[kind]}</span>
-                    {isEditable ? null : <span>Data lama, tidak bisa dibuka</span>}
+                    {isEditable ? null : <span>Old record, cannot be opened</span>}
                   </p>
                 </div>
               </li>
@@ -112,7 +112,7 @@ export function PortfolioList({
         {more}
         <LimitNote reached={list.limitReached} count={items.length} />
       </div>
-      <SidePanel open={isAdding && projects !== null} onClose={() => setIsAdding(false)} title="Tambah karya">
+      <SidePanel open={isAdding && projects !== null} onClose={() => setIsAdding(false)} title="Add portfolio item">
         <NewWork projects={projects ?? []} startWith={startWith} onCancel={() => setIsAdding(false)} />
       </SidePanel>
     </>
@@ -131,7 +131,7 @@ function NewWork({
   const router = useRouter();
   const free = projects.filter(({ portfolioId }) => portfolioId === null);
   const form = useRecordForm<{ kind: string; clientProjectId: string; title: string }, { id: string }>({
-    fields: { kind: { label: 'Jenis' }, clientProjectId: { label: 'Proyek klien' }, title: { label: 'Judul' } },
+    fields: { kind: { label: 'Type' }, clientProjectId: { label: 'Client project' }, title: { label: 'Title' } },
     values: { kind: 'client', clientProjectId: free.some(({ id }) => id === startWith) ? startWith! : '', title: '' },
     url: '/api/business/portfolio',
     toBody: ({ kind, clientProjectId, title }) => (kind === 'client' ? { kind, clientProjectId } : { kind, title }),
@@ -142,18 +142,18 @@ function NewWork({
     },
   });
   return (
-    <RecordFormView form={form} label="Tambah karya" submitLabel="Buat draft" onCancel={onCancel}>
+    <RecordFormView form={form} label="Add portfolio item" submitLabel="Create draft" onCancel={onCancel}>
       <ChoiceField form={form} name="kind" autoFocus options={optionsOf(WORK_KIND_LABELS)} />
       {form.values.kind === 'client' ? (
         <SelectField
           form={form}
           name="clientProjectId"
-          empty={free.length > 0 ? 'Pilih proyek' : 'Semua proyek sudah punya halaman'}
+          empty={free.length > 0 ? 'Choose a project' : 'Every project already has a page'}
           options={free.map(({ id, name, clientName }) => [id, `${name}, ${clientName}`] as const)}
-          hint="Tidak ada yang tampil di situs sebelum klien mengizinkan."
+          hint="Nothing is shown on the site before the client gives permission."
         />
       ) : (
-        <TextField form={form} name="title" inputProps={{ maxLength: 120 }} hint="Tampil di situs dengan label yang menyebut jenisnya." />
+        <TextField form={form} name="title" inputProps={{ maxLength: 120 }} hint="Shown on the site with a label that says what kind of work it is." />
       )}
     </RecordFormView>
   );

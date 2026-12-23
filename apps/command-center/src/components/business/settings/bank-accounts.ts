@@ -10,4 +10,4 @@ export const textToAccounts = (texts: readonly string[]): BankAccount[] =>
     return { bank, number, holder };
   });
 
-export const accountLabel = ({ bank, number, holder }: BankAccount) => `${bank} ${number}, atas nama ${holder}`;
+export const accountLabel = ({ bank, number, holder }: BankAccount) => `${bank} ${number}, account name ${holder}`;

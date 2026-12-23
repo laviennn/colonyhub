@@ -123,10 +123,10 @@ it('says in words what has changed', () => {
       { hasNewLanguage: true },
     ),
   ).toEqual([
-    'Cakupan: 5 baris ditambahkan, 4 baris bawaan dihapus.',
-    'Tidak termasuk: 1 baris ditambahkan, 2 baris bawaan dihapus.',
-    '1 baris cakupan yang Anda tulis tetap ada, walaupun unitnya tidak dipilih lagi. Pindahkan ke unit lain atau hapus.',
-    'Dihapus karena sekarang ditangani unit yang dipilih: “Toko online (ditangani Build Unit)”.',
-    'Teks bawaan mengikuti bahasa baru. Judul, ringkasan, harga, dan baris yang Anda tulis tetap seperti semula, jadi periksa bahasanya.',
+    'Scope: 5 rows added, 4 standard rows removed.',
+    'Not included: 1 row added, 2 standard rows removed.',
+    'Scope rows you wrote for a unit that is no longer chosen are kept: 1. Move them to another unit or delete them.',
+    'Removed because a chosen unit now covers it: “Toko online (ditangani Build Unit)”.',
+    'Standard texts follow the new language. The title, summary, prices and rows you wrote stay as they were, so check their language.',
   ]);
 });

@@ -50,11 +50,11 @@ export function DeliverableList({
     <>
       <ItemSection
         id="project-deliverables"
-        title="Deliverable"
+        title="Deliverables"
         noun="deliverable"
         items={deliverables.items}
         limitReached={deliverables.limitReached}
-        empty="Belum ada deliverable."
+        empty="No deliverables yet."
         canAdd={access.create}
         removeUrl={(item) => `${itemUrl(project.id, 'deliverables', item.id)}/remove`}
         nameOf={({ title }) => title}
@@ -72,23 +72,23 @@ export function DeliverableList({
                 <div className="cc-list-meta">
                   <DeliverableStatusBadge status={item.status} />
                   <span>{UNIT_LABELS[item.unit]}</span>
-                  <span>{item.assigneeName ?? 'Belum ada yang mengerjakan'}</span>
+                  <span>{item.assigneeName ?? 'Nobody is working on it yet'}</span>
                   {needsNewAssignee(item.assigneeStatus, item.status) ? (
-                    <span className="cc-due--late">perlu dipindahkan</span>
+                    <span className="cc-due--late">needs to be reassigned</span>
                   ) : null}
                   {item.status === 'selesai' ? null : <Due date={item.dueOn} today={today} />}
                 </div>
                 {item.linkUrl ? (
                   <a href={item.linkUrl} target="_blank" rel="noreferrer" className="cc-text-link">
-                    Buka hasil<span className="cc-sr"> {item.title} (tab baru)</span>
+                    Open result<span className="cc-sr"> {item.title} (new tab)</span>
                   </a>
                 ) : access.publish && item.status === 'dikerjakan' ? (
-                  <p className="cc-ss-muted">Isi tautan hasilnya untuk meminta persetujuan klien.</p>
+                  <p className="cc-ss-muted">Add the link to the result to ask for client approval.</p>
                 ) : null}
                 {item.clientNote ? (
                   <div className="cc-answer">
                     <p>
-                      <strong>Permintaan revisi klien</strong>
+                      <strong>Changes the client asked for</strong>
                     </p>
                     <p className="cc-multiline">{item.clientNote}</p>
                   </div>
@@ -98,28 +98,28 @@ export function DeliverableList({
               <div className="cc-actions">
                 {access.publish && canBeRequested(item) ? (
                   <button type="button" className="cc-btn cc-btn--navy" onClick={() => onRequest(item)}>
-                    Minta persetujuan<span className="cc-sr"> {item.title}</span>
+                    Ask for approval<span className="cc-sr"> {item.title}</span>
                   </button>
                 ) : null}
                 {access.publish && link && item.status === 'review' ? (
                   <button type="button" className="cc-btn cc-btn--ghost" onClick={() => onReissue(link.id)}>
-                    Buat tautan baru<span className="cc-sr"> {item.title}</span>
+                    Create new link<span className="cc-sr"> {item.title}</span>
                   </button>
                 ) : null}
                 {access.publish && link && (link.state === 'aktif' || link.state === 'diputuskan') ? (
                   <button type="button" className="cc-btn cc-btn--ghost" onClick={() => setClosing(link)}>
-                    {link.state === 'aktif' ? 'Cabut tautan' : 'Tutup tautan'}
+                    {link.state === 'aktif' ? 'Revoke link' : 'Close link'}
                     <span className="cc-sr"> {item.title}</span>
                   </button>
                 ) : null}
                 {access.edit ? (
                   <button type="button" className="cc-btn cc-btn--ghost" onClick={() => edit(item)}>
-                    Ubah<span className="cc-sr"> {item.title}</span>
+                    Edit<span className="cc-sr"> {item.title}</span>
                   </button>
                 ) : null}
                 {access.delete && isRemovable ? (
                   <button type="button" className="cc-btn cc-btn--ghost" onClick={() => remove(item)}>
-                    Hapus<span className="cc-sr"> {item.title}</span>
+                    Delete<span className="cc-sr"> {item.title}</span>
                   </button>
                 ) : null}
               </div>
@@ -129,8 +129,8 @@ export function DeliverableList({
       </ItemSection>
       <ConfirmDialog
         open={closing !== null}
-        title={isAnswered ? 'Tutup tautan' : 'Cabut tautan'}
-        submitLabel={isAnswered ? 'Tutup tautan' : 'Cabut tautan'}
+        title={isAnswered ? 'Close link' : 'Revoke link'}
+        submitLabel={isAnswered ? 'Close link' : 'Revoke link'}
         isDanger
         mutation={{
           method: 'POST',
@@ -140,13 +140,13 @@ export function DeliverableList({
         onClose={() => setClosing(null)}
         onDone={() => {
           setClosing(null);
-          notify(isAnswered ? 'Tautan ditutup. Jawaban klien tetap tercatat.' : 'Tautan dicabut.');
+          notify(isAnswered ? 'Link closed. The answer of the client is kept.' : 'Link revoked.');
         }}
       >
         <p>
           {isAnswered
-            ? 'Klien tidak bisa membuka halaman ini lagi, dan tautannya tidak bisa dibuat ulang. Jawabannya tetap tercatat.'
-            : 'Klien tidak bisa membuka atau menjawab hasil ini lagi, sampai Anda membuat tautan baru.'}
+            ? 'The client can no longer open this page, and the link cannot be made again. The answer is kept.'
+            : 'The client can no longer open or answer this result until you create a new link.'}
         </p>
       </ConfirmDialog>
     </>
@@ -158,13 +158,13 @@ function LinkFacts({ link }: { link: DeliverableLinkView }) {
     <div className="cc-stack cc-stack--tight">
       <p className="cc-list-meta">
         <span>{LINK_STATE_LABELS[link.state]}</span>
-        <span>{link.firstOpenedAt ? `Dibuka klien ${formatMoment(link.firstOpenedAt)}` : 'Belum dibuka klien'}</span>
-        {link.state === 'aktif' ? <span>Bisa dijawab sampai {formatMoment(link.expiresAt)}</span> : null}
+        <span>{link.firstOpenedAt ? `Opened by client ${formatMoment(link.firstOpenedAt)}` : 'Not opened by client yet'}</span>
+        {link.state === 'aktif' ? <span>Can be answered until {formatMoment(link.expiresAt)}</span> : null}
       </p>
       {link.decisions.map((answer) => (
         <p key={answer.decidedAt} className="cc-list-meta">
           <span>
-            {DECISION_LABELS[answer.decision]} oleh {answer.decidedByName}
+            {DECISION_LABELS[answer.decision]} by {answer.decidedByName}
           </span>
           <span>{formatMoment(answer.decidedAt)}</span>
         </p>
@@ -202,12 +202,12 @@ function DeliverableForm({
   const people = assigneeOptions(assignees, item?.assigneeId ?? null);
   const form = useRecordForm<Values, unknown>({
     fields: {
-      title: { label: 'Nama deliverable' },
+      title: { label: 'Deliverable name' },
       unit: { label: 'Unit', show: labelOf(UNIT_LABELS) },
       status: { label: 'Status', show: labelOf(DELIVERABLE_STATUS_LABELS) },
-      assigneeId: { label: 'Dikerjakan oleh', show: labelOf(Object.fromEntries(people)) },
-      dueOn: { label: 'Tenggat', show: formatDate },
-      linkUrl: { label: 'Tautan hasil' },
+      assigneeId: { label: 'Assigned to', show: labelOf(Object.fromEntries(people)) },
+      dueOn: { label: 'Due', show: formatDate },
+      linkUrl: { label: 'Link to result' },
     },
     values: item
       ? valuesOf(item)
@@ -221,13 +221,13 @@ function DeliverableForm({
   return (
     <RecordFormView
       form={form}
-      label={item ? 'Ubah deliverable' : 'Tambah deliverable'}
-      submitLabel="Simpan deliverable"
+      label={item ? 'Edit deliverable' : 'Add deliverable'}
+      submitLabel="Save deliverable"
       onCancel={onCancel}
     >
       {isWaiting ? (
         <p className="cc-alert">
-          Hasil ini sedang menunggu jawaban klien. Mengubah nama, status, atau tautan hasilnya menutup tautan klien.
+          This result is waiting for an answer from the client. Changing the name, status or result link closes the link of the client.
         </p>
       ) : null}
       <TextField form={form} name="title" autoFocus inputProps={{ maxLength: 500 }} />
@@ -241,9 +241,9 @@ function DeliverableForm({
         form={form}
         name="assigneeId"
         optional
-        empty="Belum ada"
+        empty="None yet"
         options={people}
-        hint="Angkanya deliverable yang sedang dikerjakan. Yang penuh tetap bisa dipilih."
+        hint="The number is how many deliverables are in progress. You can still choose someone who is full."
       />
       <TextField form={form} name="dueOn" type="date" optional />
       <TextField
@@ -251,7 +251,7 @@ function DeliverableForm({
         name="linkUrl"
         type="url"
         optional
-        hint="Yang dibuka klien saat diminta menyetujui. Diawali https://."
+        hint="What the client opens when asked to approve. Starts with https://."
         inputProps={{ maxLength: 2000 }}
       />
     </RecordFormView>

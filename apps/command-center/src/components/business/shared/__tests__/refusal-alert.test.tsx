@@ -11,5 +11,5 @@ it.each([
 ])('%s offers to load the page again: %s', (code, offersReload) => {
   const html = renderToStaticMarkup(<RefusalAlert refusal={refusal(code, 'Pesan')} />);
   expect(html).toContain('Pesan');
-  expect(html.includes('Muat ulang halaman')).toBe(offersReload);
+  expect(html.includes('Reload page')).toBe(offersReload);
 });

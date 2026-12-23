@@ -131,8 +131,8 @@ export function normalizeHandle(platform: string, input: string): string {
 const issue = (context: z.RefinementCtx, path: (string | number)[], message: string) =>
   context.addIssue({ code: z.ZodIssueCode.custom, path, message });
 
-const DATE_REQUIRED = 'Isi tanggal rencana tayangnya dulu.';
-const URL_REQUIRED = 'Isi tautan konten yang sudah tayang.';
+const DATE_REQUIRED = 'Enter the planned publish date first.';
+const URL_REQUIRED = 'Enter the link to the published content.';
 
 export const contentItemInputSchema = z
   .object({
@@ -147,7 +147,7 @@ export const contentItemInputSchema = z
     /** A form may send back what is stored. Changing it is `moveContentItem`. */
     status: z.enum(CONTENT_STATUSES).optional(),
     plannedOn: clearable(isoDateSchema),
-    plannedTime: clearable(z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Isi jam seperti 09:30, dari 00:00 sampai 23:59.')),
+    plannedTime: clearable(z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Enter a time such as 09:30, from 00:00 to 23:59.')),
     publishedUrl: clearable(httpsUrlSchema),
     assigneeId: clearable(idSchema),
   })
@@ -173,9 +173,9 @@ export const contentReviewRequestSchema = z
     clientId: idSchema,
     itemIds: z
       .array(idSchema)
-      .min(1, 'Pilih paling sedikit satu konten.')
-      .max(MAX_CONTENT_PER_LINK, `Paling banyak ${MAX_CONTENT_PER_LINK} konten dalam satu tautan.`)
-      .refine((ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length, 'Konten yang sama dipilih dua kali.'),
+      .min(1, 'Choose at least one item.')
+      .max(MAX_CONTENT_PER_LINK, `At most ${MAX_CONTENT_PER_LINK} items in one link.`)
+      .refine((ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length, 'The same content is chosen twice.'),
   })
   .strict();
 export type ContentReviewRequest = z.output<typeof contentReviewRequestSchema>;
@@ -191,9 +191,9 @@ const platformAccountSchema = z
   .strict()
   .transform((account) => ({ ...account, handle: normalizeHandle(account.platform, account.handle) }))
   .superRefine(({ handle, followers, followersAsOf }, context) => {
-    if (!/^[\p{L}\p{N}._-]{1,100}$/u.test(handle)) issue(context, ['handle'], 'Isi nama akun atau tautan profilnya.');
+    if (!/^[\p{L}\p{N}._-]{1,100}$/u.test(handle)) issue(context, ['handle'], 'Enter the account name or the profile link.');
     if (followers !== null && followersAsOf === null) {
-      issue(context, ['followersAsOf'], 'Isi tanggal jumlah pengikut ini dicatat.');
+      issue(context, ['followersAsOf'], 'Enter the date this follower count was recorded.');
     }
   });
 export type PlatformAccount = z.output<typeof platformAccountSchema>;
@@ -212,7 +212,7 @@ export const kolInputSchema = z
       .superRefine((accounts, context) => {
         const seen = new Set<string>();
         accounts.forEach(({ platform, handle }, index) => {
-          if (seen.has(`${platform}:${handle}`)) issue(context, [index, 'handle'], 'Akun ini sudah ada di daftar.');
+          if (seen.has(`${platform}:${handle}`)) issue(context, [index, 'handle'], 'This account is already in the list.');
           seen.add(`${platform}:${handle}`);
         });
       }),
@@ -286,34 +286,34 @@ export type PlacementPayment = z.output<typeof placementPaymentSchema>;
 
 /** What to tell the person whose change was refused, for every code. */
 export const SOCIAL_MESSAGES = {
-  client_fixed: 'Klien tidak bisa diganti setelah disimpan. Buat yang baru untuk klien lain.',
-  project_not_found: 'Proyek ini tidak ada pada klien yang dipilih.',
-  content_cancelled: 'Konten ini sudah dibatalkan, jadi tidak bisa diubah.',
-  content_move_unavailable: 'Status konten ini tidak bisa langsung dipindahkan ke sana.',
-  move_separately: 'Ubah status konten lewat tombol status, bukan lewat formulir ini.',
-  cancel_separately: 'Batalkan konten lewat tombol Batalkan.',
-  review_needs_request: 'Status Menunggu klien terisi sendiri saat konten dikirim ke klien untuk disetujui.',
-  needs_confirm: 'Klien belum menyetujui konten ini. Konfirmasi untuk melanjutkan tanpa persetujuan klien.',
+  client_fixed: 'The client cannot be changed after saving. Create a new one for another client.',
+  project_not_found: 'This project does not belong to the chosen client.',
+  content_cancelled: 'This content is cancelled, so it cannot be changed.',
+  content_move_unavailable: 'This content cannot move straight to that status.',
+  move_separately: 'Change the content status with the status buttons, not with this form.',
+  cancel_separately: 'Cancel content with the Cancel button.',
+  review_needs_request: 'The Waiting for client status is set automatically when content is sent to the client for approval.',
+  needs_confirm: 'The client has not approved this content yet. Confirm to continue without client approval.',
   planned_date_required: DATE_REQUIRED,
   published_url_required: URL_REQUIRED,
-  content_not_found: 'Ada konten yang tidak ditemukan. Muat ulang halaman, lalu pilih lagi.',
-  mixed_clients: 'Satu tautan hanya untuk konten milik satu klien.',
-  content_not_ready: 'Hanya konten yang sedang dikerjakan atau menunggu klien yang bisa dikirim untuk disetujui.',
-  content_not_waiting: 'Tidak ada lagi konten di tautan ini yang menunggu jawaban klien. Kirim lagi untuk membuat tautan.',
-  kol_anonymized: 'Data kreator ini sudah dihapus, jadi tidak bisa diubah lagi.',
-  kol_not_found: 'Kreator ini tidak ada. Pilih yang lain.',
-  kol_archived: 'Kreator ini diarsipkan. Pilih yang masih aktif.',
-  kol_fixed: 'Kreator hanya bisa diganti selama kerja samanya masih ditawarkan.',
-  archive_separately: 'Arsipkan kreator lewat tombol Arsipkan, bukan lewat formulir ini.',
-  kol_has_active_work: 'Kreator ini masih punya kerja sama yang belum selesai atau honor yang belum dibayar.',
-  ends_before_start: 'Kampanye tidak boleh berakhir sebelum mulai.',
-  campaign_closed: 'Kampanye ini sudah selesai atau dibatalkan, jadi tidak bisa menerima kerja sama baru.',
-  campaign_has_payments: 'Sumber dana dan proyek tidak bisa diganti, karena sudah ada honor yang dibayar.',
-  placement_move_unavailable: 'Status kerja sama ini tidak bisa langsung dipindahkan ke sana.',
-  placement_paid: 'Honor ini sudah dibayar. Batalkan dulu pengeluarannya di Finance untuk mengubahnya.',
-  pay_separately: 'Bayar honor lewat tombol Bayar honor, supaya pengeluarannya ikut tercatat.',
-  fee_required: 'Isi honornya dulu. Tanpa honor, kerja sama hanya bisa berstatus ditawarkan.',
-  nothing_to_pay: 'Honor kerja sama ini Rp0, jadi tidak ada yang perlu dibayar.',
-  linked_to_kol: 'Pengeluaran ini membayar honor KOL. Batalkan pengeluarannya, lalu bayar honornya lagi dari kampanye.',
+  content_not_found: 'Some content was not found. Reload the page, then choose again.',
+  mixed_clients: 'One link can only hold content of one client.',
+  content_not_ready: 'Only content that is in progress or waiting for the client can be sent for approval.',
+  content_not_waiting: 'Nothing in this link is waiting for an answer from the client anymore. Send it again to create a link.',
+  kol_anonymized: 'The data of this creator has been deleted, so it can no longer be changed.',
+  kol_not_found: 'This creator does not exist. Choose another one.',
+  kol_archived: 'This creator is archived. Choose someone who is active.',
+  kol_fixed: 'The creator can only be changed while the collaboration is still an offer.',
+  archive_separately: 'Archive a creator with the Archive button, not with this form.',
+  kol_has_active_work: 'This creator still has an unfinished collaboration or an unpaid fee.',
+  ends_before_start: 'A campaign cannot end before it starts.',
+  campaign_closed: 'This campaign is finished or cancelled, so it cannot take new collaborations.',
+  campaign_has_payments: 'The fund and project cannot be changed, because a fee has already been paid.',
+  placement_move_unavailable: 'This collaboration cannot move straight to that status.',
+  placement_paid: 'This fee has been paid. Cancel its expense in Finance first to change it.',
+  pay_separately: 'Pay the fee with the Pay fee button, so that the expense is recorded too.',
+  fee_required: 'Enter the fee first. Without a fee, a collaboration can only be an offer.',
+  nothing_to_pay: 'The fee of this collaboration is Rp0, so there is nothing to pay.',
+  linked_to_kol: 'This expense pays a KOL fee. Cancel the expense, then pay the fee again from the campaign.',
 } as const;
 export type SocialRefusalCode = keyof typeof SOCIAL_MESSAGES;

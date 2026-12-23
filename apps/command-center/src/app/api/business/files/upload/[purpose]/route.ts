@@ -24,7 +24,7 @@ export const POST = businessRoute({
       return refuse(
         415,
         'unsupported_file',
-        `Isi berkas ini bukan ${isPublic ? 'JPG, PNG, atau WebP' : 'JPG, PNG, WebP, atau PDF'}.`,
+        `This file is not a ${isPublic ? 'JPG, PNG or WebP' : 'JPG, PNG, WebP or PDF'}.`,
       );
     }
 

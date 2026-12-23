@@ -7,7 +7,7 @@ import { BusinessScreen } from '@/components/business/shared';
 import { businessPage } from '@/lib/business-page';
 import { getPublicWebUrl } from '@/lib/revalidate-web';
 
-export const metadata: Metadata = { title: 'Kalender Konten | colonyhub' };
+export const metadata: Metadata = { title: 'Content Calendar | colonyhub' };
 
 type Param = string | string[] | undefined;
 type Props = { searchParams: Promise<{ bulan?: Param; klien?: Param; status?: Param }> };

@@ -9,13 +9,13 @@ import { breakdownHref, financeHref, type FinanceParams } from './params';
 /** One figure of the month in parts. Every part opens the records behind it. */
 export function BreakdownTable({ rows, total, params }: { rows: BreakdownRow[]; total: number; params: FinanceParams }) {
   const { rincian, bulan } = params;
-  const figure = rincian === 'kategori' ? 'Pengeluaran' : 'Pemasukan';
+  const figure = rincian === 'kategori' ? 'Expenses' : 'Income';
   return (
     <section className="cc-card cc-stack" aria-labelledby="finance-breakdown">
       <h2 id="finance-breakdown" className="cc-card-title">
-        Rincian {figure}
+        {figure} breakdown
       </h2>
-      <nav aria-label="Rincian menurut" className="cc-filters">
+      <nav aria-label="Break down by" className="cc-filters">
         {BREAKDOWNS.map((by) => (
           <Link
             key={by}
@@ -30,15 +30,15 @@ export function BreakdownTable({ rows, total, params }: { rows: BreakdownRow[]; 
       </nav>
       {rows.length === 0 ? (
         <EmptyState>
-          Belum ada {figure.toLowerCase()} di {formatPeriod(bulan)}.
+          No {figure.toLowerCase()} in {formatPeriod(bulan)}.
         </EmptyState>
       ) : (
         <table className="cc-table">
           <thead>
             <tr>
               <th scope="col">{BREAKDOWN_LABELS[rincian]}</th>
-              <th scope="col">Jumlah</th>
-              <th scope="col">Bagian</th>
+              <th scope="col">Amount</th>
+              <th scope="col">Share</th>
             </tr>
           </thead>
           <tbody>

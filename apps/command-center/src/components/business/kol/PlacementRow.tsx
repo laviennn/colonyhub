@@ -26,22 +26,22 @@ export function PlacementRow({
         <p className="cc-list-meta">
           <PlacementBadge status={status} />
           {access.money ? <span>{feeText(agreedFee)}</span> : null}
-          {dueOn ? <span>Tayang paling lambat {formatDate(dueOn)}</span> : null}
+          {dueOn ? <span>Publish by {formatDate(dueOn)}</span> : null}
           {postUrl ? (
             <a href={postUrl} target="_blank" rel="noreferrer" className="cc-text-link">
-              Lihat konten<span className="cc-sr"> {kolName} (tab baru)</span>
+              View content<span className="cc-sr"> {kolName} (new tab)</span>
             </a>
           ) : null}
         </p>
         {results.length > 0 ? (
-          <ul className="cc-results" aria-label={`Hasil ${kolName}`}>
+          <ul className="cc-results" aria-label={`Results of ${kolName}`}>
             {results.map(({ metric, value, source, recordedOn }, index) => (
               <li key={index}>
                 <strong>
                   {metric}: {value}
                 </strong>
                 <span>
-                  {source}, dicatat {formatDate(recordedOn)}
+                  {source}, recorded {formatDate(recordedOn)}
                 </span>
               </li>
             ))}
@@ -51,12 +51,12 @@ export function PlacementRow({
       <div className="cc-actions">
         {access.pay && status === 'tayang' && agreedFee ? (
           <button type="button" className="cc-btn cc-btn--navy" onClick={onPay}>
-            Bayar honor{ofWhom}
+            Pay fee{ofWhom}
           </button>
         ) : null}
         {access.edit ? (
           <button type="button" className="cc-btn cc-btn--ghost" onClick={onEdit}>
-            {status === 'tayang' || status === 'dibayar' ? 'Ubah atau isi hasil' : 'Ubah'}
+            {status === 'tayang' || status === 'dibayar' ? 'Edit or add results' : 'Edit'}
             {ofWhom}
           </button>
         ) : null}

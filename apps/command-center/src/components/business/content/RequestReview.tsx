@@ -31,17 +31,17 @@ export function RequestReview({
   const count = chosen.length;
   const problem =
     count === 0
-      ? 'Pilih paling sedikit satu konten.'
+      ? 'Choose at least one item.'
       : count > MAX_CONTENT_PER_LINK
-        ? `Paling banyak ${MAX_CONTENT_PER_LINK} konten dalam satu tautan.`
+        ? `At most ${MAX_CONTENT_PER_LINK} items in one link.`
         : null;
 
   return (
     <div className="cc-card cc-section-head">
       <p>
         {unsent.length > 0
-          ? `${unsent.length} konten ${client.name} belum dikirim ke klien.`
-          : 'Tidak ada konten di daftar ini yang perlu dikirim ke klien.'}
+          ? `Items of ${client.name} not sent to the client yet: ${unsent.length}.`
+          : 'Nothing in this list needs to be sent to the client.'}
       </p>
       {sendable.length > 0 ? (
         <button
@@ -52,23 +52,23 @@ export function RequestReview({
             setIsOpen(true);
           }}
         >
-          {unsent.length > 0 ? `Kirim ${unsent.length} konten untuk disetujui` : 'Kirim ulang untuk disetujui'}
+          {unsent.length > 0 ? `Send for approval (${unsent.length})` : 'Send again for approval'}
         </button>
       ) : null}
       <ReviewLinkDialog
         target={isOpen ? { chosenContent: () => ({ clientId: client.id, itemIds: chosen }) } : null}
         subject="content"
-        title="Kirim untuk disetujui"
-        submitLabel={problem ? 'Buat tautan' : `Buat tautan untuk ${count} konten`}
+        title="Send for approval"
+        submitLabel={problem ? 'Create link' : `Create link (${count})`}
         canSubmit={problem === null}
         webUrl={webUrl}
         locale={client.locale}
         whatsappDigits={client.whatsappDigits}
         onClose={() => setIsOpen(false)}
       >
-        <p>Klien membuka satu tautan, lalu menyetujui atau meminta revisi per konten. Tautan berlaku 14 hari.</p>
+        <p>The client opens one link, then approves each item or asks for changes. The link is valid for 14 days.</p>
         <Choices
-          legend="Konten yang dikirim"
+          legend="Content to send"
           layout="list"
           options={sendable.map((item) => [item.id, describe(item, today)] as const)}
           value={chosen}
@@ -87,8 +87,8 @@ export function RequestReview({
 const describe = (item: ContentItem, today: string) =>
   [
     item.title,
-    item.plannedOn ? formatDay(item.plannedOn, today) : 'belum dijadwalkan',
-    item.needsResend ? RESEND.toLowerCase() : item.status === 'menunggu_klien' && 'sudah dikirim',
+    item.plannedOn ? formatDay(item.plannedOn, today) : 'not scheduled',
+    item.needsResend ? RESEND.toLowerCase() : item.status === 'menunggu_klien' && 'already sent',
   ]
     .filter(Boolean)
     .join(' · ');

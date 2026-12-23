@@ -1,12 +1,12 @@
-import { formatRupiah } from '@colonyhub/content/business';
+import { plural, formatRupiah } from '@colonyhub/content/business';
 import type { Money, Part } from './draft-form';
 
 type Sums = Omit<Money, 'unreadable'> & { unreadable?: number };
 
 /** What of the one-time total is not in an installment yet, in words. */
 export function leftText({ left }: Pick<Money, 'left'>): string {
-  if (left === 0) return 'Rp0, sudah pas';
-  return left > 0 ? formatRupiah(left) : `Kelebihan ${formatRupiah(-left)}`;
+  if (left === 0) return 'Rp0, adds up';
+  return left > 0 ? formatRupiah(left) : `${formatRupiah(-left)} too much`;
 }
 
 /** The totals of a proposal, exact at any moment while someone types. */
@@ -18,15 +18,15 @@ export function TotalsCard({ money }: { money: Sums }) {
         Total
       </h2>
       <dl>
-        <Total term="Sekali bayar" part={once} />
-        <Total term="Per bulan" part={monthly} />
+        <Total term="One-time" part={once} />
+        <Total term="Per month" part={monthly} />
         <div>
-          <dt>Sisa termin</dt>
+          <dt>Installments left</dt>
           <dd className={money.left === 0 ? undefined : 'cc-totals-open'}>{leftText(money)}</dd>
         </div>
       </dl>
       {unreadable > 0 ? (
-        <p className="cc-ss-error">{unreadable} nominal tidak terbaca, jadi belum ikut dihitung.</p>
+        <p className="cc-ss-error">{plural(unreadable, 'amount')} cannot be read and not counted yet.</p>
       ) : null}
     </section>
   );
@@ -38,7 +38,7 @@ function Total({ term, part: { total, passthrough } }: { term: string; part: Par
       <dt>{term}</dt>
       <dd>
         <strong>{formatRupiah(total)}</strong>
-        {passthrough > 0 ? <span>termasuk titipan {formatRupiah(passthrough)}</span> : null}
+        {passthrough > 0 ? <span>including pass-through {formatRupiah(passthrough)}</span> : null}
       </dd>
     </div>
   );

@@ -4,7 +4,7 @@ import { UNIT_SLUGS } from './common';
 /* The fields the business schemas are made of. */
 
 /** The id of a record that someone picked. */
-export const idSchema = z.string().uuid('Data yang dipilih tidak valid.');
+export const idSchema = z.string().uuid('The chosen record is not valid.');
 
 export const emailSchema = z.string().trim().toLowerCase().max(254).email();
 
@@ -29,8 +29,8 @@ function withoutWidthless(text: string): string {
 function textWithout(refused: RegExp, max: number) {
   return z
     .string()
-    .max(max, `Paling panjang ${max.toLocaleString('id-ID')} karakter.`)
-    .refine((text) => !refused.test(text), 'Teks memuat karakter yang tidak terlihat atau rusak. Ketik ulang teksnya.');
+    .max(max, `At most ${max.toLocaleString('en-US')} characters.`)
+    .refine((text) => !refused.test(text), 'The text contains invisible or broken characters. Type it again.');
 }
 
 /**
@@ -51,7 +51,7 @@ export function paragraph(max: number) {
     .pipe(textWithout(UNSTORABLE, max));
 }
 
-const REQUIRED = 'Wajib diisi.';
+const REQUIRED = 'Required.';
 export const requiredLine = (max: number) => line(max).refine((text) => text !== '', REQUIRED);
 export const requiredParagraph = (max: number) => paragraph(max).refine((text) => text !== '', REQUIRED);
 
@@ -69,4 +69,4 @@ export function clearable<T extends z.ZodType<string, z.ZodTypeDef, string>>(sch
 
 export const unitsSchema = z
   .array(z.enum(UNIT_SLUGS))
-  .refine((units) => new Set(units).size === units.length, 'Unit tidak boleh berulang.');
+  .refine((units) => new Set(units).size === units.length, 'Units must not repeat.');

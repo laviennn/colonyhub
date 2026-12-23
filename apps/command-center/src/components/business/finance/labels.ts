@@ -10,42 +10,42 @@ import type {
 
 export const INVOICE_STATE_LABELS: Record<InvoiceState, string> = {
   draft: 'Draft',
-  belum_dibayar: 'Belum dibayar',
-  sebagian: 'Dibayar sebagian',
-  terlambat: 'Terlambat',
-  lunas: 'Lunas',
-  ditutup: 'Ditutup',
-  batal: 'Dibatalkan',
+  belum_dibayar: 'Unpaid',
+  sebagian: 'Partly paid',
+  terlambat: 'Overdue',
+  lunas: 'Paid',
+  ditutup: 'Closed',
+  batal: 'Cancelled',
 };
 
 export const INVOICE_KIND_LABELS: Record<InvoiceKind, string> = {
-  dp: 'DP',
-  termin: 'Termin',
-  pelunasan: 'Pelunasan',
+  dp: 'Down payment',
+  termin: 'Installment',
+  pelunasan: 'Final payment',
   retainer: 'Retainer',
-  lainnya: 'Lainnya',
+  lainnya: 'Other',
 };
 
-export const LINE_KIND_LABELS: Record<LineKind, string> = { jasa: 'Jasa', titipan: 'Budget klien (titipan)' };
+export const LINE_KIND_LABELS: Record<LineKind, string> = { jasa: 'Service', titipan: 'Client funds (pass-through)' };
 
 export const FUND_LABELS: Record<ExpenseFund, string> = {
-  bisnis: 'Uang colonyhub',
-  titipan: 'Budget klien (titipan)',
+  bisnis: 'colonyhub money',
+  titipan: 'Client funds (pass-through)',
 };
 
-export const METHOD_LABELS: Record<PaymentMethod, string> = { transfer: 'Transfer', tunai: 'Tunai', lainnya: 'Lainnya' };
+export const METHOD_LABELS: Record<PaymentMethod, string> = { transfer: 'Transfer', tunai: 'Cash', lainnya: 'Other' };
 
 export const RETAINER_STATUS_LABELS: Record<RetainerStatus, string> = {
-  menunggu: 'Menunggu diaktifkan',
-  aktif: 'Aktif',
-  jeda: 'Dijeda',
-  selesai: 'Selesai',
+  menunggu: 'Waiting for activation',
+  aktif: 'Active',
+  jeda: 'Paused',
+  selesai: 'Finished',
 };
 
 export const BREAKDOWN_LABELS: Record<Breakdown, string> = {
   unit: 'Unit',
-  klien: 'Klien',
+  klien: 'Client',
   model: 'Model',
-  asal: 'Asal',
-  kategori: 'Kategori',
+  asal: 'Source',
+  kategori: 'Category',
 };

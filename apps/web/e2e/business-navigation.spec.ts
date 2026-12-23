@@ -23,7 +23,7 @@ test.describe('Navigation with the business suite switched on', () => {
     const sidebar = page.locator('.cc-sidebar');
     const menu = sidebar.locator('.cc-nav');
     await expect(menu.getByRole('link')).toHaveCount(15);
-    await expect(menu.getByRole('group', { name: 'Bisnis' }).getByRole('link')).toHaveCount(6);
+    await expect(menu.getByRole('group', { name: 'Business' }).getByRole('link')).toHaveCount(6);
     await expect(sidebar.getByRole('button', { name: 'Sign out' })).toBeInViewport({ ratio: 1 });
 
     const changelog = menu.getByRole('link', { name: 'Changelog' });
@@ -41,7 +41,7 @@ test.describe('Navigation with the business suite switched on', () => {
 
     // The next page brings a new sidebar, which must not jump back to the top.
     await menu.getByRole('link', { name: 'KOL' }).click();
-    await expect(page.getByRole('heading', { name: 'Butuh database' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Database needed' })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'KOL' })).toHaveAttribute('aria-current', 'page');
     await expect(changelog).toBeInViewport({ ratio: 1 });
 
@@ -49,13 +49,13 @@ test.describe('Navigation with the business suite switched on', () => {
     await expect(menu.getByRole('link', { name: 'Settings', exact: true })).toBeInViewport({ ratio: 1 });
   });
 
-  test('375px: Lainnya opens a sheet that keeps the focus and gives it back', async ({ page }) => {
+  test('375px: More opens a sheet that keeps the focus and gives it back', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await open(page, 'admin');
     const tabbar = page.locator('.cc-mobile-tabbar');
-    await expect(tabbar.locator('.cc-tab-item')).toHaveText(['Overview', 'Klien', 'Proyek', 'Finance', 'Lainnya']);
-    const moreButton = tabbar.getByRole('button', { name: 'Lainnya' });
-    const sheet = page.getByRole('dialog', { name: 'Menu lainnya' });
+    await expect(tabbar.locator('.cc-tab-item')).toHaveText(['Overview', 'Clients', 'Projects', 'Finance', 'More']);
+    const moreButton = tabbar.getByRole('button', { name: 'More' });
+    const sheet = page.getByRole('dialog', { name: 'More menu' });
     await expect(sheet).toBeHidden();
 
     await moreButton.focus();
@@ -74,7 +74,7 @@ test.describe('Navigation with the business suite switched on', () => {
     await expect(moreButton).toBeFocused();
 
     await moreButton.click();
-    await sheet.getByRole('button', { name: 'Tutup' }).click();
+    await sheet.getByRole('button', { name: 'Close' }).click();
     await expect(sheet).toBeHidden();
     await expect(moreButton).toBeFocused();
 
@@ -94,7 +94,7 @@ test.describe('Navigation with the business suite switched on', () => {
   test('the page is usable again when the window grows while the sheet is open', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await open(page, 'admin');
-    await page.getByRole('button', { name: 'Lainnya' }).click();
+    await page.getByRole('button', { name: 'More' }).click();
     await expect(page.locator('main')).toHaveAttribute('inert');
     await page.setViewportSize({ width: 1280, height: 720 });
     await expect(page.locator('main')).not.toHaveAttribute('inert');
@@ -108,9 +108,9 @@ test.describe('Navigation with the business suite switched on', () => {
     await open(page, 'admin');
     const moving = () =>
       page.locator('.cc-sheet').evaluate((sheet) => sheet.getAnimations({ subtree: true }).length);
-    await page.getByRole('button', { name: 'Lainnya' }).click();
+    await page.getByRole('button', { name: 'More' }).click();
     expect(await moving()).toBe(0);
-    await expect(page.getByRole('dialog', { name: 'Menu lainnya' })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('dialog', { name: 'More menu' })).toBeInViewport({ ratio: 1 });
     await page.keyboard.press('Escape');
     expect(await moving()).toBe(0);
   });
@@ -121,6 +121,6 @@ test.describe('Navigation with the business suite switched on', () => {
     await expect(page.locator('.cc-tab-item')).toHaveText(['Overview', 'Insights']);
     await expect(page.locator('.cc-sheet')).toHaveCount(0);
     await page.goto(`${server.url}/finance`);
-    await expect(page.getByRole('heading', { name: 'Akses ditolak' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Access denied' })).toBeVisible();
   });
 });

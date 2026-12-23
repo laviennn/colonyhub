@@ -26,7 +26,7 @@ export function ConfirmDialog(props: Props) {
   );
 }
 
-function Confirm({ submitLabel, cancelLabel = 'Batal', isDanger, children, onClose, onDone, mutation }: Props) {
+function Confirm({ submitLabel, cancelLabel = 'Cancel', isDanger, children, onClose, onDone, mutation }: Props) {
   const { busy, send } = useMutation();
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const submit = async () => {
@@ -47,7 +47,7 @@ function Confirm({ submitLabel, cancelLabel = 'Batal', isDanger, children, onClo
           aria-disabled={busy}
           onClick={submit}
         >
-          {busy ? 'Sebentar…' : submitLabel}
+          {busy ? 'One moment…' : submitLabel}
         </button>
         <button
           type="button"

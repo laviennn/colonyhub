@@ -18,7 +18,7 @@ type Props = {
 /** Pays the whole fee: it records the expense in Finance at the same time. */
 export function PayPlacementDialog({ placement, ...props }: Props) {
   return (
-    <SidePanel open={placement !== null} onClose={props.onClose} title="Bayar honor" variant="dialog">
+    <SidePanel open={placement !== null} onClose={props.onClose} title="Pay fee" variant="dialog">
       {placement ? <PayForm key={placement.id} placement={placement} {...props} /> : null}
     </SidePanel>
   );
@@ -44,20 +44,20 @@ function PayForm({ placement, fund, today, onClose, onDone }: Props & { placemen
   };
 
   return (
-    <form className="cc-form" aria-label="Bayar honor" noValidate onSubmit={submit}>
+    <form className="cc-form" aria-label="Pay fee" noValidate onSubmit={submit}>
       <p>
-        Honor <strong className="cc-anywhere">{placement.kolName}</strong>:{' '}
+        Fee <strong className="cc-anywhere">{placement.kolName}</strong>:{' '}
         <strong>{formatRupiah(placement.agreedFee ?? 0)}</strong>
       </p>
       <p className="cc-ss-muted">
         {fund === 'titipan'
-          ? 'Dicatat di Finance dari dana titipan klien, jadi tidak mengurangi net income.'
-          : 'Dicatat di Finance sebagai pengeluaran colonyhub.'}{' '}
-        Tombol ini hanya mencatat. Transfernya Anda lakukan sendiri.
+          ? 'Recorded in Finance from client funds, so it does not lower net income.'
+          : 'Recorded in Finance as a colonyhub expense.'}{' '}
+        This button only records it. You make the transfer yourself.
       </p>
       {refusal && !issue ? <RefusalAlert refusal={refusal} /> : null}
       <div className="cc-field">
-        <label htmlFor={id}>Tanggal dibayar</label>
+        <label htmlFor={id}>Date paid</label>
         <input
           id={id}
           type="date"
@@ -76,13 +76,13 @@ function PayForm({ placement, fund, today, onClose, onDone }: Props & { placemen
           </p>
         ) : null}
       </div>
-      <FileUpload purpose="honor-kol" label="Bukti transfer (opsional)" onUploaded={(file) => setProofFileId(file.id)} />
+      <FileUpload purpose="honor-kol" label="Proof of transfer (optional)" onUploaded={(file) => setProofFileId(file.id)} />
       <div className="cc-actions cc-form-actions">
         <button type="submit" className="cc-btn cc-btn--navy" aria-disabled={busy}>
-          {busy ? 'Menyimpan…' : 'Catat pembayaran'}
+          {busy ? 'Saving…' : 'Record payment'}
         </button>
         <button type="button" className="cc-btn cc-btn--ghost" aria-disabled={busy} onClick={() => (busy ? undefined : onClose())}>
-          Batal
+          Cancel
         </button>
       </div>
     </form>

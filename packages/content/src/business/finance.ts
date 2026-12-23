@@ -34,6 +34,16 @@ export type MoneyStatus = (typeof MONEY_STATUSES)[number];
 export const EXPENSE_FUNDS = ['bisnis', 'titipan'] as const;
 export type ExpenseFund = (typeof EXPENSE_FUNDS)[number];
 
+/** The categories that came with the database have Indonesian labels there. */
+const CATEGORY_LABELS: Record<string, string> = {
+  operasional: 'Operations',
+  iklan: 'Ads & promotion',
+  'pajak-admin': 'Taxes & administration',
+  pengembalian: 'Client refunds',
+  lainnya: 'Other',
+};
+export const expenseCategoryLabel = ({ key, label }: { key: string; label: string }): string => CATEGORY_LABELS[key] ?? label;
+
 export const RETAINER_STATUSES = ['menunggu', 'aktif', 'jeda', 'selesai'] as const;
 export type RetainerStatus = (typeof RETAINER_STATUSES)[number];
 
@@ -61,21 +71,21 @@ export const invoiceLineSchema = z
     kind: z.enum(LINE_KINDS),
     unit: z.enum(UNIT_SLUGS).nullable(),
     description: requiredLine(600),
-    quantity: z.number().int('Jumlah harus bilangan bulat.').min(1, 'Jumlah paling sedikit 1.').max(100_000, 'Jumlah paling besar 100.000.'),
+    quantity: z.number().int('The quantity must be a whole number.').min(1, 'The quantity must be at least 1.').max(100_000, 'The quantity can be at most 100,000.'),
     unitPrice: rupiahSchema,
     discount: rupiahSchema,
   })
   .strict()
   .superRefine((row, context) => {
     const report = (path: string, message: string) => context.addIssue({ code: z.ZodIssueCode.custom, path: [path], message });
-    if (row.kind === 'jasa' && row.unit === null) report('unit', 'Pilih unit untuk baris jasa ini.');
+    if (row.kind === 'jasa' && row.unit === null) report('unit', 'Choose a unit for this service line.');
     const amount = lineAmount(row);
-    if (amount < 0) report('discount', 'Potongan tidak boleh melebihi harga baris ini.');
-    if (!rupiahSchema.safeParse(Math.max(amount, 0)).success) report('unitPrice', 'Nominal baris paling besar Rp1.000.000.000.000.');
+    if (amount < 0) report('discount', 'The discount cannot be more than the price of this line.');
+    if (!rupiahSchema.safeParse(Math.max(amount, 0)).success) report('unitPrice', 'A line can be at most Rp1.000.000.000.000.');
   });
 export type InvoiceLineInput = z.output<typeof invoiceLineSchema>;
 
-const linesSchema = z.array(invoiceLineSchema).max(100, 'Paling banyak 100 baris.');
+const linesSchema = z.array(invoiceLineSchema).max(100, 'At most 100 lines.');
 
 /** `lines` is always the whole list. The client of a stored draft cannot change. */
 export const invoiceDraftSchema = z
@@ -115,7 +125,7 @@ export const paymentInputSchema = z
   .strict()
   .superRefine(({ cashAmount, withheldAmount }, context) => {
     if (cashAmount + withheldAmount > 0) return;
-    context.addIssue({ code: z.ZodIssueCode.custom, path: ['cashAmount'], message: 'Isi nominal di atas Rp0.' });
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ['cashAmount'], message: 'Enter an amount above Rp0.' });
   });
 export type PaymentInput = z.output<typeof paymentInputSchema>;
 
@@ -123,9 +133,9 @@ export type PaymentInput = z.output<typeof paymentInputSchema>;
 export const expenseInputSchema = z
   .object({
     spentOn: isoDateSchema,
-    categoryKey: z.string().regex(/^[a-z][a-z-]{0,39}$/, 'Kategori tidak valid.'),
+    categoryKey: z.string().regex(/^[a-z][a-z-]{0,39}$/, 'The category is not valid.'),
     description: requiredLine(500),
-    amount: rupiahSchema.refine((amount) => amount > 0, 'Isi nominal di atas Rp0.'),
+    amount: rupiahSchema.refine((amount) => amount > 0, 'Enter an amount above Rp0.'),
     fund: z.enum(EXPENSE_FUNDS),
     clientId: clearable(idSchema),
     projectId: clearable(idSchema),
@@ -145,9 +155,9 @@ export const retainerInputSchema = z
     leadId: clearable(idSchema),
     name: requiredLine(200),
     model: z.enum(['seed', 'grow', 'scale']).nullable().optional(),
-    lines: linesSchema.min(1, 'Isi paling sedikit satu baris.'),
-    issueDay: z.number().int().min(1, 'Isi tanggal dari 1 sampai 31.').max(31, 'Isi tanggal dari 1 sampai 31.'),
-    dueInDays: z.number().int().min(0, 'Isi angka dari 0 sampai 365.').max(365, 'Isi angka dari 0 sampai 365.').optional(),
+    lines: linesSchema.min(1, 'Enter at least one line.'),
+    issueDay: z.number().int().min(1, 'Enter a day from 1 to 31.').max(31, 'Enter a day from 1 to 31.'),
+    dueInDays: z.number().int().min(0, 'Enter a number from 0 to 365.').max(365, 'Enter a number from 0 to 365.').optional(),
     startsOn: clearable(isoDateSchema),
     endsOn: clearable(isoDateSchema),
   })
@@ -239,41 +249,41 @@ export const FINANCE_UNIT_LABELS: Record<UnitSlug, string> = {
 
 /** What to tell the person whose change was refused, for every code. */
 export const FINANCE_MESSAGES = {
-  project_not_found: 'Proyek ini tidak ada pada klien yang dipilih.',
-  lead_not_found: 'Prospek ini tidak ada pada klien yang dipilih.',
-  client_fixed: 'Klien tidak bisa diganti. Batalkan data ini, lalu buat yang baru.',
-  source_fixed: 'Proyek dan prospek draft ini mengikuti milestone atau retainernya, jadi tidak bisa diganti.',
-  invoice_locked: 'Invoice yang sudah terbit atau dibatalkan tidak bisa diubah.',
-  invoice_not_issued: 'Invoice ini belum terbit atau sudah dibatalkan.',
-  invoice_void: 'Invoice ini sudah dibatalkan.',
-  invoice_not_void: 'Hanya invoice yang dibatalkan yang bisa diduplikat.',
-  has_payments: 'Invoice ini masih punya pembayaran. Batalkan dulu pembayarannya.',
-  profile_incomplete: 'Lengkapi profil bisnis dan isi paling sedikit satu rekening di Settings sebelum menerbitkan invoice.',
-  total_zero: 'Total invoice masih Rp0. Isi harga paling sedikit satu baris.',
-  due_before_issue: 'Jatuh tempo tidak boleh lebih awal dari tanggal terbit.',
-  already_billed: 'Milestone atau bulan ini sudah punya invoice lain yang aktif.',
-  milestone_without_amount: 'Milestone ini tidak punya nominal untuk ditagih.',
-  milestone_unfinished: 'Proyek ini sudah ditutup dan milestone ini belum selesai, jadi tidak bisa ditagih.',
-  reason_required: 'Tulis alasannya.',
-  future_date: 'Tanggal tidak boleh setelah hari ini.',
-  future_period: 'Bulan ini belum berjalan. Pilih bulan ini atau sebelumnya.',
-  amount_required: 'Isi nominal di atas Rp0.',
-  exceeds_remaining: 'Nominalnya melebihi sisa tagihan invoice ini.',
-  withheld_exceeds_service: 'Pajak yang dipotong melebihi sisa tagihan jasa di invoice ini.',
-  possible_duplicate: 'Invoice ini sudah punya pembayaran dengan tanggal dan nominal yang sama. Periksa dulu, lalu konfirmasi bila memang berbeda.',
-  payment_void: 'Pembayaran ini sudah dibatalkan.',
-  nothing_remaining: 'Tidak ada sisa tagihan yang bisa dihapus.',
-  already_written_off: 'Sisa tagihan invoice ini sudah pernah dihapus. Batalkan dulu penghapusannya.',
-  not_written_off: 'Sisa tagihan invoice ini tidak sedang dihapus.',
-  proof_unavailable: 'Berkas bukti ini tidak bisa dipakai. Unggah lagi berkasnya.',
-  client_required: 'Pilih klien pemilik dana titipan ini.',
-  category_unavailable: 'Kategori ini tidak ada atau sudah nonaktif. Pilih yang lain.',
-  member_not_found: 'Anggota tim ini tidak ada. Pilih yang lain.',
-  expense_locked: 'Nominal, tanggal, dana, klien, dan proyek tidak bisa diubah langsung. Pakai Perbaiki supaya catatan lamanya tetap ada.',
-  expense_void: 'Pengeluaran ini sudah dibatalkan.',
-  ends_before_start: 'Tanggal berakhir tidak boleh lebih awal dari tanggal mulai.',
-  retainer_ended: 'Retainer ini sudah berakhir.',
-  retainer_running: 'Jeda dulu retainer ini sebelum mengubah tanggal mulainya.',
-  retainer_transition: 'Status retainer ini tidak bisa diubah ke pilihan itu.',
+  project_not_found: 'This project does not belong to the chosen client.',
+  lead_not_found: 'This lead does not belong to the chosen client.',
+  client_fixed: 'The client cannot be changed. Cancel this record, then create a new one.',
+  source_fixed: 'The project and lead of this draft follow its milestone or retainer, so they cannot be changed.',
+  invoice_locked: 'An issued or cancelled invoice cannot be changed.',
+  invoice_not_issued: 'This invoice is not issued yet or has been cancelled.',
+  invoice_void: 'This invoice is already cancelled.',
+  invoice_not_void: 'Only a cancelled invoice can be duplicated.',
+  has_payments: 'This invoice still has payments. Cancel the payments first.',
+  profile_incomplete: 'Complete the business profile and add at least one bank account in Settings before issuing an invoice.',
+  total_zero: 'The invoice total is still Rp0. Enter a price on at least one line.',
+  due_before_issue: 'The due date cannot be earlier than the issue date.',
+  already_billed: 'This milestone or month already has another active invoice.',
+  milestone_without_amount: 'This milestone has no amount to bill.',
+  milestone_unfinished: 'This project is closed and this milestone is not finished, so it cannot be billed.',
+  reason_required: 'Write a reason.',
+  future_date: 'The date cannot be after today.',
+  future_period: 'This month has not started. Choose this month or an earlier one.',
+  amount_required: 'Enter an amount above Rp0.',
+  exceeds_remaining: 'The amount is more than what is due on this invoice.',
+  withheld_exceeds_service: 'The tax withheld is more than what is due for services on this invoice.',
+  possible_duplicate: 'This invoice already has a payment with the same date and amount. Check it first, then confirm if it really is a different one.',
+  payment_void: 'This payment is already cancelled.',
+  nothing_remaining: 'There is no amount due to write off.',
+  already_written_off: 'The rest of this invoice is already written off. Undo the write-off first.',
+  not_written_off: 'The rest of this invoice is not written off.',
+  proof_unavailable: 'This proof file cannot be used. Upload the file again.',
+  client_required: 'Choose the client these funds belong to.',
+  category_unavailable: 'This category does not exist or is inactive. Choose another one.',
+  member_not_found: 'This team member does not exist. Choose another one.',
+  expense_locked: 'The amount, date, fund, client and project cannot be changed directly. Use Correct so that the old record is kept.',
+  expense_void: 'This expense is already cancelled.',
+  ends_before_start: 'The end date cannot be earlier than the start date.',
+  retainer_ended: 'This retainer has ended.',
+  retainer_running: 'Pause this retainer before changing its start date.',
+  retainer_transition: 'The status of this retainer cannot be changed to that choice.',
 } as const;
 export type FinanceRefusalCode = keyof typeof FINANCE_MESSAGES;

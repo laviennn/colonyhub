@@ -107,10 +107,10 @@ describe.skipIf(!databaseUrl)('project routes', () => {
 
   const KINDS = {
     deliverable: { list: deliverables, one: deliverable, remove: removeDeliverable, param: 'deliverableId', input: { unit: 'creative', title: 'Logo' }, listed: 'deliverables' },
-    milestone: { list: milestones, one: milestone, remove: removeMilestone, param: 'milestoneId', input: { title: 'Tayang' }, listed: 'milestones' },
+    milestone: { list: milestones, one: milestone, remove: removeMilestone, param: 'milestoneId', input: { title: 'Published' }, listed: 'milestones' },
     'review point': { list: points, one: point, remove: removePoint, param: 'pointId', input: { title: 'Tinjau desain', plannedOn: '2027-01-20' }, listed: 'reviewPoints' },
     link: { list: links, one: link, remove: removeLink, param: 'linkId', input: { label: 'Figma', url: 'https://contoh.test/a' }, listed: 'links' },
-    cycle: { list: cycles, one: cycle, remove: null, param: 'cycleId', input: { period: '2027-02', focus: 'Iklan' }, listed: 'cycles' },
+    cycle: { list: cycles, one: cycle, remove: null, param: 'cycleId', input: { period: '2027-02', focus: 'Ads' }, listed: 'cycles' },
   } as const;
   type Kind = keyof typeof KINDS;
   const kinds = Object.keys(KINDS) as Kind[];
@@ -149,10 +149,10 @@ describe.skipIf(!databaseUrl)('project routes', () => {
     expect(await end(reopen, 5)).toMatchObject({ status: 200, body: { value: { status: 'berjalan', closedOn: null } } });
 
     expect(await end(cancel, 6)).toMatchObject({ status: 400, body: { issues: { reason: expect.any(String) } } });
-    expect(await end(cancel, 6, { reason: 'Klien berhenti' })).toMatchObject({ status: 422, body: { code: 'open_items', openItems } });
-    expect(await end(cancel, 6, { reason: 'Klien berhenti', confirmOpenItems: openItems })).toMatchObject({
+    expect(await end(cancel, 6, { reason: 'Client berhenti' })).toMatchObject({ status: 422, body: { code: 'open_items', openItems } });
+    expect(await end(cancel, 6, { reason: 'Client berhenti', confirmOpenItems: openItems })).toMatchObject({
       status: 200,
-      body: { value: { status: 'batal', cancelReason: 'Klien berhenti' } },
+      body: { value: { status: 'batal', cancelReason: 'Client berhenti' } },
     });
     expect(await end(reopen, 7)).toMatchObject({ status: 422, body: { code: 'project_cancelled' } });
   });
@@ -191,15 +191,15 @@ describe.skipIf(!databaseUrl)('project routes', () => {
 
   it('gives the board by unit, person, state and text', async () => {
     const one = await make({ name: 'Website' });
-    await make({ name: 'Iklan', units: ['growth'], leadMemberId: null });
-    const over = await make({ name: 'Selesai' });
+    await make({ name: 'Ads', units: ['growth'], leadMemberId: null });
+    const over = await make({ name: 'Finished' });
     ok(await call(close.POST, { params: { id: over.id }, body: { expectedRevision: 1 } }));
-    const stopped = await make({ name: 'Batal' });
+    const stopped = await make({ name: 'Cancel' });
     ok(await call(cancel.POST, { params: { id: stopped.id }, body: { expectedRevision: 1, reason: 'Berhenti' } }));
     const names = async (options: Call = {}) => ok(await call(board.GET, options)).items.map(({ name }: { name: string }) => name).sort();
-    expect(await names()).toEqual(['Iklan', 'Website']);
-    expect(await names({ query: '?show=berakhir' })).toEqual(['Batal', 'Selesai']);
-    expect(await names({ query: '?unit=growth' })).toEqual(['Iklan']);
+    expect(await names()).toEqual(['Ads', 'Website']);
+    expect(await names({ query: '?show=berakhir' })).toEqual(['Cancel', 'Finished']);
+    expect(await names({ query: '?unit=growth' })).toEqual(['Ads']);
     expect(await names({ query: `?leadMemberId=${memberId}` })).toEqual(['Website']);
     expect(await names({ search: 'web' })).toEqual(['Website']);
     expect(ok(await call(board.GET, { search: 'web' }))).toMatchObject({ items: [{ id: one.id }], limitReached: false });
@@ -277,8 +277,8 @@ describe.skipIf(!databaseUrl)('project routes', () => {
       await ask(assignees.GET, {}, 200);
       await ask(project.GET, { params: { id } }, 200);
       await askAgain(board.POST, { body: { input: input() } }, [201, 201]);
-      await askAgain(project.PATCH, { params: { id }, body: { expectedRevision: 1, patch: { name: 'Baru' } } }, [200, 409]);
-      await askAgain(milestone.PATCH, { ...step, body: { expectedRevision: 1, patch: { title: 'Tayang lagi' } } }, [200, 409]);
+      await askAgain(project.PATCH, { params: { id }, body: { expectedRevision: 1, patch: { name: 'New' } } }, [200, 409]);
+      await askAgain(milestone.PATCH, { ...step, body: { expectedRevision: 1, patch: { title: 'Published lagi' } } }, [200, 409]);
       await askAgain(completeMilestone.POST, { ...step, body: { expectedRevision: 2 } }, [200, 409]);
       await ask(milestone.PATCH, { ...step, body: { expectedRevision: 3, patch: { title: 'Lain' } } }, 422);
       await askAgain(reopenMilestone.POST, { ...step, body: { expectedRevision: 3 } }, [200, 409]);
@@ -311,7 +311,7 @@ describe.skipIf(!databaseUrl)('project routes', () => {
 
       const stored = await db().select().from(projectMilestones);
       expect(stored.filter(({ amount }) => amount === AMOUNT)).toHaveLength(3);
-      expect(stored.find((row) => row.id === priced.id)).toMatchObject({ title: 'Tayang lagi', amount: AMOUNT, revision: 4 });
+      expect(stored.find((row) => row.id === priced.id)).toMatchObject({ title: 'Published lagi', amount: AMOUNT, revision: 4 });
     });
 
     it('nothing that decides about money can be written, with a 403 and without a trace', async () => {

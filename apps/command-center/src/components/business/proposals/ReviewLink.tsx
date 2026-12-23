@@ -16,10 +16,10 @@ import {
 import { createLinkMaker, reviewUrl, type LinkTarget, type NewLink } from './link-maker';
 
 const NOT_COPIED: ClosingQuestion = {
-  label: 'Tautan belum disalin',
-  text: 'Tautan ini hanya ditampilkan sekarang dan belum disalin. Tutup saja?',
-  stay: 'Kembali ke tautan',
-  leave: 'Tutup tanpa menyalin',
+  label: 'Link not copied yet',
+  text: 'This link is only shown now and has not been copied. Close anyway?',
+  stay: 'Back to the link',
+  leave: 'Close without copying',
 };
 
 /** Neutral, and without the link: an address with the link in it would stay in the browser's history. */
@@ -53,11 +53,11 @@ const MESSAGES: Record<Subject, Record<ClientLocale, string>> = {
 type Subject = 'proposal' | 'deliverable' | 'content' | 'report' | 'portfolio' | 'testimonial';
 const SUBJECTS: Record<Subject, string> = {
   proposal: 'Proposal',
-  deliverable: 'Hasil',
-  content: 'Konten',
-  report: 'Laporan',
-  portfolio: 'Permintaan',
-  testimonial: 'Permintaan',
+  deliverable: 'Result',
+  content: 'Content',
+  report: 'Report',
+  portfolio: 'Request',
+  testimonial: 'Request',
 };
 
 /**
@@ -156,13 +156,13 @@ function LinkSteps({
       {isLost && refusal ? (
         <div role="alert" className="cc-alert cc-alert--error cc-refusal">
           <p>
-            <strong>Jawaban server tidak sampai.</strong>{' '}
+            <strong>The answer of the server did not arrive.</strong>{' '}
             {isSending
-              ? `${name} ini mungkin sudah terkirim, tetapi tautannya belum sempat ditampilkan.`
-              : 'Tautan baru mungkin sudah dibuat, dan tautan lama mungkin sudah tidak berlaku.'}{' '}
+              ? `${name} may have been sent already, but its link could not be shown.`
+              : 'A new link may have been created, and the old link may no longer work.'}{' '}
             {isOver
               ? null
-              : `Pilih Buat tautan baru untuk mendapatkannya.${isSending ? ` ${name} tidak akan terkirim dua kali.` : ''}`}
+              : `Choose Create new link to get it.${isSending ? ` ${name} will not be sent twice.` : ''}`}
           </p>
           {isUnsettled(refusal) ? null : <p>{refusal.message}</p>}
         </div>
@@ -171,11 +171,11 @@ function LinkSteps({
       ) : (
         children
       )}
-      {isOver ? <p>{isSending ? 'Tutup, periksa isinya, lalu kirim lagi.' : 'Tutup, lalu periksa tautannya.'}</p> : null}
+      {isOver ? <p>{isSending ? 'Close this, check the content, then send again.' : 'Close this, then check the link.'}</p> : null}
       <div className="cc-actions cc-form-actions">
         {isOver ? null : (
           <button type="button" className="cc-btn cc-btn--navy" aria-disabled={isBusy || !canSubmit} onClick={submit}>
-            {isBusy ? 'Sebentar…' : isLost ? 'Buat tautan baru' : submitLabel}
+            {isBusy ? 'One moment…' : isLost ? 'Create new link' : submitLabel}
           </button>
         )}
         <button
@@ -185,7 +185,7 @@ function LinkSteps({
           aria-disabled={isBusy}
           onClick={() => (isBusy ? undefined : onClose())}
         >
-          {isLost || isOver ? 'Tutup' : 'Batal'}
+          {isLost || isOver ? 'Close' : 'Cancel'}
         </button>
       </div>
     </div>
@@ -216,10 +216,10 @@ function LinkShown({ url, text, digits }: { url: string; text: string; digits: s
     try {
       await navigator.clipboard.writeText(url);
       onCopied();
-      setStatus({ isOk: true, text: 'Tautan disalin.' });
+      setStatus({ isOk: true, text: 'Link copied.' });
     } catch {
       select();
-      setStatus({ isOk: false, text: 'Browser tidak mengizinkan penyalinan. Tautannya sudah dipilih, salin sendiri.' });
+      setStatus({ isOk: false, text: 'The browser does not allow copying. The link is selected, copy it yourself.' });
     }
   };
   /** The old way to copy, because it answers at once: a new tab that has to wait is blocked by some browsers. */
@@ -229,12 +229,12 @@ function LinkShown({ url, text, digits }: { url: string; text: string; digits: s
     if (document.execCommand('copy')) {
       onCopied();
       link.focus();
-      setStatus({ isOk: true, text: 'Tautan disalin. Tempel di pesan WhatsApp.' });
+      setStatus({ isOk: true, text: 'Link copied. Paste it into the WhatsApp message.' });
     } else if (!hasCopied.current) {
       event.preventDefault();
       setStatus({
         isOk: false,
-        text: 'Browser tidak mengizinkan penyalinan. Tautannya sudah dipilih: salin sendiri, lalu buka WhatsApp lagi dari sini.',
+        text: 'The browser does not allow copying. The link is selected: copy it yourself, then open WhatsApp again from here.',
       });
     }
   };
@@ -242,7 +242,7 @@ function LinkShown({ url, text, digits }: { url: string; text: string; digits: s
   return (
     <div className="cc-form">
       <div className="cc-field">
-        <label htmlFor={id}>Tautan untuk klien</label>
+        <label htmlFor={id}>Link for the client</label>
         <input
           ref={input}
           id={id}
@@ -255,12 +255,12 @@ function LinkShown({ url, text, digits }: { url: string; text: string; digits: s
           onCopy={onCopied}
         />
         <p id={`${id}-hint`} className="cc-ss-muted">
-          Tautan hanya ditampilkan sekarang. Jika hilang, buat tautan baru; tautan lama akan berhenti berlaku.
+          The link is only shown now. If it gets lost, create a new link; the old one then stops working.
         </p>
       </div>
       <div className="cc-actions">
         <button type="button" className="cc-btn cc-btn--navy" onClick={copy}>
-          Salin tautan
+          Copy link
         </button>
         <a
           className="cc-btn cc-btn--ghost"
@@ -269,15 +269,15 @@ function LinkShown({ url, text, digits }: { url: string; text: string; digits: s
           rel="noreferrer"
           onClick={copyAndOpen}
         >
-          Salin dan buka WhatsApp<span className="cc-sr"> (tab baru)</span>
+          Copy and open WhatsApp<span className="cc-sr"> (new tab)</span>
         </a>
       </div>
       <p role="status" className={status ? `cc-alert ${status.isOk ? 'cc-alert--ok' : 'cc-alert--error'}` : 'cc-sr'}>
         {status?.text}
       </p>
       <p className="cc-ss-muted">
-        Tautannya tidak ikut di pesan WhatsApp, jadi tempel sendiri.{digits ? '' : ' Pilih penerimanya di sana.'}{' '}
-        colonyhub tidak mengirim apa pun sendiri.
+        The link is not part of the WhatsApp message, so paste it yourself.{digits ? '' : ' Choose the recipient there.'}{' '}
+        colonyhub does not send anything by itself.
       </p>
     </div>
   );

@@ -33,7 +33,7 @@ export function TestimonialView({
       <div className="cc-page-head cc-client-head">
         <div>
           <Link href="/portfolio?tab=testimoni" className="cc-text-link">
-            Semua testimoni
+            All testimonials
           </Link>
           <h1 className="cc-anywhere">{clientName}</h1>
           <div className="cc-list-meta">
@@ -44,34 +44,34 @@ export function TestimonialView({
         <div className="cc-actions">
           {access.publish && (status === 'diterima' || isPublished) ? (
             <button type="button" className={`cc-btn ${isPublished ? 'cc-btn--ghost' : 'cc-btn--lime'}`} onClick={() => setDialog('publish')}>
-              {isPublished ? 'Ubah terjemahan' : 'Terbitkan…'}
+              {isPublished ? 'Edit translation' : 'Publish…'}
             </button>
           ) : null}
           {access.withdraw && status !== 'ditarik' ? (
             <button type="button" className="cc-btn cc-btn--danger" onClick={() => setDialog('withdraw')}>
-              {isPublished ? 'Tarik dari situs' : 'Batalkan'}
+              {isPublished ? 'Take off the site' : 'Cancel'}
             </button>
           ) : null}
         </div>
       </div>
-      {withdrawReason ? <p className="cc-alert">Alasan ditarik: {withdrawReason}</p> : null}
+      {withdrawReason ? <p className="cc-alert">Reason taken off the site: {withdrawReason}</p> : null}
       <section className="cc-card cc-stack" aria-labelledby="testimonial-quote">
         <h2 id="testimonial-quote" className="cc-card-title">
-          Kutipan
+          Quote
         </h2>
         {quote ? (
           <p className="cc-multiline" lang={locale}>
             {quote}
           </p>
         ) : (
-          <p className="cc-ss-muted">{status === 'diminta' ? 'Klien belum menjawab.' : 'Tidak ada kutipan.'}</p>
+          <p className="cc-ss-muted">{status === 'diminta' ? 'The client has not answered yet.' : 'There is no quote.'}</p>
         )}
         <dl className="cc-facts cc-facts--wide">
-          {personName ? <Fact term="Nama">{personName}</Fact> : null}
-          {personRole ? <Fact term="Jabatan">{personRole}</Fact> : null}
-          <Fact term="Unit">{units.map((unit) => UNIT_LABELS[unit]).join(', ')}</Fact>
-          {consentAt ? <Fact term="Disetujui klien">{formatMoment(consentAt)}</Fact> : null}
-          {translation ? <Fact term="Terjemahan">{translation}</Fact> : null}
+          {personName ? <Fact term="Name">{personName}</Fact> : null}
+          {personRole ? <Fact term="Job title">{personRole}</Fact> : null}
+          <Fact term="Units">{units.map((unit) => UNIT_LABELS[unit]).join(', ')}</Fact>
+          {consentAt ? <Fact term="Approved by client">{formatMoment(consentAt)}</Fact> : null}
+          {translation ? <Fact term="Translation">{translation}</Fact> : null}
         </dl>
       </section>
       <LinkPanel
@@ -83,36 +83,36 @@ export function TestimonialView({
       <ReviewLinkDialog
         target={target}
         subject="testimonial"
-        title="Buat tautan baru"
-        submitLabel="Buat tautan"
+        title="Create new link"
+        submitLabel="Create link"
         webUrl={webUrl}
         locale={locale}
         whatsappDigits={null}
         onClose={() => setTarget(null)}
       >
-        <p>Tautan lama berhenti berlaku, dan tautan baru berlaku 30 hari.</p>
+        <p>The old link stops working, and the new link is valid for 30 days.</p>
       </ReviewLinkDialog>
-      <SidePanel open={dialog === 'publish'} onClose={() => setDialog(null)} title={isPublished ? 'Ubah terjemahan' : 'Terbitkan testimoni'}>
+      <SidePanel open={dialog === 'publish'} onClose={() => setDialog(null)} title={isPublished ? 'Edit translation' : 'Publish testimonial'}>
         <PublishForm
           testimonial={testimonial}
           onCancel={() => setDialog(null)}
           onSaved={() => {
             setDialog(null);
-            notify('Testimoni terbit. Situs memuatnya dalam beberapa menit.');
+            notify('Testimonial published. The site shows it within a few minutes.');
           }}
         />
       </SidePanel>
       <WithdrawDialog
         open={dialog === 'withdraw'}
         url={`/api/business/testimonials/${id}/withdraw`}
-        title={isPublished ? 'Tarik dari situs' : 'Batalkan testimoni'}
+        title={isPublished ? 'Take off the site' : 'Cancel testimonial'}
         onClose={() => setDialog(null)}
         onDone={() => {
           setDialog(null);
-          notify('Testimoni ditarik.');
+          notify('Testimonial taken off the site.');
         }}
       >
-        Testimoni ini tidak bisa diterbitkan lagi, dan tautannya ditutup. Bila klien berubah pikiran, minta testimoni baru.
+        This testimonial can no longer be published, and its link is closed. If the client changes their mind, ask for a new testimonial.
       </WithdrawDialog>
     </>
   );
@@ -128,7 +128,7 @@ function PublishForm({
   onSaved: () => void;
 }) {
   const form = useRecordForm<{ translation: string }, unknown>({
-    fields: { translation: { label: locale === 'id' ? 'Terjemahan Inggris' : 'Terjemahan Indonesia' } },
+    fields: { translation: { label: locale === 'id' ? 'English translation' : 'Indonesian translation' } },
     values: { translation: translation ?? '' },
     revision,
     url: `/api/business/testimonials/${id}/publish`,
@@ -138,10 +138,10 @@ function PublishForm({
   return (
     <RecordFormView
       form={form}
-      label="Terbitkan testimoni"
-      submitLabel="Terbitkan"
+      label="Publish testimonial"
+      submitLabel="Publish"
       onCancel={onCancel}
-      note={<p className="cc-ss-muted">Tampil di halaman layanan unitnya, dan di halaman karya bila nama klien boleh ditampilkan.</p>}
+      note={<p className="cc-ss-muted">Shown on the service pages of its units, and on the portfolio page when the client name may be shown.</p>}
     >
       <p className="cc-multiline" lang={locale}>
         {quote}
@@ -151,7 +151,7 @@ function PublishForm({
         name="translation"
         optional
         rows={5}
-        hint="Kutipan asli tetap ditampilkan. Terjemahan ini diberi label."
+        hint="The original quote stays visible. This translation gets a label."
       />
     </RecordFormView>
   );

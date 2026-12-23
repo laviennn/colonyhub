@@ -21,7 +21,7 @@ type Props = {
 /** Changes model, units or language of a draft. Nothing is stored before the draft itself is saved. */
 export function ChangeBasisDialog({ open, ...props }: Props & { open: boolean }) {
   return (
-    <SidePanel open={open} onClose={props.onClose} title="Ubah model, unit, atau bahasa" variant="dialog">
+    <SidePanel open={open} onClose={props.onClose} title="Change model, units or language" variant="dialog">
       <ChangeBasis {...props} />
     </SidePanel>
   );
@@ -70,15 +70,15 @@ function ChangeBasis({ values, onClose, onApply }: Props) {
     <div className="cc-form">
       <BasisFields value={basis} onChange={setBasis} autoFocus />
       <p className="cc-ss-muted">
-        Cakupan bawaan disesuaikan dengan pilihan ini. Baris yang sudah Anda ubah atau tambah sendiri tetap ada.
+        The standard scope follows this choice. Rows that you changed or added yourself stay.
       </p>
       {refusal ? <RefusalAlert refusal={refusal} /> : null}
       <div className="cc-actions cc-form-actions">
         <button type="button" className="cc-btn cc-btn--navy" aria-disabled={isBusy} onClick={apply}>
-          {isBusy ? 'Menyesuaikan…' : 'Terapkan'}
+          {isBusy ? 'Adjusting…' : 'Apply'}
         </button>
         <button type="button" className="cc-btn cc-btn--ghost" aria-disabled={isBusy} onClick={() => (isBusy ? undefined : onClose())}>
-          Batal
+          Cancel
         </button>
       </div>
     </div>

@@ -20,13 +20,13 @@ export function PeriodPicker({ params, thisMonth }: { params: FinanceParams; thi
   const previous = shiftPeriod(bulan, -1);
   const next = shiftPeriod(bulan, 1);
   return (
-    <div role="group" aria-label="Bulan" className="cc-fin-period">
-      <Link href={hrefOf(previous)} scroll={false} className="cc-btn cc-btn--ghost" aria-label={`Bulan sebelumnya, ${formatPeriod(previous)}`}>
+    <div role="group" aria-label="Month" className="cc-fin-period">
+      <Link href={hrefOf(previous)} scroll={false} className="cc-btn cc-btn--ghost" aria-label={`Previous month, ${formatPeriod(previous)}`}>
         <ChevronIcon direction="left" />
       </Link>
       <select
         className="cc-select"
-        aria-label="Pilih bulan"
+        aria-label="Choose a month"
         value={bulan}
         onChange={(event) => router.push(hrefOf(event.target.value), { scroll: false })}
       >
@@ -37,11 +37,11 @@ export function PeriodPicker({ params, thisMonth }: { params: FinanceParams; thi
         ))}
       </select>
       {isLatest ? (
-        <button type="button" className="cc-btn cc-btn--ghost" disabled aria-label="Bulan berikutnya belum berjalan">
+        <button type="button" className="cc-btn cc-btn--ghost" disabled aria-label="The next month has not started">
           <ChevronIcon direction="right" />
         </button>
       ) : (
-        <Link href={hrefOf(next)} scroll={false} className="cc-btn cc-btn--ghost" aria-label={`Bulan berikutnya, ${formatPeriod(next)}`}>
+        <Link href={hrefOf(next)} scroll={false} className="cc-btn cc-btn--ghost" aria-label={`Next month, ${formatPeriod(next)}`}>
           <ChevronIcon direction="right" />
         </Link>
       )}

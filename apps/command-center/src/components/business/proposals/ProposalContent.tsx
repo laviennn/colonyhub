@@ -5,7 +5,7 @@ import { BILLING_LABELS, KIND_LABELS, MODEL_LABELS } from './labels';
 import { PLACES } from './problems';
 import { TotalsCard } from './TotalsCard';
 
-const NO_TEXT = '(belum diisi)';
+const NO_TEXT = '(not filled in)';
 
 /** The content of a proposal, to read. */
 export function ProposalContent({
@@ -23,18 +23,18 @@ export function ProposalContent({
   return (
     <div className="cc-proposal">
       <div className="cc-stack">
-        <Section part="summary" title="Ringkasan">
+        <Section part="summary" title="Summary">
           <dl className="cc-facts cc-facts--wide">
             <Fact term="Model">{MODEL_LABELS[draft.model]}</Fact>
-            <Fact term="Unit">{draft.units.map((unit) => UNIT_LABELS[unit]).join(', ')}</Fact>
-            <Fact term="Bahasa">{LOCALE_LABELS[draft.locale]}</Fact>
-            <Fact term="Berlaku sampai">{validUntil ? formatDate(validUntil) : null}</Fact>
-            {leadTitle ? <Fact term="Prospek">{leadTitle}</Fact> : null}
+            <Fact term="Units">{draft.units.map((unit) => UNIT_LABELS[unit]).join(', ')}</Fact>
+            <Fact term="Language">{LOCALE_LABELS[draft.locale]}</Fact>
+            <Fact term="Valid until">{validUntil ? formatDate(validUntil) : null}</Fact>
+            {leadTitle ? <Fact term="Lead">{leadTitle}</Fact> : null}
           </dl>
           {draft.summary ? <p className="cc-multiline">{draft.summary}</p> : null}
         </Section>
         <Section part="scope">
-          {draft.scope.length === 0 ? <EmptyState>Belum ada cakupan.</EmptyState> : null}
+          {draft.scope.length === 0 ? <EmptyState>No scope yet.</EmptyState> : null}
           {UNIT_SLUGS.filter((unit) => draft.scope.some((row) => row.unit === unit)).map((unit) => (
             <div key={unit}>
               <h3 className="cc-section-title">{UNIT_LABELS[unit]}</h3>
@@ -48,7 +48,7 @@ export function ProposalContent({
           </Section>
         ) : null}
         <Section part="lines">
-          {draft.lines.length === 0 ? <EmptyState>Belum ada harga.</EmptyState> : null}
+          {draft.lines.length === 0 ? <EmptyState>No prices yet.</EmptyState> : null}
           <ul className="cc-price-rows">
             {draft.lines.map((row) => (
               <li key={row.id}>
@@ -71,7 +71,7 @@ export function ProposalContent({
               {draft.milestones.map((row) => (
                 <li key={row.id}>
                   <p>{row.title || NO_TEXT}</p>
-                  <span>{row.dueOn ? formatDate(row.dueOn) : 'Tanpa tanggal'}</span>
+                  <span>{row.dueOn ? formatDate(row.dueOn) : 'No date'}</span>
                 </li>
               ))}
             </ul>
@@ -86,10 +86,10 @@ export function ProposalContent({
                     <p>{row.label || NO_TEXT}</p>
                     <p className="cc-list-meta">
                       {row.milestoneId
-                        ? `Saat ${milestoneOf(row.milestoneId)} selesai`
+                        ? `When ${milestoneOf(row.milestoneId)} is finished`
                         : row.dueOn
                           ? formatDate(row.dueOn)
-                          : ON_APPROVAL.id}
+                          : ON_APPROVAL.en}
                     </p>
                   </div>
                   <strong>{formatRupiah(row.amount)}</strong>
@@ -101,9 +101,9 @@ export function ProposalContent({
         {monthly ? (
           <Section part="monthly">
             <dl className="cc-facts cc-facts--wide">
-              <Fact term="Mulai">{monthly.startsOn ? formatDate(monthly.startsOn) : ON_APPROVAL.id}</Fact>
-              <Fact term="Lama">{monthlyDuration(monthly.months, 'id')}</Fact>
-              <Fact term="Ditagih tiap tanggal">{monthly.issueDay}</Fact>
+              <Fact term="Starts">{monthly.startsOn ? formatDate(monthly.startsOn) : ON_APPROVAL.en}</Fact>
+              <Fact term="Length">{monthlyDuration(monthly.months, 'en')}</Fact>
+              <Fact term="Billed each month on day">{monthly.issueDay}</Fact>
             </dl>
           </Section>
         ) : null}

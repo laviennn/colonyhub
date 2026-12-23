@@ -28,22 +28,22 @@ it('leads from a row of the breakdown to what is behind it, without older filter
 
 it('writes a difference with a word, a sign and a percentage where there is one', () => {
   expect(comparisonText(compareAmounts(12_300_000, 10_000_000), '2027-01')).toEqual({
-    amount: 'Naik +Rp2.300.000',
-    detail: '+23,0% dari Jan',
+    amount: 'Up +Rp2.300.000',
+    detail: '+23.0% from Jan',
   });
   expect(comparisonText(compareAmounts(500_000, 2_000_000), '2027-01')).toEqual({
-    amount: 'Turun −Rp1.500.000',
-    detail: '−75,0% dari Jan',
+    amount: 'Down −Rp1.500.000',
+    detail: '−75.0% from Jan',
   });
-  expect(comparisonText(compareAmounts(500_000, 0), '2027-01').detail).toBe('dari Jan');
-  expect(comparisonText(compareAmounts(0, 0), '2027-01').amount).toBe('Tetap');
+  expect(comparisonText(compareAmounts(500_000, 0), '2027-01').detail).toBe('from Jan');
+  expect(comparisonText(compareAmounts(0, 0), '2027-01').amount).toBe('No change');
 });
 
 it('gives the chart a round top that every bar fits under', () => {
   expect([0, 12_300_000, 20_000_000, 9_999_999_999].map((value) => chartTop([value]))).toEqual([
     1_000_000, 20_000_000, 20_000_000, 10_000_000_000,
   ]);
-  expect([0, 500_000, 2_500_000, 10_000_000_000].map(shortAmount)).toEqual(['0', '500 rb', '2,5 jt', '10 M']);
+  expect([0, 500_000, 2_500_000, 10_000_000_000].map(shortAmount)).toEqual(['0', '500K', '2.5M', '10B']);
 });
 
 it('keeps the lines as they are, and names every field that cannot be read', () => {
@@ -51,7 +51,7 @@ it('keeps the lines as they are, and names every field that cannot be read', () 
   const texts = packLines([line]);
   expect(toLines(texts)).toEqual([line]);
   expect(totalsOfLines(texts)).toEqual({ service: 3_000_000, passthrough: 0, total: 3_000_000 });
-  const wrong = changeLine(texts, 'baris-1', { unitPrice: '1,5jt' });
+  const wrong = changeLine(texts, 'line-1', { unitPrice: '1,5jt' });
   expect(lineIssues(wrong)).toEqual({ 'lines.0.unitPrice': AMOUNT_HELP });
   expect(totalsOfLines(wrong)).toBeNull();
   expect(Object.keys(lineIssues([JSON.stringify(EMPTY_LINE)]))).toEqual(['lines.0.description', 'lines.0.unit']);

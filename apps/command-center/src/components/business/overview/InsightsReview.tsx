@@ -12,24 +12,24 @@ export function InsightsReview({ articles, canCreate }: { articles: Article[]; c
     <section className="cc-card cc-stack" aria-labelledby="insights-review">
       <div className="cc-section-head">
         <h2 id="insights-review" className="cc-card-title">
-          Insights menunggu review ({waiting.length})
+          Insights waiting for review ({waiting.length})
         </h2>
         <div className="cc-actions">
           <Link href="/articles" className="cc-btn cc-btn--ghost">
-            Semua artikel
+            All articles
           </Link>
           {canCreate ? (
             <Link href="/articles/new" className="cc-btn cc-btn--navy">
-              + Artikel baru
+              + New article
             </Link>
           ) : null}
         </div>
       </div>
       <p className="cc-ss-muted">
-        {count('published')} terbit, {count('draft')} draft
+        {count('published')} published, {count('draft')} draft
       </p>
       <LongList
-        about="Insights menunggu review"
+        about="Insights waiting for review"
         rows={waiting.map((article) => ({
           key: article.id,
           row: (

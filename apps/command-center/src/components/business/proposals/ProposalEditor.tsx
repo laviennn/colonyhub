@@ -39,16 +39,16 @@ type Notes = { messages: string[]; undo?: { before: BasisChange; after: BasisCha
 
 /** Why a proposal can never be changed again. */
 const FINAL: Partial<Record<ProposalStatus, string>> = {
-  disetujui: 'Klien sudah menyetujui proposal ini, jadi isinya tidak bisa diubah lagi.',
-  dibatalkan: 'Proposal ini sudah dibatalkan, jadi isinya tidak bisa diubah lagi.',
+  disetujui: 'The client has approved this proposal, so it can no longer be changed.',
+  dibatalkan: 'This proposal is cancelled, so it can no longer be changed.',
 };
 export const isFinal = (status: ProposalStatus) => FINAL[status] !== undefined;
 
 /** What happened to a proposal that was sent, when it was not a colleague who changed it. */
 const MEANWHILE: Partial<Record<ProposalStatus, string>> = {
-  revisi: 'Klien baru saja meminta revisi',
-  ditolak: 'Klien baru saja menolak proposal ini',
-  kedaluwarsa: 'Masa berlaku proposal ini baru saja habis',
+  revisi: 'The client has just asked for changes',
+  ditolak: 'The client has just declined this proposal',
+  kedaluwarsa: 'This proposal has just expired',
 };
 
 const editorValues = ({ draftJson, leadId, validUntil }: Proposal) => valuesOf({ draft: draftJson, leadId, validUntil });
@@ -58,7 +58,7 @@ const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(
 function describeRow(json: string): string {
   const { text, description, title, label, amount } = JSON.parse(json) as Record<string, string | undefined>;
   const name = text ?? description ?? title ?? label;
-  return [name || '(tanpa teks)', amount && `Rp${amount}`].filter(Boolean).join(' ');
+  return [name || '(no text)', amount && `Rp${amount}`].filter(Boolean).join(' ');
 }
 const ROWS = { show: describeRow, isLong: true };
 
@@ -107,23 +107,23 @@ export function ProposalEditor({
   const leadTitles = Object.fromEntries(client?.leads.map(({ id, title }) => [id, title]) ?? []);
 
   const fields: Fields<EditorValues> = {
-    title: { label: 'Judul proposal' },
-    leadId: { label: 'Prospek', show: labelOf(leadTitles) },
-    validUntil: { label: 'Berlaku sampai' },
+    title: { label: 'Proposal title' },
+    leadId: { label: 'Lead', show: labelOf(leadTitles) },
+    validUntil: { label: 'Valid until' },
     model: { label: 'Model', show: labelOf(MODEL_LABELS) },
-    units: { label: 'Unit', show: labelOf(UNIT_LABELS) },
-    locale: { label: 'Bahasa', show: labelOf(LOCALE_LABELS) },
-    summary: { label: 'Ringkasan untuk klien' },
+    units: { label: 'Units', show: labelOf(UNIT_LABELS) },
+    locale: { label: 'Language', show: labelOf(LOCALE_LABELS) },
+    summary: { label: 'Summary for the client' },
     scope: { label: PLACES.scope!, ...ROWS },
     exclusions: { label: PLACES.exclusions!, ...ROWS },
     lines: { label: PLACES.lines!, ...ROWS },
     milestones: { label: PLACES.milestones!, ...ROWS },
     installments: { label: PLACES.installments!, ...ROWS },
-    monthly: { label: 'Ada tagihan bulanan' },
-    'monthly.startsOn': { label: 'Mulai tanggal' },
-    'monthly.months': { label: 'Lama (bulan)' },
-    'monthly.issueDay': { label: 'Ditagih tiap tanggal' },
-    assumptions: { label: 'Asumsi dan syarat' },
+    monthly: { label: 'Has monthly billing' },
+    'monthly.startsOn': { label: 'Start date' },
+    'monthly.months': { label: 'Length (months)' },
+    'monthly.issueDay': { label: 'Billed each month on day' },
+    assumptions: { label: 'Assumptions and terms' },
   };
   const form = useRecordForm<EditorValues, AsJson<ProposalRecord>>({
     fields,
@@ -146,7 +146,7 @@ export function ProposalEditor({
       setSaved(next);
       onSaved();
       if (isSending.current && isComplete) onSend(next);
-      else notify('Draft tersimpan.');
+      else notify('Draft saved.');
     },
   });
   const { values } = form;
@@ -210,29 +210,29 @@ export function ProposalEditor({
       {wasSent && !isFinal(status) ? <SentBanner status={status} /> : null}
       <RecordFormView
         form={{ ...shownForm, submit: save }}
-        label="Isi proposal"
-        submitLabel="Simpan draft"
+        label="Proposal content"
+        submitLabel="Save draft"
         onCancel={wasSent ? () => (isDirty ? setDialog('stop') : onStop()) : undefined}
         conflictReason={MEANWHILE[status]}
         closed={
           isFinal(status)
-            ? `${FINAL[status]} Salin isian Anda jika masih diperlukan, lalu buat proposal baru.`
+            ? `${FINAL[status]} Copy what you typed if you still need it, then create a new proposal.`
             : undefined
         }
         note={
           <div className="cc-save-note">
             <p className="cc-save-sums">
               {formatRupiah(money.once.total)}
-              {money.monthly.total > 0 ? ` + ${formatRupiah(money.monthly.total)}/bulan` : ''}
-              {money.left === 0 ? '' : `, sisa termin ${leftText(money)}`}
+              {money.monthly.total > 0 ? ` + ${formatRupiah(money.monthly.total)}/month` : ''}
+              {money.left === 0 ? '' : `, installments left ${leftText(money)}`}
             </p>
-            <p role="status">{isDirty ? 'Ada perubahan yang belum disimpan' : 'Semua perubahan tersimpan'}</p>
+            <p role="status">{isDirty ? 'There are unsaved changes' : 'All changes saved'}</p>
           </div>
         }
         actions={
           canSend ? (
             <button type="button" className="cc-btn cc-btn--lime" aria-disabled={form.busy} onClick={askToSend}>
-              Kirim…
+              Send…
             </button>
           ) : null
         }
@@ -244,7 +244,7 @@ export function ProposalEditor({
           <div className="cc-stack">
             <section className="cc-card cc-stack" aria-labelledby="proposal-basis">
               <h2 id="proposal-basis" className="cc-card-title">
-                Dasar
+                Basics
               </h2>
               <TextField form={shownForm} name="title" inputProps={{ maxLength: 200 }} />
               <div className="cc-form-pair cc-form-pair--roomy">
@@ -254,20 +254,20 @@ export function ProposalEditor({
                     form={shownForm}
                     name="leadId"
                     optional
-                    empty="Tanpa prospek"
+                    empty="No lead"
                     options={client.leads.map(({ id, title }) => [id, title] as const)}
                   />
                 ) : null}
               </div>
               <div className="cc-basis">
                 <p>
-                  Model {MODEL_LABELS[values.model as Model]}, bahasa {LOCALE_LABELS[values.locale as 'id' | 'en']}.{' '}
+                  Model {MODEL_LABELS[values.model as Model]}, language {LOCALE_LABELS[values.locale as 'id' | 'en']}.{' '}
                   {values.units.length > 0
-                    ? `Unit: ${values.units.map((unit) => UNIT_LABELS[unit as UnitSlug]).join(', ')}.`
-                    : 'Belum ada unit.'}
+                    ? `Units: ${values.units.map((unit) => UNIT_LABELS[unit as UnitSlug]).join(', ')}.`
+                    : 'No units yet.'}
                 </p>
                 <button type="button" className="cc-btn cc-btn--ghost" onClick={() => setDialog('basis')}>
-                  Ubah model atau unit
+                  Change model or units
                 </button>
               </div>
               {['units', 'model', 'locale'].map((name) =>
@@ -287,10 +287,10 @@ export function ProposalEditor({
                     className="cc-btn cc-btn--ghost cc-btn--sm"
                     onClick={() => {
                       applyBasis(undo.before);
-                      setNotes({ messages: ['Perubahan model, unit, dan bahasa dibatalkan.'] });
+                      setNotes({ messages: ['The change of model, units and language is undone.'] });
                     }}
                   >
-                    Urungkan
+                    Undo
                   </button>
                 ) : null}
               </div>
@@ -305,7 +305,7 @@ export function ProposalEditor({
               {...rows}
               onReleased={(labels) => {
                 if (labels.length === 0) return;
-                notify(`Termin ${labels.map((label) => label || 'tanpa nama').join(', ')} sekarang ditagih saat disetujui.`);
+                notify(`Now billed on approval: ${labels.map((label) => label || 'unnamed').join(', ')}.`);
               }}
             />
             <InstallmentRows {...rows} />
@@ -321,20 +321,20 @@ export function ProposalEditor({
                     name="monthly.startsOn"
                     type="date"
                     optional
-                    hint={`Jika kosong: ${ON_APPROVAL.id.toLowerCase()}.`}
+                    hint={`If empty: ${ON_APPROVAL.en.toLowerCase()}.`}
                   />
                   <TextField
                     form={shownForm}
                     name="monthly.months"
                     optional
                     inputProps={{ inputMode: 'numeric', maxLength: 3 }}
-                    hint={`Jika kosong: ${monthlyDuration(null, 'id').toLowerCase()}.`}
+                    hint={`If empty: ${monthlyDuration(null, 'en').toLowerCase()}.`}
                   />
                   <TextField
                     form={shownForm}
                     name="monthly.issueDay"
                     inputProps={{ inputMode: 'numeric', maxLength: 2 }}
-                    hint="1 sampai 31."
+                    hint="1 to 31."
                   />
                 </div>
               ) : null}
@@ -358,7 +358,7 @@ export function ProposalEditor({
           if (isSame(change, basisNow)) return;
           applyBasis(change);
           setNotes({
-            messages: ['Model, unit, atau bahasa diubah. Simpan draft untuk memakainya.', ...messages],
+            messages: ['Model, units or language changed. Save the draft to use it.', ...messages],
             undo: { before: basisNow, after: change },
           });
         }}
@@ -366,7 +366,7 @@ export function ProposalEditor({
       <EditSentDialog
         open={dialog === 'aware'}
         status={status}
-        submitLabel="Simpan perubahan"
+        submitLabel="Save changes"
         onClose={() => {
           isSending.current = false;
           setDialog(null);
@@ -379,13 +379,13 @@ export function ProposalEditor({
       />
       <ConfirmDialog
         open={dialog === 'stop'}
-        title="Buang perubahan"
-        submitLabel="Buang perubahan"
+        title="Discard changes"
+        submitLabel="Discard changes"
         isDanger
         onClose={() => setDialog(null)}
         onDone={onStop}
       >
-        <p>Perubahan yang belum disimpan akan hilang. Proposal dan tautan klien tetap seperti sekarang.</p>
+        <p>Unsaved changes will be lost. The proposal and the link of the client stay as they are.</p>
       </ConfirmDialog>
       <LeaveGuard when={isDirty} />
     </>
@@ -398,13 +398,11 @@ function SentBanner({ status }: { status: ProposalStatus }) {
     <p className="cc-alert cc-alert--error">
       {status === 'terkirim' ? (
         <>
-          <strong>Proposal ini sudah dikirim.</strong> Begitu Anda menyimpan, tautan yang dipegang klien berhenti
-          berfungsi dan versi baru harus dikirim.
+          <strong>This proposal has been sent.</strong> As soon as you save, the link the client has stops working and a new version must be sent.
         </>
       ) : (
         <>
-          <strong>Menyimpan membuat proposal ini menjadi draft lagi.</strong> Tautan yang lama ditutup dan versi baru
-          harus dikirim.
+          <strong>Saving turns this proposal back into a draft.</strong> The old link is closed and a new version must be sent.
         </>
       )}
     </p>
@@ -423,13 +421,13 @@ export function EditSentDialog({
   onDone: () => void;
 }) {
   return (
-    <ConfirmDialog title="Ubah proposal yang sudah dikirim" {...props}>
+    <ConfirmDialog title="Edit a sent proposal" {...props}>
       <p>
         {status === 'terkirim'
-          ? 'Klien masih memegang tautan ke versi ini. Begitu perubahan Anda disimpan, tautan itu berhenti berfungsi dan klien tidak bisa menjawab lagi.'
-          : 'Begitu perubahan Anda disimpan, proposal ini menjadi draft lagi dan tautan yang lama ditutup.'}
+          ? 'The client still has a link to this version. As soon as your changes are saved, that link stops working and the client can no longer answer.'
+          : 'As soon as your changes are saved, this proposal becomes a draft again and the old link is closed.'}
       </p>
-      <p>Setelah itu, kirim versi baru supaya klien mendapat tautan baru.</p>
+      <p>After that, send the new version so that the client gets a new link.</p>
     </ConfirmDialog>
   );
 }

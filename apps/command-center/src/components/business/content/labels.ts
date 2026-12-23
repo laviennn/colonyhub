@@ -8,7 +8,7 @@ export const CHANNEL_LABELS: Record<ContentChannel, string> = {
   facebook: 'Facebook',
   x: 'X',
   blog: 'Blog',
-  lainnya: 'Kanal lain',
+  lainnya: 'Other channel',
 };
 
 export const FORMAT_LABELS: Record<ContentFormat, string> = {
@@ -16,25 +16,25 @@ export const FORMAT_LABELS: Record<ContentFormat, string> = {
   story: 'Story',
   reels: 'Reels',
   video: 'Video',
-  artikel: 'Artikel',
-  lainnya: 'Format lain',
+  artikel: 'Article',
+  lainnya: 'Other format',
 };
 
 export const CONTENT_STATUS_LABELS: Record<ContentStatus, string> = {
-  ide: 'Ide',
-  dikerjakan: 'Dikerjakan',
-  menunggu_klien: 'Menunggu klien',
-  disetujui: 'Disetujui',
-  dijadwalkan: 'Dijadwalkan',
-  tayang: 'Tayang',
-  batal: 'Dibatalkan',
+  ide: 'Idea',
+  dikerjakan: 'In progress',
+  menunggu_klien: 'Waiting for client',
+  disetujui: 'Approved',
+  dijadwalkan: 'Scheduled',
+  tayang: 'Published',
+  batal: 'Cancelled',
 };
 
 /** What the button says that moves content to a status. */
 export const MOVE_LABELS: Partial<Record<ContentStatus, string>> = {
-  ide: 'Kembalikan ke ide',
-  dikerjakan: 'Kerjakan',
-  disetujui: 'Tandai disetujui',
-  dijadwalkan: 'Tandai dijadwalkan',
-  tayang: 'Tandai tayang',
+  ide: 'Move back to idea',
+  dikerjakan: 'Start work',
+  disetujui: 'Mark as approved',
+  dijadwalkan: 'Mark as scheduled',
+  tayang: 'Mark as published',
 };

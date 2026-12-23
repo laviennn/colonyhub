@@ -45,14 +45,14 @@ export function PaymentForm({
   const today = todayJakarta();
   const form = useRecordForm<Values, unknown>({
     fields: {
-      receivedOn: { label: 'Diterima pada', show: formatDate },
-      cashAmount: { label: 'Uang yang diterima (Rp)' },
-      hasWithheld: { label: 'Ada pajak yang dipotong klien' },
-      withheldAmount: { label: 'Pajak yang dipotong (Rp)' },
-      method: { label: 'Cara bayar' },
-      reference: { label: 'Nomor atau berita transfer' },
-      proofFileId: { label: 'Bukti' },
-      allowDuplicate: { label: 'Ini memang pembayaran yang berbeda, tetap catat' },
+      receivedOn: { label: 'Received on', show: formatDate },
+      cashAmount: { label: 'Money received (Rp)' },
+      hasWithheld: { label: 'The client withheld tax' },
+      withheldAmount: { label: 'Tax withheld (Rp)' },
+      method: { label: 'Payment method' },
+      reference: { label: 'Transfer number or note' },
+      proofFileId: { label: 'Proof' },
+      allowDuplicate: { label: 'This really is a different payment, record it anyway' },
     },
     values: {
       receivedOn: today,
@@ -67,7 +67,7 @@ export function PaymentForm({
     url: `/api/business/invoices/${invoiceId}/payments`,
     prepare: async ({ receivedOn, cashAmount, withheldAmount }) =>
       localRefusal({
-        ...(receivedOn ? {} : { receivedOn: 'Wajib diisi.' }),
+        ...(receivedOn ? {} : { receivedOn: 'Required.' }),
         ...(amountOf(cashAmount) === null ? { cashAmount: AMOUNT_HELP } : {}),
         ...(amountOf(withheldAmount) === null ? { withheldAmount: AMOUNT_HELP } : {}),
       }),
@@ -106,9 +106,9 @@ export function PaymentForm({
   const withheld = amountOf(values.withheldAmount);
   const askDuplicate = form.refusal?.code === 'possible_duplicate' || values.allowDuplicate;
   return (
-    <RecordFormView form={shown} label="Catat pembayaran" submitLabel="Simpan pembayaran" onCancel={onCancel}>
+    <RecordFormView form={shown} label="Record payment" submitLabel="Save payment" onCancel={onCancel}>
       <p>
-        Sisa tagihan <strong>{formatRupiah(remaining)}</strong>
+        Amount due <strong>{formatRupiah(remaining)}</strong>
       </p>
       <AmountField form={shown} name="cashAmount" autoFocus />
       <CheckField form={shown} name="hasWithheld" />
@@ -117,10 +117,10 @@ export function PaymentForm({
           <AmountField form={shown} name="withheldAmount" />
           <p role="status" className="cc-fin-total">
             {cash === null || withheld === null ? (
-              'Jumlahnya belum bisa dihitung.'
+              'The total cannot be worked out yet.'
             ) : (
               <>
-                Diterima dan dipotong: <strong>{formatRupiah(cash + withheld)}</strong>
+                Received and withheld: <strong>{formatRupiah(cash + withheld)}</strong>
               </>
             )}
           </p>
@@ -129,7 +129,7 @@ export function PaymentForm({
       <TextField form={shown} name="receivedOn" type="date" inputProps={{ max: today }} />
       <ChoiceField form={shown} name="method" options={optionsOf(METHOD_LABELS)} />
       <TextField form={shown} name="reference" optional inputProps={{ maxLength: 200 }} />
-      <FileUpload purpose="pembayaran" label="Bukti (opsional)" onUploaded={({ id }) => set('proofFileId', id)} />
+      <FileUpload purpose="pembayaran" label="Proof (optional)" onUploaded={({ id }) => set('proofFileId', id)} />
       {form.issues.proofFileId ? <p className="cc-ss-error">{form.issues.proofFileId}</p> : null}
       {askDuplicate ? <CheckField form={shown} name="allowDuplicate" /> : null}
     </RecordFormView>

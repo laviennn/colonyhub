@@ -10,7 +10,7 @@ import { businessPage } from '@/lib/business-page';
 import { getPublicWebUrl } from '@/lib/revalidate-web';
 
 /** Never the name or the client: titles end up in the history of the browser and in screen shares. */
-export const metadata: Metadata = { title: 'Proyek | colonyhub' };
+export const metadata: Metadata = { title: 'Project | colonyhub' };
 
 /** `?bagian=milestone` opens that part, for a link from a reminder. */
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ bagian?: string | string[] }> };

@@ -54,15 +54,15 @@ export function RetainerForm({
   const isRunning = retainer?.status === 'aktif';
   const form = useRecordForm<Values, unknown>({
     fields: {
-      clientId: { label: 'Klien' },
-      name: { label: 'Nama retainer' },
-      projectId: { label: 'Proyek' },
+      clientId: { label: 'Client' },
+      name: { label: 'Retainer name' },
+      projectId: { label: 'Project' },
       model: { label: 'Model' },
-      issueDay: { label: 'Ditagih setiap tanggal' },
-      dueInDays: { label: 'Jatuh tempo setelah (hari)' },
-      startsOn: { label: 'Mulai', show: formatDate },
-      endsOn: { label: 'Berakhir', show: formatDate },
-      lines: { label: 'Baris', isLong: true, show: (text) => readLines([text])[0]!.description || '(tanpa uraian)' },
+      issueDay: { label: 'Billing day of the month' },
+      dueInDays: { label: 'Due after (days)' },
+      startsOn: { label: 'Starts', show: formatDate },
+      endsOn: { label: 'Ends', show: formatDate },
+      lines: { label: 'Line', isLong: true, show: (text) => readLines([text])[0]!.description || '(no description)' },
     },
     values: retainer
       ? valuesOf(retainer)
@@ -81,10 +81,10 @@ export function RetainerForm({
     url: retainer ? `${URL}/${retainer.id}` : URL,
     prepare: async (values) =>
       localRefusal({
-        ...(values.clientId ? {} : { clientId: 'Pilih kliennya dulu.' }),
-        ...(values.name.trim() ? {} : { name: 'Wajib diisi.' }),
-        ...(wholeIn(values.issueDay, 1, 31) ? {} : { issueDay: 'Isi tanggal dari 1 sampai 31.' }),
-        ...(wholeIn(values.dueInDays, 0, 365) ? {} : { dueInDays: 'Isi angka dari 0 sampai 365.' }),
+        ...(values.clientId ? {} : { clientId: 'Choose the client first.' }),
+        ...(values.name.trim() ? {} : { name: 'Required.' }),
+        ...(wholeIn(values.issueDay, 1, 31) ? {} : { issueDay: 'Enter a day from 1 to 31.' }),
+        ...(wholeIn(values.dueInDays, 0, 365) ? {} : { dueInDays: 'Enter a number from 0 to 365.' }),
         ...lineIssues(values.lines),
       }),
     toBody: (values) => ({
@@ -106,13 +106,13 @@ export function RetainerForm({
   return (
     <RecordFormView
       form={form}
-      label={retainer ? 'Ubah retainer' : 'Tambah retainer'}
-      submitLabel="Simpan retainer"
+      label={retainer ? 'Edit retainer' : 'Add retainer'}
+      submitLabel="Save retainer"
       onCancel={onCancel}
     >
       {retainer ? (
         <p>
-          Untuk <strong className="cc-anywhere">{retainer.clientName}</strong>. Perubahan berlaku mulai draft berikutnya.
+          For <strong className="cc-anywhere">{retainer.clientName}</strong>. Changes apply from the next draft.
         </p>
       ) : (
         <FinanceClientPicker
@@ -125,17 +125,17 @@ export function RetainerForm({
           }}
         />
       )}
-      <TextField form={form} name="name" inputProps={{ maxLength: 200, placeholder: 'Contoh: Kelola media sosial' }} />
+      <TextField form={form} name="name" inputProps={{ maxLength: 200, placeholder: 'For example: Social media management' }} />
       {work.error ? <RefusalAlert refusal={work.error} onRetry={work.reload} /> : null}
       <div className="cc-form-pair">
-        <SelectField form={form} name="projectId" optional empty="Tanpa proyek" options={work.projects} />
-        <SelectField form={form} name="model" optional empty="Tanpa model" options={MODEL_OPTIONS} />
+        <SelectField form={form} name="projectId" optional empty="No project" options={work.projects} />
+        <SelectField form={form} name="model" optional empty="No model" options={MODEL_OPTIONS} />
       </div>
       <div className="cc-form-pair">
         <TextField
           form={form}
           name="issueDay"
-          hint="Di bulan yang lebih pendek: hari terakhir."
+          hint="In shorter months: the last day."
           inputProps={{ inputMode: 'numeric', maxLength: 2 }}
         />
         <TextField form={form} name="dueInDays" inputProps={{ inputMode: 'numeric', maxLength: 3 }} />
@@ -143,14 +143,14 @@ export function RetainerForm({
       <div className="cc-form-pair">
         {isRunning ? (
           <p className="cc-ss-muted">
-            {retainer.startsOn ? `Mulai ${formatDate(retainer.startsOn)}. ` : ''}Jeda dulu untuk mengubah tanggal mulainya.
+            {retainer.startsOn ? `Starts ${formatDate(retainer.startsOn)}. ` : ''}Pause it first to change the start date.
           </p>
         ) : (
-          <TextField form={form} name="startsOn" type="date" optional hint="Kosong: sejak diaktifkan." />
+          <TextField form={form} name="startsOn" type="date" optional hint="Empty: from the day it is activated." />
         )}
-        <TextField form={form} name="endsOn" type="date" optional hint="Kosong: tanpa batas." />
+        <TextField form={form} name="endsOn" type="date" optional hint="Empty: no end." />
       </div>
-      <h3 className="cc-section-title">Ditagih setiap bulan</h3>
+      <h3 className="cc-section-title">Billed every month</h3>
       <LineRows value={form.values.lines} issues={form.issues} onChange={(lines) => form.set('lines', lines)} />
     </RecordFormView>
   );

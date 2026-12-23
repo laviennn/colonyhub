@@ -194,7 +194,7 @@ describe.skipIf(!databaseUrl)('creators', () => {
       const [expense, ...others] = await allExpenses();
       expect(others).toEqual([]);
       expect(expense).toMatchObject({
-        spentOn: '2027-02-20', categoryKey: 'kol', description: 'Honor KOL', amount: FEE, fund: 'titipan', clientId: campaign.clientId, projectId: null, status: 'sah',
+        spentOn: '2027-02-20', categoryKey: 'kol', description: 'KOL fee', amount: FEE, fund: 'titipan', clientId: campaign.clientId, projectId: null, status: 'sah',
       });
       const [paid] = await db().select().from(kolPlacements);
       expect(paid!.expenseId).toBe(expense!.id);
@@ -231,7 +231,7 @@ describe.skipIf(!databaseUrl)('creators', () => {
       const other = await addPlacement({ agreedFee: FEE, status: 'tayang' });
       expect(await pay(other, { proofFileId: file.id })).toEqual(refused('proof_unavailable'));
       expect(await allExpenses()).toHaveLength(1);
-      const values = { spentOn: '2027-02-20', categoryKey: 'kol', description: 'Honor KOL', amount: FEE, fund: 'bisnis' } as const;
+      const values = { spentOn: '2027-02-20', categoryKey: 'kol', description: 'KOL fee', amount: FEE, fund: 'bisnis' } as const;
       expect(await replaceExpense(expenseId!, { ...values, amount: 1, reason: 'Salah' }, 1, state.actor, op())).toEqual(refused('linked_to_kol'));
       expect(await saveExpense({ ...values, categoryKey: 'tools', id: expenseId!, expectedRevision: 1 }, state.actor, op())).toEqual(refused('linked_to_kol'));
       expect((await saveExpense({ ...values, vendor: 'Bank Contoh', id: expenseId!, expectedRevision: 1 }, state.actor, op())).ok).toBe(true);
@@ -277,7 +277,7 @@ describe.skipIf(!databaseUrl)('creators', () => {
       expect(await done(anonymize())).toEqual({ kolId: kol.id });
       expect((await anonymize()).ok).toBe(true);
       expect((await db().select().from(kols))[0]).toMatchObject({
-        name: 'Kreator terhapus', platforms: [], city: null, email: null, whatsappDigits: null, notes: null,
+        name: 'Deleted creator', platforms: [], city: null, email: null, whatsappDigits: null, notes: null,
         status: 'arsip', niches: ['kuliner'], rates,
       } satisfies Partial<KolRecord>);
       const [placement] = await db().select().from(kolPlacements);
@@ -299,7 +299,7 @@ describe.skipIf(!databaseUrl)('creators', () => {
       expect(await anonymize()).toEqual(refused('has_active_work'));
       await done(pay(live));
       await done(anonymize());
-      expect((await db().select().from(kolCampaigns))[0]).toMatchObject({ name: 'Kampanye terhapus', brief: '' });
+      expect((await db().select().from(kolCampaigns))[0]).toMatchObject({ name: 'Deleted campaign', brief: '' });
       expect((await campaignSummary(campaign.id))!.paid).toBe(FEE);
       expect((await listCampaigns()).items).toEqual([]);
       const operations = await db().select().from(businessOperations).where(eq(businessOperations.kind, 'kol_campaign.save'));

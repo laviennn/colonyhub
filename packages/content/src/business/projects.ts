@@ -100,12 +100,12 @@ export function projectCardOrder(a: ProjectCard, b: ProjectCard): number {
  */
 
 const unitSchema = z.enum(UNIT_SLUGS);
-const someUnitsSchema = unitsSchema.refine((units) => units.length > 0, 'Pilih paling sedikit satu unit.');
+const someUnitsSchema = unitsSchema.refine((units) => units.length > 0, 'Choose at least one unit.');
 const nameSchema = requiredLine(200);
 /** The place in a list. Left out, a new row comes last. */
 const sortSchema = z.number().int().min(0).max(10_000);
 /** Rp0 would look like something to bill, so no amount is null. */
-const amountSchema = rupiahSchema.refine((amount) => amount !== 0, 'Isi nominal di atas Rp0, atau kosongkan.');
+const amountSchema = rupiahSchema.refine((amount) => amount !== 0, 'Enter an amount above Rp0, or leave it empty.');
 
 /** A project without a proposal. One with a proposal is made by the approval of the client. */
 export const projectInputSchema = z
@@ -138,7 +138,7 @@ export const projectPatchSchema = z
   .strict()
   .superRefine((patch, context) => {
     if (Object.values(patch).every((value) => value === undefined)) {
-      context.addIssue({ code: z.ZodIssueCode.custom, message: 'Belum ada yang diubah.' });
+      context.addIssue({ code: z.ZodIssueCode.custom, message: 'Nothing has changed yet.' });
     }
   });
 export type ProjectPatch = z.output<typeof projectPatchSchema>;
@@ -210,7 +210,7 @@ export const teamMemberInputSchema = z
     userId: clearable(idSchema),
     units: unitsSchema,
     /** How many deliverables this person can work on at once. */
-    maxActive: z.number().int().min(1, 'Isi angka dari 1 sampai 50.').max(50, 'Isi angka dari 1 sampai 50.').optional(),
+    maxActive: z.number().int().min(1, 'Enter a number from 1 to 50.').max(50, 'Enter a number from 1 to 50.').optional(),
     /** Only with `finance:view`, like `rateUnit`: another unit makes it another rate. */
     defaultRate: rupiahSchema.nullable().optional(),
     rateUnit: z.enum(RATE_UNITS).nullable().optional(),
@@ -224,7 +224,7 @@ export const teamMemberInputSchema = z
     context.addIssue({
       code: z.ZodIssueCode.custom,
       path: ['rateUnit'],
-      message: 'Pilih tarif ini per proyek, per bulan, atau per jam.',
+      message: 'Choose whether this rate is per project, per month or per hour.',
     });
   });
 export type TeamMemberInput = z.output<typeof teamMemberInputSchema>;
@@ -233,39 +233,39 @@ export type TeamMemberInput = z.output<typeof teamMemberInputSchema>;
 
 /** What to tell the person whose change was refused, for every code. */
 export const PROJECT_MESSAGES = {
-  project_closed: 'Proyek ini sudah selesai atau dibatalkan, jadi tidak bisa diubah. Proyek yang selesai bisa dibuka lagi.',
-  project_open: 'Proyek ini masih terbuka.',
-  project_cancelled: 'Proyek yang dibatalkan tidak bisa dibuka lagi. Buat proyek baru bila pekerjaannya dilanjutkan.',
+  project_closed: 'This project is finished or cancelled, so it cannot be changed. A finished project can be reopened.',
+  project_open: 'This project is still open.',
+  project_cancelled: 'A cancelled project cannot be reopened. Create a new project if the work continues.',
   open_items:
-    'Masih ada deliverable atau milestone yang belum selesai. Milestone yang ditagih setelah selesai tidak akan bisa ditagih. Selesaikan dulu, atau konfirmasi untuk melanjutkan.',
-  cancel_reason_required: 'Tulis alasan proyek ini dibatalkan.',
-  due_before_start: 'Tenggat proyek tidak boleh lebih awal dari tanggal mulainya.',
-  lead_not_found: 'Prospek ini tidak ada pada klien yang dipilih.',
-  member_not_found: 'Anggota tim ini tidak ada. Pilih yang lain.',
-  member_inactive: 'Anggota tim ini nonaktif. Pilih yang masih aktif.',
-  member_deactivate_separately: 'Nonaktifkan anggota tim lewat tombol Nonaktifkan, bukan lewat formulir ini.',
-  member_deactivated: 'Anggota tim ini sudah nonaktif.',
-  account_not_found: 'Akun ini tidak ada atau nonaktif. Pilih yang lain.',
-  account_taken: 'Akun ini sudah tertaut ke anggota tim lain.',
-  rate_incomplete: 'Isi tarif dan satuannya, atau kosongkan keduanya.',
-  review_needs_request: 'Status Review terisi sendiri saat hasilnya dikirim ke klien untuk disetujui.',
-  review_pending: 'Hasil ini sudah dikirim ke klien dan menunggu jawabannya. Buat tautan baru bila tautannya hilang.',
-  deliverable_finished: 'Deliverable ini sudah selesai. Ubah dulu statusnya bila hasilnya perlu disetujui lagi.',
-  result_link_required: 'Isi dulu tautan hasilnya, karena itu yang dibuka klien.',
-  review_point_not_found: 'Titik review ini tidak ada di proyek ini.',
-  deliverable_not_waiting: 'Deliverable ini tidak sedang menunggu jawaban klien. Minta persetujuan lagi untuk membuat tautan.',
-  unit_not_in_project: 'Unit ini tidak ada di proyek ini. Pilih yang lain, atau tambahkan dulu ke proyeknya.',
-  unit_in_use: 'Unit ini masih dipakai deliverable di proyek ini. Pindahkan deliverable-nya ke unit lain atau hapus dulu.',
-  milestone_completed: 'Milestone ini sudah selesai.',
-  milestone_open: 'Milestone ini belum selesai.',
-  milestone_locked: 'Milestone yang sudah selesai tidak bisa diubah atau dihapus. Buka lagi dulu.',
-  milestone_billed: 'Milestone ini sudah masuk invoice. Batalkan dulu invoice-nya.',
-  item_from_proposal: 'Bagian ini berasal dari proposal yang disetujui klien, jadi tidak bisa dihapus.',
-  item_seen_by_client: 'Bagian ini sudah pernah dikirim ke klien, jadi tidak bisa dihapus.',
-  milestone_date_required: 'Isi tanggal milestone ini, karena nominalnya ditagih menurut tanggal.',
-  date_in_future: 'Isi tanggal saat ini sudah dilakukan, paling lambat hari ini.',
-  cycles_unavailable: 'Siklus bulanan hanya untuk proyek Grow dan Scale.',
-  cycle_exists: 'Bulan ini sudah punya siklus di proyek ini.',
-  finance_required: 'Nominal dan waktu penagihan hanya bisa diubah oleh pengguna dengan izin Finance.',
+    'There are still unfinished deliverables or milestones. Milestones that are billed after completion can no longer be billed. Finish them first, or confirm to continue.',
+  cancel_reason_required: 'Write why this project is cancelled.',
+  due_before_start: 'The due date of a project cannot be earlier than its start date.',
+  lead_not_found: 'This lead does not belong to the chosen client.',
+  member_not_found: 'This team member does not exist. Choose another one.',
+  member_inactive: 'This team member is inactive. Choose someone who is active.',
+  member_deactivate_separately: 'Deactivate a team member with the Deactivate button, not with this form.',
+  member_deactivated: 'This team member is already inactive.',
+  account_not_found: 'This account does not exist or is disabled. Choose another one.',
+  account_taken: 'This account is already linked to another team member.',
+  rate_incomplete: 'Enter both the rate and its unit, or leave both empty.',
+  review_needs_request: 'The Review status is set automatically when the result is sent to the client for approval.',
+  review_pending: 'This result has been sent to the client and is waiting for an answer. Create a new link if the link is lost.',
+  deliverable_finished: 'This deliverable is finished. Change its status first if the result needs approval again.',
+  result_link_required: 'Add the link to the result first, because that is what the client opens.',
+  review_point_not_found: 'This review point is not part of this project.',
+  deliverable_not_waiting: 'This deliverable is not waiting for an answer from the client. Ask for approval again to create a link.',
+  unit_not_in_project: 'This unit is not part of this project. Choose another one, or add it to the project first.',
+  unit_in_use: 'This unit is still used by deliverables of this project. Move them to another unit or delete them first.',
+  milestone_completed: 'This milestone is already finished.',
+  milestone_open: 'This milestone is not finished yet.',
+  milestone_locked: 'A finished milestone cannot be changed or deleted. Reopen it first.',
+  milestone_billed: 'This milestone is already on an invoice. Cancel the invoice first.',
+  item_from_proposal: 'This part comes from a proposal the client approved, so it cannot be deleted.',
+  item_seen_by_client: 'This part has been sent to the client before, so it cannot be deleted.',
+  milestone_date_required: 'Enter the date of this milestone, because its amount is billed by date.',
+  date_in_future: 'Enter the date this was done, today at the latest.',
+  cycles_unavailable: 'Monthly cycles are only for Grow and Scale projects.',
+  cycle_exists: 'This month already has a cycle in this project.',
+  finance_required: 'Only users with Finance permission can change the amount and the billing time.',
 } as const;
 export type ProjectRefusalCode = keyof typeof PROJECT_MESSAGES;

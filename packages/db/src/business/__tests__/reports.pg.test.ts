@@ -24,7 +24,7 @@ import {
 import { databaseUrl, done, op, refused, useClientDatabase } from './client-fixtures';
 
 const content = (overrides: Partial<ReportContent> = {}): ReportContent => ({
-  metrics: [{ label: 'Pengunjung', value: '1.200', previous: null, source: 'GA4, 1 sampai 31 Januari 2027' }],
+  metrics: [{ label: 'Pengunjung', value: '1.200', previous: null, source: 'GA4, 1 to 31 Januari 2027' }],
   result: 'Pengunjung naik.',
   cause: 'Artikel baru.',
   nextSteps: ['Tulis dua artikel lagi'],

@@ -46,8 +46,8 @@ export function ProblemList({
       <p id="proposal-problems" aria-live="polite">
         <strong>
           {entries.length > 0
-            ? `Belum bisa dikirim. ${entries.length} hal perlu dilengkapi:`
-            : 'Semua sudah lengkap. Pilih Kirim untuk melanjutkan.'}
+            ? `Cannot be sent yet. Things to complete: ${entries.length}`
+            : 'Everything is complete. Choose Send to continue.'}
         </strong>
       </p>
       {entries.length > 0 ? (

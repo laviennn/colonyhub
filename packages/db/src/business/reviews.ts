@@ -270,7 +270,7 @@ export async function revokeReviewLink(
     if (state === 'diputuskan' && !confirmDecided) {
       return invalid(
         'link_decided',
-        'Klien sudah menjawab lewat tautan ini. Jika ditutup, klien tidak bisa membuka dokumennya lagi. Muat ulang halaman, lalu pilih Tutup tautan.',
+        'The client has already answered with this link. If it is closed, the client can no longer open the document. Reload the page, then choose Close link.',
       );
     }
     await tx
@@ -303,15 +303,15 @@ export async function reissueReviewLink(
       const client = await lockEditableClient(tx, found.clientId);
       if ('ok' in client) return client;
       const rules = KIND_RULES[found.kind];
-      if (!rules) return invalid('review_kind_unsupported', 'Tautan jenis ini belum bisa dibuat ulang.');
+      if (!rules) return invalid('review_kind_unsupported', 'This kind of link cannot be made again yet.');
       const target = await rules.lock(tx, { link: found, client, actor });
       const link = await lockLink(tx, found.id);
       if (!target) return NOT_FOUND;
       if (link.revokeReason === 'diganti') {
-        return invalid('link_replaced', 'Isi dokumen ini sudah berubah, jadi tautan lama tidak bisa dibuka lagi. Kirim versi barunya.');
+        return invalid('link_replaced', 'This document has changed, so the old link can no longer be opened. Send the new version.');
       }
       if ((await decisionsOf(tx, link.id)).length > 0) {
-        return invalid('link_decided', 'Klien sudah menjawab lewat tautan ini, jadi tautannya tidak bisa dibuat ulang.');
+        return invalid('link_decided', 'The client has already answered with this link, so the link cannot be made again.');
       }
       const now = new Date();
       const expiresAt = target.renewUntil(now);

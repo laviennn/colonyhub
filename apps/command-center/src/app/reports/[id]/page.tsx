@@ -10,7 +10,7 @@ import { businessPage } from '@/lib/business-page';
 import { getPublicWebUrl } from '@/lib/revalidate-web';
 
 /** Never the client or the project: titles end up in the history of the browser and in screen shares. */
-export const metadata: Metadata = { title: 'Laporan | colonyhub' };
+export const metadata: Metadata = { title: 'Report | colonyhub' };
 
 type Props = { params: Promise<{ id: string }> };
 

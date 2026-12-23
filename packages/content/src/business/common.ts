@@ -41,10 +41,10 @@ function isPlausibleYear(value: string): boolean {
 
 export const isoDateSchema: z.ZodType<IsoDate> = z
   .string()
-  .refine((value) => isIsoDate(value) && isPlausibleYear(value), 'Tanggal tidak valid.');
+  .refine((value) => isIsoDate(value) && isPlausibleYear(value), 'The date is not valid.');
 export const periodSchema: z.ZodType<Period> = z
   .string()
-  .refine((value) => isPeriod(value) && isPlausibleYear(value), 'Bulan tidak valid.');
+  .refine((value) => isPeriod(value) && isPlausibleYear(value), 'The month is not valid.');
 
 export function todayJakarta(now: Date = new Date()): IsoDate {
   return new Date(now.getTime() + JAKARTA_OFFSET_MS).toISOString().slice(0, 10);
@@ -101,6 +101,9 @@ export function endOfDayJakarta(date: IsoDate): Date {
   return new Date(`${date}T23:59:59.999+07:00`);
 }
 
+/** 1 day, 2 days. For the English texts of the Command Center. */
+export const plural = (count: number, one: string, many = `${one}s`): string => `${count} ${count === 1 ? one : many}`;
+
 /** The service slugs of the public site. */
 export const UNIT_SLUGS = [
   'strategy',
@@ -139,10 +142,10 @@ function isPlainHttpsUrl(value: string): boolean {
 export const httpsUrlSchema: z.ZodType<string> = z
   .string()
   .trim()
-  .max(2048, 'Tautan paling panjang 2.048 karakter.')
-  .refine(isPlainHttpsUrl, 'Tautan harus diawali https:// dan tidak memuat nama pengguna atau kata sandi.');
+  .max(2048, 'Links can have at most 2,048 characters.')
+  .refine(isPlainHttpsUrl, 'Links must start with https:// and must not contain a username or password.');
 
 /** Made by the client once per intent and sent again on a retry, so a repeat has no second effect. */
 export const operationIdSchema: z.ZodType<string> = z
   .string()
-  .refine((value) => /^[A-Za-z0-9_-]{8,80}$/.test(value), 'Kode operasi tidak valid.');
+  .refine((value) => /^[A-Za-z0-9_-]{8,80}$/.test(value), 'The operation code is not valid.');

@@ -71,8 +71,8 @@ export const reviewSubmissionSchema = z
     decisions.forEach(({ itemRef, decision, note }, index) => {
       const report = (field: string, message: string) =>
         context.addIssue({ code: z.ZodIssueCode.custom, path: ['decisions', index, field], message });
-      if (seen.has(itemRef)) report('itemRef', 'Butir ini dijawab dua kali.');
+      if (seen.has(itemRef)) report('itemRef', 'This item is answered twice.');
       seen.add(itemRef);
-      if (decision !== 'setuju' && note === null) report('note', 'Wajib diisi.');
+      if (decision !== 'setuju' && note === null) report('note', 'Required.');
     });
   });

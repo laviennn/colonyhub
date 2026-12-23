@@ -12,8 +12,8 @@ export type Letterhead = {
 };
 
 const FOOTER_NAMES: Record<ClientLocale, string> = {
-  id: 'catatan kaki bahasa Indonesia',
-  en: 'catatan kaki bahasa Inggris',
+  id: 'Indonesian footer',
+  en: 'English footer',
 };
 
 /**
@@ -34,10 +34,10 @@ export function letterheadOf(
     footer: filled(profile?.documentFooter[locale]),
   };
   const names: Record<keyof Letterhead, string> = {
-    legalName: 'nama legal',
-    address: 'alamat',
+    legalName: 'legal name',
+    address: 'address',
     email: 'email',
-    phone: 'telepon',
+    phone: 'phone',
     taxId: 'NPWP',
     footer: FOOTER_NAMES[locale],
   };

@@ -6,23 +6,23 @@ test('a report is written, shared and read, and a change closes the link', async
   const SHOTS = process.env.BUSINESS_E2E_SHOTS;
   const project = await data.addProject();
   await open(page, `/reports?project=${project.id}`);
-  await page.getByRole('dialog').getByRole('button', { name: /Buat/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /Create/ }).click();
   await page.waitForURL(/\/reports\/[0-9a-f-]{36}$/);
-  const share = page.getByRole('button', { name: /Bagikan ke klien/ });
+  const share = page.getByRole('button', { name: /Share with client/ });
   await share.click();
-  await page.getByRole('button', { name: 'Bagikan dan buat tautan' }).click();
-  await expect(page.locator('.cc-alert--error').first()).toContainText('Lengkapi');
+  await page.getByRole('button', { name: 'Share and create link' }).click();
+  await expect(page.locator('.cc-alert--error').first()).toContainText('Complete');
 
   await page.locator('textarea').nth(0).fill('Situs contoh sudah tayang.');
   await page.locator('textarea').nth(1).fill('Teksnya selesai lebih awal.');
-  const steps = page.getByRole('region', { name: 'Langkah berikutnya' });
-  if ((await steps.locator('input, textarea').count()) === 0) await steps.getByRole('button', { name: /Tambah/ }).click();
+  const steps = page.getByRole('region', { name: 'Next steps' });
+  if ((await steps.locator('input, textarea').count()) === 0) await steps.getByRole('button', { name: /Add/ }).click();
   await steps.locator('input, textarea').first().fill('Menulis dua artikel contoh.');
-  await page.getByRole('button', { name: 'Simpan laporan' }).click();
-  await expect(page.locator('.cc-save-note')).toHaveText('Semua perubahan tersimpan');
+  await page.getByRole('button', { name: 'Save report' }).click();
+  await expect(page.locator('.cc-save-note')).toHaveText('All changes saved');
   await share.click();
-  await page.getByRole('button', { name: 'Bagikan dan buat tautan' }).click();
-  const link = await page.getByRole('textbox', { name: 'Tautan untuk klien' }).inputValue();
+  await page.getByRole('button', { name: 'Share and create link' }).click();
+  const link = await page.getByRole('textbox', { name: 'Link for the client' }).inputValue();
 
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   const client = await context.newPage();
@@ -37,8 +37,8 @@ test('a report is written, shared and read, and a change closes the link', async
 
   await open(page, page.url());
   await page.locator('textarea').nth(0).fill('Situs contoh tayang dua hari lebih awal.');
-  await page.getByRole('button', { name: 'Simpan laporan' }).click();
-  await page.getByRole('button', { name: 'Simpan dan tutup tautan' }).click();
+  await page.getByRole('button', { name: 'Save report' }).click();
+  await page.getByRole('button', { name: 'Save and close link' }).click();
   await expect(noticeOf(page)).toBeVisible();
   await client.reload();
   await expect(client.getByText('Situs contoh sudah tayang.')).toHaveCount(0);

@@ -213,7 +213,7 @@ describe.skipIf(!databaseUrl)('clients', () => {
         expect(await findPossibleDuplicates(input)).toEqual([]);
       }
       await done(anonymizeClient(lead.clientId, state.actor, op()));
-      expect(await findPossibleDuplicates({ name: 'Klien terhapus' })).toEqual([]);
+      expect(await findPossibleDuplicates({ name: 'Deleted client' })).toEqual([]);
     });
   });
 
@@ -495,7 +495,7 @@ describe.skipIf(!databaseUrl)('clients', () => {
       expect(await leadSourceFunnel(range)).toEqual(funnel);
       const detail = (await getClient(clientId))!;
       expect(detail.client).toMatchObject({
-        name: 'Klien terhapus',
+        name: 'Deleted client',
         stage: 'klien',
         billingAddress: null,
         notes: null,
@@ -505,10 +505,10 @@ describe.skipIf(!databaseUrl)('clients', () => {
       expect(detail.contacts).toEqual([]);
       expect(detail.leads).toHaveLength(2);
       for (const lead of detail.leads) {
-        expect(lead).toMatchObject({ title: 'Prospek terhapus', source: 'instagram', nextActionOn: null, activities: [] });
+        expect(lead).toMatchObject({ title: 'Deleted lead', source: 'instagram', nextActionOn: null, activities: [] });
       }
-      expect(detail.accessRecords).toMatchObject([{ holderName: 'Terhapus', accountHint: null, vaultReference: null }]);
-      expect(detail.renewals).toMatchObject([{ name: 'Perpanjangan terhapus', status: 'dihentikan', cost: 250_000 }]);
+      expect(detail.accessRecords).toMatchObject([{ holderName: 'Deleted', accountHint: null, vaultReference: null }]);
+      expect(detail.renewals).toMatchObject([{ name: 'Deleted renewal', status: 'dihentikan', cost: 250_000 }]);
     });
 
     it('does not touch another client or its operations', async () => {
@@ -599,8 +599,8 @@ describe.skipIf(!databaseUrl)('clients', () => {
       const [moved, cleared] = await overlap(one.clientId, win(one.id), anonymize(one.clientId));
       expect([moved.ok, cleared.ok]).toEqual([true, true]);
       expect(await getClient(one.clientId)).toMatchObject({
-        client: { name: 'Klien terhapus', stage: 'klien' },
-        leads: [{ title: 'Prospek terhapus', stage: 'menang' }],
+        client: { name: 'Deleted client', stage: 'klien' },
+        leads: [{ title: 'Deleted lead', stage: 'menang' }],
       });
 
       const two = await addLead({ need: 'Rahasia' });
@@ -608,8 +608,8 @@ describe.skipIf(!databaseUrl)('clients', () => {
       expect(clearedFirst.ok).toBe(true);
       expect(late).toEqual(refused('client_anonymized'));
       expect(await getClient(two.clientId)).toMatchObject({
-        client: { name: 'Klien terhapus', stage: 'prospek' },
-        leads: [{ title: 'Prospek terhapus', stage: 'baru' }],
+        client: { name: 'Deleted client', stage: 'prospek' },
+        leads: [{ title: 'Deleted lead', stage: 'baru' }],
       });
     });
 

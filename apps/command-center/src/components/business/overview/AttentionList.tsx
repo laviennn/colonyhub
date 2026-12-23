@@ -13,9 +13,9 @@ export function AttentionList({ items, today }: { items: AttentionItem[]; today:
   return (
     <section className="cc-card cc-stack" aria-labelledby="attention">
       <h2 id="attention" className="cc-card-title">
-        Perlu ditangani
+        Needs attention
       </h2>
-      {items.length === 0 ? <EmptyState>Tidak ada yang perlu ditangani hari ini.</EmptyState> : null}
+      {items.length === 0 ? <EmptyState>Nothing needs attention today.</EmptyState> : null}
       {ATTENTION_STATES.map((state) => {
         const group = items.filter((item) => item.state === state);
         if (group.length === 0) return null;

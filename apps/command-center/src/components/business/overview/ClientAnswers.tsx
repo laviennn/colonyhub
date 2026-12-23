@@ -7,12 +7,12 @@ import { LongList } from './LongList';
 const KIND_NAMES: Record<ReviewKind, string> = {
   proposal: 'proposal',
   deliverable: 'deliverable',
-  content: 'konten',
-  report: 'laporan',
-  portfolio: 'portofolio',
-  testimonial: 'testimoni',
+  content: 'content',
+  report: 'report',
+  portfolio: 'portfolio',
+  testimonial: 'testimonial',
 };
-const VERBS: Record<ReviewDecision, string> = { setuju: 'menyetujui', revisi: 'meminta revisi', tolak: 'menolak' };
+const VERBS: Record<ReviewDecision, string> = { setuju: 'approved', revisi: 'asked for changes to', tolak: 'declined' };
 const MARKS: Record<ReviewDecision, string> = { setuju: '✓', revisi: '↺', tolak: '×' };
 
 /** Toko Contoh meminta revisi 2 konten */
@@ -23,11 +23,11 @@ export function ClientAnswers({ answers, sinceDays }: { answers: ClientAnswer[];
   return (
     <section className="cc-card cc-stack" aria-labelledby="client-answers">
       <h2 id="client-answers" className="cc-card-title">
-        Jawaban klien
+        Client answers
       </h2>
-      {answers.length === 0 ? <EmptyState>Belum ada jawaban dalam {sinceDays} hari terakhir.</EmptyState> : null}
+      {answers.length === 0 ? <EmptyState>No answers in the last {sinceDays} days.</EmptyState> : null}
       <LongList
-        about="Jawaban klien"
+        about="Client answers"
         rows={answers.map((answer) => ({
           key: `${answer.href} ${answer.decision} ${answer.decidedAt}`,
           row: (

@@ -6,7 +6,7 @@ import { ProjectBoard } from '@/components/business/projects/ProjectBoard';
 import { BusinessScreen } from '@/components/business/shared';
 import { businessPage } from '@/lib/business-page';
 
-export const metadata: Metadata = { title: 'Proyek | colonyhub' };
+export const metadata: Metadata = { title: 'Project | colonyhub' };
 
 export default businessPage({ menu: 'projects', action: 'view' }, async (_props, { user, can }) => {
   const today = todayJakarta();

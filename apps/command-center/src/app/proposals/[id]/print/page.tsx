@@ -11,7 +11,7 @@ import { BusinessScreen } from '@/components/business/shared/BusinessScreen';
 import { businessPage } from '@/lib/business-page';
 
 /** The document has a title of its own, with its number. This one is for when there is no document. */
-export const metadata: Metadata = { title: 'Cetak proposal | colonyhub' };
+export const metadata: Metadata = { title: 'Print proposal | colonyhub' };
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ versi?: string | string[] }> };
 
@@ -27,16 +27,15 @@ export default businessPage<Props>({ menu: 'proposals', action: 'view' }, async 
       <AppShell user={user}>
         <BusinessScreen>
           <div className="cc-page-head">
-            <h1>Belum ada yang bisa dicetak</h1>
+            <h1>Nothing to print yet</h1>
           </div>
           <div className="cc-card cc-stack">
             <p>
-              Proposal ini belum pernah dikirim. Yang dicetak selalu versi yang sudah dikirim, supaya isinya sama dengan
-              yang dibaca klien.
+              This proposal has never been sent. Only a sent version is printed, so that it matches what the client reads.
             </p>
             <div className="cc-actions">
               <Link href={back} className="cc-btn cc-btn--navy">
-                Kembali ke proposal
+                Back to proposal
               </Link>
             </div>
           </div>
@@ -65,26 +64,26 @@ export default businessPage<Props>({ menu: 'proposals', action: 'view' }, async 
   const isBeingChanged = status === 'draft' && clientName !== null;
   const notices = [
     isBeingChanged &&
-      `Ada draft yang lebih baru dan belum dikirim. Yang tercetak di sini tetap versi ${versionNo}, seperti yang dikirim.`,
+      `There is a newer draft that has not been sent. What prints here is still version ${versionNo}, as it was sent.`,
     status === 'revisi' &&
       versionNo === currentVersion &&
-      `Klien meminta revisi untuk versi ${versionNo}. Catatan ini tidak ikut tercetak.`,
+      `The client asked for changes to version ${versionNo}. This note is not printed.`,
     mark === 'dibatalkan' &&
-      `Proposal ini sudah dibatalkan. Yang tercetak di sini versi ${versionNo} seperti yang dulu dikirim, dengan tanda bahwa proposalnya dibatalkan.`,
-    mark === 'ditolak' && `Klien menolak versi ${versionNo}. Tandanya ikut tercetak.`,
-    mark === 'kedaluwarsa' && `Masa berlaku versi ${versionNo} sudah habis. Tandanya ikut tercetak.`,
+      `This proposal is cancelled. What prints here is version ${versionNo} as it was sent, marked as cancelled.`,
+    mark === 'ditolak' && `The client declined version ${versionNo}. The mark is printed too.`,
+    mark === 'kedaluwarsa' && `Version ${versionNo} has expired. The mark is printed too.`,
   ].filter((notice) => notice !== false);
 
   return (
     <AppShell user={user}>
       <BusinessScreen>
         <PrintStage
-          back={{ href: back, label: 'Kembali ke proposal' }}
+          back={{ href: back, label: 'Back to proposal' }}
           missing={missing}
           canFillProfile={user.isSuperAdmin}
           controls={
             detail.versions.length > 1 ? (
-              <nav aria-label="Versi yang dicetak" className="pd-choices">
+              <nav aria-label="Version to print" className="pd-choices">
                 {detail.versions.map((version) => (
                   <Link
                     key={version.versionNo}
@@ -92,8 +91,8 @@ export default businessPage<Props>({ menu: 'proposals', action: 'view' }, async 
                     className="cc-pill"
                     aria-current={version.versionNo === versionNo ? 'page' : undefined}
                   >
-                    Versi {version.versionNo}
-                    {version.versionNo === currentVersion ? '' : ', sudah diganti'}
+                    Version {version.versionNo}
+                    {version.versionNo === currentVersion ? '' : ', replaced'}
                   </Link>
                 ))}
               </nav>

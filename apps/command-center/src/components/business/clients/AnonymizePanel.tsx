@@ -4,11 +4,11 @@ import type { PublicContentOfClient } from '@colonyhub/db';
 import { ErasePanel, RefusalAlert, useReading } from '../shared';
 
 const REMOVED = [
-  'nama, semua kontak, data tagihan, dan catatan klien',
-  'isi prospek dan semua aktivitasnya',
-  'layanan dan pemegang akses',
-  'nama perpanjangan, dan pengingatnya berhenti',
-  'konten di kalender dan brief kampanye',
+  'name, all contacts, billing details and notes of the client',
+  'the content of leads and all their activities',
+  'services and access holders',
+  'names of renewals, and their reminders stop',
+  'content in the calendar and campaign briefs',
 ];
 
 /** Says which published work and testimonials leave the site, so nobody confirms what they could not read. */
@@ -33,24 +33,24 @@ export function AnonymizePanel({
       name={client?.name ?? ''}
       url={url}
       body={{ inactive: onlyInactive }}
-      removed={content?.reports ? [...REMOVED, `${content.reports} laporan bulanan, termasuk yang sudah dibagikan`] : REMOVED}
-      kept="Sumber, tahap, dan tanggal prospek tetap tersimpan tanpa nama, untuk statistik."
+      removed={content?.reports ? [...REMOVED, `monthly reports (${content.reports}), including the ones already shared`] : REMOVED}
+      kept="The source, stage and dates of leads are kept without a name, for statistics."
       isReady={content !== null && content !== undefined}
       onClose={onClose}
       onDone={onDone}
     >
       {content && content.works.length + content.testimonials.length > 0 ? (
         <div>
-          <p className="cc-section-title">Ditarik dari situs, lalu dihapus</p>
+          <p className="cc-section-title">Taken off the site, then deleted</p>
           <ul className="cc-bullets">
             {content.works.map(({ title, isPublished }, index) => (
               <li key={`work-${index}`}>
-                Karya &ldquo;{title}&rdquo; dengan gambarnya ({isPublished ? 'sedang terbit' : 'tidak terbit'})
+                Portfolio item &ldquo;{title}&rdquo; with its images ({isPublished ? 'published' : 'not published'})
               </li>
             ))}
             {content.testimonials.map(({ personName, isPublished }, index) => (
               <li key={`testimonial-${index}`}>
-                Testimoni {personName} ({isPublished ? 'sedang terbit' : 'tidak terbit'})
+                Testimonial {personName} ({isPublished ? 'published' : 'not published'})
               </li>
             ))}
           </ul>
@@ -59,7 +59,7 @@ export function AnonymizePanel({
       {unread ? (
         <RefusalAlert refusal={unread} onRetry={reload} />
       ) : content ? null : (
-        <p role="status">Memeriksa karya dan testimoni…</p>
+        <p role="status">Checking portfolio items and testimonials…</p>
       )}
     </ErasePanel>
   );

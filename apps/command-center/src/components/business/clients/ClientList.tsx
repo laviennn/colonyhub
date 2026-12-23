@@ -60,24 +60,24 @@ export function ClientList({
     <>
       <div className="cc-toolbar">
         <ClientTabs current="klien" />
-        <div className="cc-toolbar-filters" role="search" aria-label="Cari klien">
+        <div className="cc-toolbar-filters" role="search" aria-label="Search clients">
           <SearchField
-            label="Cari klien"
-            placeholder="Cari nama, email, nomor"
+            label="Search clients"
+            placeholder="Search name, email, number"
             value={filters.q}
             onChange={(value) => setFilter('q', value)}
           />
           {access.create ? (
             <button type="button" className="cc-btn cc-btn--ghost" onClick={() => setIsAdding(true)}>
-              + Tambah klien
+              + Add client
             </button>
           ) : null}
         </div>
       </div>
 
-      <div role="group" aria-label="Saring klien" className="cc-filters">
+      <div role="group" aria-label="Filter clients" className="cc-filters">
         <button type="button" className="cc-pill" aria-pressed={!filters.stage && !isInactive} onClick={() => choose('')}>
-          Semua
+          All
         </button>
         {Object.entries(CLIENT_STAGE_LABELS).map(([stage, label]) => (
           <button
@@ -91,32 +91,31 @@ export function ClientList({
           </button>
         ))}
         <button type="button" className="cc-pill" aria-pressed={isInactive} onClick={() => choose('', INACTIVE)}>
-          Tanpa aktivitas 12 bulan
+          No activity for 12 months
         </button>
       </div>
 
       {showsInactive ? (
         <p className="cc-alert">
-          Mereka tidak pernah menjadi klien dan tidak punya aktivitas selama 12 bulan atau lebih. Kebijakan privasi
-          colonyhub menjanjikan data pribadi mereka dihapus.
+          They were never a client and have had no activity for 12 months or longer. The colonyhub privacy policy promises that their personal data is deleted.
         </p>
       ) : null}
 
       <div aria-busy={list.loading} className="cc-stack">
         <p role="status" className="cc-sr">
-          {list.loading ? 'Memuat…' : list.isFiltered ? `${items.length} data cocok.` : ''}
+          {list.loading ? 'Loading…' : list.isFiltered ? `Records found: ${items.length}.` : ''}
         </p>
         {list.error ? (
           <RefusalAlert refusal={list.error} onRetry={list.reload} />
         ) : items.length === 0 ? (
           <EmptyState>
             {list.loading
-              ? 'Memuat…'
+              ? 'Loading…'
               : isInactive && !filters.q
-                ? 'Tidak ada data yang perlu dihapus.'
+                ? 'No data needs to be deleted.'
                 : list.isFiltered
-                  ? 'Tidak ada klien yang cocok.'
-                  : 'Belum ada klien. Prospek yang Anda catat juga muncul di sini.'}
+                  ? 'No clients match.'
+                  : 'No clients yet. Leads that you record show here too.'}
           </EmptyState>
         ) : (
           <ul className="cc-list">
@@ -129,13 +128,13 @@ export function ClientList({
                   <p className="cc-client-contact">{describeContact(client)}</p>
                   <p className="cc-list-meta">
                     <ClientStageBadge stage={client.stage} />
-                    <span>{client.openLeads > 0 ? `${client.openLeads} prospek terbuka` : 'Tanpa prospek terbuka'}</span>
-                    <span>Aktivitas terakhir {formatDay(client.lastActivityOn, today)}</span>
+                    <span>{client.openLeads > 0 ? `Open leads: ${client.openLeads}` : 'No open leads'}</span>
+                    <span>Last activity {formatDay(client.lastActivityOn, today)}</span>
                   </p>
                 </div>
                 {showsInactive && access.delete ? (
                   <button type="button" className="cc-btn cc-btn--danger" onClick={() => setRemoving(client)}>
-                    Hapus data pribadi<span className="cc-sr"> {client.name}</span>
+                    Delete personal data<span className="cc-sr"> {client.name}</span>
                   </button>
                 ) : null}
               </li>
@@ -146,7 +145,7 @@ export function ClientList({
         <LimitNote reached={list.limitReached} count={items.length} />
       </div>
 
-      <SidePanel open={isAdding} onClose={() => setIsAdding(false)} title="Tambah klien">
+      <SidePanel open={isAdding} onClose={() => setIsAdding(false)} title="Add client">
         <ClientForm
           people={people}
           onCancel={() => setIsAdding(false)}
@@ -163,7 +162,7 @@ export function ClientList({
         onClose={() => setRemoving(null)}
         onDone={() => {
           setRemoving(null);
-          notify('Data pribadi sudah dihapus.');
+          notify('Personal data deleted.');
         }}
       />
     </>
@@ -171,7 +170,7 @@ export function ClientList({
 }
 
 function describeContact({ primaryContact: contact }: ClientItem): string {
-  if (!contact) return 'Belum ada kontak';
+  if (!contact) return 'No contact yet';
   const reach = contact.whatsappDigits ? formatWhatsappDisplay(contact.whatsappDigits) : contact.email;
   return reach ? `${contact.name}, ${reach}` : contact.name;
 }

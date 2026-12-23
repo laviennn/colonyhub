@@ -14,12 +14,12 @@ type Values = {
 };
 
 const FIELDS: Fields<Values> = {
-  name: { label: 'Nama' },
-  roleTitle: { label: 'Jabatan' },
-  whatsappDigits: { label: 'Nomor WhatsApp' },
+  name: { label: 'Name' },
+  roleTitle: { label: 'Job title' },
+  whatsappDigits: { label: 'WhatsApp number' },
   email: { label: 'Email' },
-  isPrimary: { label: 'Kontak utama' },
-  isBilling: { label: 'Menerima tagihan' },
+  isPrimary: { label: 'Main contact' },
+  isBilling: { label: 'Receives invoices' },
 };
 
 const valuesOf = (contact: ContactView): Values => ({
@@ -70,8 +70,8 @@ export function ContactForm({
   return (
     <RecordFormView
       form={form}
-      label={contact ? 'Ubah kontak' : 'Tambah kontak'}
-      submitLabel="Simpan kontak"
+      label={contact ? 'Edit contact' : 'Add contact'}
+      submitLabel="Save contact"
       onCancel={onCancel}
       cancelLabel={cancelLabel}
     >
@@ -82,7 +82,7 @@ export function ContactForm({
         name="whatsappDigits"
         type="tel"
         optional
-        hint="Nomor luar negeri diawali tanda +."
+        hint="Start foreign numbers with a + sign."
         inputProps={{ maxLength: 40 }}
       />
       <TextField form={form} name="email" type="email" optional inputProps={{ maxLength: 254 }} />
@@ -90,7 +90,7 @@ export function ContactForm({
         form={form}
         name="isPrimary"
         disabled={isPrimary}
-        hint={isPrimary ? 'Untuk menggantinya, tandai kontak lain sebagai kontak utama.' : undefined}
+        hint={isPrimary ? 'To change it, mark another contact as the main contact.' : undefined}
       />
       <CheckField form={form} name="isBilling" />
     </RecordFormView>

@@ -34,7 +34,7 @@ const bankAccountSchema = z
     number: z
       .string()
       .transform(plainAccountNumber)
-      .pipe(z.string().regex(ACCOUNT_NUMBER, 'Nomor rekening tidak valid. Isi paling sedikit 5 angka.')),
+      .pipe(z.string().regex(ACCOUNT_NUMBER, 'The account number is not valid. Enter at least 5 digits.')),
     holder: requiredLine(160),
   })
   .strict();
@@ -51,7 +51,7 @@ export const businessProfileInputSchema = z
     address: requiredParagraph(500),
     email: z.string().pipe(emailSchema),
     /** Printed as it was typed. */
-    phone: line(40).refine(isPhone, 'Nomor telepon tidak valid.'),
+    phone: line(40).refine(isPhone, 'The phone number is not valid.'),
     taxId: z
       .string()
       .nullable()
@@ -60,7 +60,7 @@ export const businessProfileInputSchema = z
       .transform((text) => text || null),
     bankAccounts: z
       .array(bankAccountSchema)
-      .max(10, 'Paling banyak 10 rekening.')
+      .max(10, 'At most 10 bank accounts.')
       .superRefine((accounts, context) => {
         const seen = new Set<string>();
         accounts.forEach(({ bank, number }, index) => {
@@ -69,7 +69,7 @@ export const businessProfileInputSchema = z
             context.addIssue({
               code: z.ZodIssueCode.custom,
               path: [index, 'number'],
-              message: 'Rekening ini sudah ada di atas.',
+              message: 'This account is already listed above.',
             });
           }
           seen.add(key);

@@ -9,7 +9,7 @@ const fetchMock = vi.fn<typeof fetch>();
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 const sent = (index: number) => JSON.parse(String(fetchMock.mock.calls[index]![1]!.body));
 const stored = (overrides: Partial<Item> = {}): Item => ({ id: '1', name: 'Contoh', note: '', revision: 1, ...overrides });
-const conflict = () => json(409, { ok: false, code: 'conflict', error: 'Diubah orang lain.', currentRevision: 2 });
+const conflict = () => json(409, { ok: false, code: 'conflict', error: 'Changed orang lain.', currentRevision: 2 });
 
 /** Something that ends when the test says so. */
 function later<T>() {
@@ -107,7 +107,7 @@ it('keeps the input after a lost answer and cannot store a corrected version twi
 
 it('marks refused fields and clears a mark when that field changes', async () => {
   const form = newForm();
-  const issues = { 'input.name': 'Wajib diisi.', 'input.note': 'Salah.' };
+  const issues = { 'input.name': 'Required.', 'input.note': 'Salah.' };
   fetchMock.mockResolvedValueOnce(json(400, { ok: false, code: 'invalid_input', error: 'Periksa', issues }));
   await form.submit(options);
   form.set('name', 'Contoh');
@@ -122,15 +122,15 @@ it('after a conflict keeps what was typed, also while the latest values were on 
   const saving = form.submit(options);
   await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   form.set('name', 'Isian saya yang lebih panjang');
-  reading.resolve(json(200, { ok: true, value: stored({ name: 'Orang lain', note: 'Baru', revision: 2 }) }));
+  reading.resolve(json(200, { ok: true, value: stored({ name: 'Orang lain', note: 'New', revision: 2 }) }));
   await saving;
   expect(form.getState()).toMatchObject({
-    values: { name: 'Isian saya yang lebih panjang', note: 'Baru' },
-    stored: { name: 'Orang lain', note: 'Baru' },
+    values: { name: 'Isian saya yang lebih panjang', note: 'New' },
+    stored: { name: 'Orang lain', note: 'New' },
     conflict: {
       differences: [
         { name: 'name', latest: 'Orang lain', kept: 'Isian saya yang lebih panjang' },
-        { name: 'note', latest: 'Baru', kept: null },
+        { name: 'note', latest: 'New', kept: null },
       ],
     },
     busy: false,
@@ -138,7 +138,7 @@ it('after a conflict keeps what was typed, also while the latest values were on 
 
   fetchMock.mockResolvedValueOnce(json(200, { ok: true, value: stored({ revision: 3 }) }));
   await form.submit(options);
-  expect(sent(2)).toMatchObject({ expectedRevision: 2, patch: { name: 'Isian saya yang lebih panjang', note: 'Baru' } });
+  expect(sent(2)).toMatchObject({ expectedRevision: 2, patch: { name: 'Isian saya yang lebih panjang', note: 'New' } });
   expect(form.getState().conflict).toBeNull();
 });
 
@@ -159,12 +159,12 @@ it('keeps the form as it was when the latest values cannot be read', async () =>
 
 it('forgets the messages of a list as soon as something in the list changes', async () => {
   const form = createRecordForm<{ name: string; rows: string[] }>({ values: { name: '', rows: ['a', 'b'] } });
-  const issues = { 'input.rows.1.number': 'Salah.', 'input.name': 'Wajib diisi.', 'input.rowsNote': 'Lain.' };
+  const issues = { 'input.rows.1.number': 'Salah.', 'input.name': 'Required.', 'input.rowsNote': 'Lain.' };
   fetchMock.mockResolvedValueOnce(json(400, { ok: false, code: 'invalid_input', error: 'Periksa.', issues }));
   await form.submit({ send: createSender(), url: '/api/business/contoh', toBody: (values) => values, onSaved: vi.fn() });
   // Without its first row, number 1 would be another row.
   form.set('rows', ['b']);
-  expect(form.getState().refusal!.issues).toEqual({ name: 'Wajib diisi.', rowsNote: 'Lain.' });
+  expect(form.getState().refusal!.issues).toEqual({ name: 'Required.', rowsNote: 'Lain.' });
 });
 
 it('sends what belongs to the request next to the patch', async () => {

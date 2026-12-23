@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { MODEL_UNITS, todayJakarta, UNIT_SLUGS, type Model, type OpenItems } from '@colonyhub/content/business';
+import { plural, MODEL_UNITS, todayJakarta, UNIT_SLUGS, type Model, type OpenItems } from '@colonyhub/content/business';
 import type { ProjectRecord } from '@colonyhub/db';
 import { ClientPicker, type PickedClient } from '../proposals/ClientPicker';
 import { MODEL_LABELS } from '../proposals/labels';
@@ -51,14 +51,14 @@ export function NewProjectForm({
   const [client, setClient] = useState<PickedClient | null>(null);
   const form = useRecordForm<NewValues, Pick<ProjectRecord, 'id'>>({
     fields: {
-      clientId: { label: 'Klien' },
-      name: { label: 'Nama proyek' },
+      clientId: { label: 'Client' },
+      name: { label: 'Project name' },
       model: { label: 'Model' },
-      units: { label: 'Unit' },
-      leadMemberId: { label: 'Penanggung jawab' },
-      startOn: { label: 'Mulai' },
-      dueOn: { label: 'Tenggat' },
-      notes: { label: 'Catatan' },
+      units: { label: 'Units' },
+      leadMemberId: { label: 'Owner' },
+      startOn: { label: 'Starts' },
+      dueOn: { label: 'Due' },
+      notes: { label: 'Notes' },
     },
     values: {
       clientId: '',
@@ -80,14 +80,14 @@ export function NewProjectForm({
   });
   const { model } = form.values;
   return (
-    <RecordFormView form={form} label="Buat proyek" submitLabel="Buat proyek" onCancel={onCancel}>
+    <RecordFormView form={form} label="New project" submitLabel="New project" onCancel={onCancel}>
       <p className="cc-ss-muted">
-        Untuk pekerjaan tanpa proposal. Proyek dari proposal dibuat sendiri saat klien menyetujuinya.
+        For work without a proposal. A project from a proposal is made automatically when the client approves it.
       </p>
       <ClientPicker
         url="/api/business/projects/clients"
         value={client}
-        error={form.issues.clientId && 'Pilih kliennya dulu.'}
+        error={form.issues.clientId && 'Choose the client first.'}
         onChange={(next) => {
           setClient(next);
           form.set('clientId', next?.id ?? '');
@@ -104,10 +104,10 @@ export function NewProjectForm({
         }}
       />
       {model === 'seed' ? null : (
-        <p className="cc-ss-muted">Proyek {MODEL_LABELS[model as Model]} mendapat siklus bulanan, mulai dari bulan tanggal mulainya.</p>
+        <p className="cc-ss-muted">{MODEL_LABELS[model as Model]} projects get a monthly cycle, from the month of the start date.</p>
       )}
       <ChoiceField form={form} name="units" options={optionsOf(UNIT_LABELS)} />
-      <SelectField form={form} name="leadMemberId" optional empty="Belum ada" options={assigneeOptions(assignees, null)} />
+      <SelectField form={form} name="leadMemberId" optional empty="None yet" options={assigneeOptions(assignees, null)} />
       <div className="cc-form-pair">
         <TextField form={form} name="startOn" type="date" />
         <TextField form={form} name="dueOn" type="date" optional />
@@ -143,11 +143,11 @@ export function ProjectForm({
   const people = assigneeOptions(assignees, project.leadMemberId);
   const form = useRecordForm<EditValues, unknown>({
     fields: {
-      name: { label: 'Nama proyek' },
-      units: { label: 'Unit', show: labelOf(UNIT_LABELS) },
-      leadMemberId: { label: 'Penanggung jawab', show: labelOf(Object.fromEntries(people)) },
-      startOn: { label: 'Mulai', show: formatDate },
-      dueOn: { label: 'Tenggat', show: formatDate },
+      name: { label: 'Project name' },
+      units: { label: 'Units', show: labelOf(UNIT_LABELS) },
+      leadMemberId: { label: 'Owner', show: labelOf(Object.fromEntries(people)) },
+      startOn: { label: 'Starts', show: formatDate },
+      dueOn: { label: 'Due', show: formatDate },
     },
     values: editValuesOf(project),
     revision: project.revision,
@@ -157,10 +157,10 @@ export function ProjectForm({
     onSaved,
   });
   return (
-    <RecordFormView form={form} label="Ubah proyek" submitLabel="Simpan perubahan" onCancel={onCancel}>
+    <RecordFormView form={form} label="Edit project" submitLabel="Save changes" onCancel={onCancel}>
       <TextField form={form} name="name" autoFocus inputProps={{ maxLength: 200 }} />
       <ChoiceField form={form} name="units" options={optionsOf(UNIT_LABELS)} />
-      <SelectField form={form} name="leadMemberId" optional empty="Belum ada" options={people} />
+      <SelectField form={form} name="leadMemberId" optional empty="None yet" options={people} />
       <div className="cc-form-pair">
         <TextField form={form} name="startOn" type="date" />
         <TextField form={form} name="dueOn" type="date" optional />
@@ -169,7 +169,7 @@ export function ProjectForm({
   );
 }
 
-const NOTES_FIELDS: Fields<{ notes: string }> = { notes: { label: 'Catatan' } };
+const NOTES_FIELDS: Fields<{ notes: string }> = { notes: { label: 'Notes' } };
 const notesOf = ({ notes }: Project) => ({ notes: notes ?? '' });
 
 export function NotesForm({ project, onSaved, onCancel }: FormProps & { project: Project; onSaved: () => void }) {
@@ -183,8 +183,8 @@ export function NotesForm({ project, onSaved, onCancel }: FormProps & { project:
     onSaved,
   });
   return (
-    <RecordFormView form={form} label="Ubah catatan" submitLabel="Simpan catatan" onCancel={onCancel}>
-      <TextAreaField form={form} name="notes" optional autoFocus rows={10} hint="Hanya untuk tim, klien tidak melihatnya." />
+    <RecordFormView form={form} label="Edit notes" submitLabel="Save notes" onCancel={onCancel}>
+      <TextAreaField form={form} name="notes" optional autoFocus rows={10} hint="Only for the team, the client does not see it." />
     </RecordFormView>
   );
 }
@@ -193,14 +193,14 @@ export function NotesForm({ project, onSaved, onCancel }: FormProps & { project:
 
 const END = {
   close: {
-    title: 'Selesaikan proyek',
-    submit: 'Selesaikan proyek',
-    text: 'Proyek pindah ke filter Selesai dan isinya tidak bisa diubah sampai dibuka lagi.',
+    title: 'Finish project',
+    submit: 'Finish project',
+    text: 'The project moves to the Finished filter and its content cannot be changed until it is reopened.',
   },
   cancel: {
-    title: 'Batalkan proyek',
-    submit: 'Batalkan proyek',
-    text: 'Proyek yang dibatalkan tidak bisa dibuka lagi.',
+    title: 'Cancel project',
+    submit: 'Cancel project',
+    text: 'A cancelled project cannot be reopened.',
   },
 } as const;
 
@@ -216,7 +216,7 @@ type EndProps = {
 /** Finishes or cancels. When something is unfinished the server says how much, and a second press confirms that. */
 export function EndProjectDialog({ verb, ...rest }: Omit<EndProps, 'verb'> & { verb: EndProps['verb'] | null }) {
   return (
-    <SidePanel open={verb !== null} onClose={rest.onClose} title={verb ? END[verb].title : 'Proyek'} variant="dialog">
+    <SidePanel open={verb !== null} onClose={rest.onClose} title={verb ? END[verb].title : 'Project'} variant="dialog">
       {verb ? <EndForm key={verb} verb={verb} {...rest} /> : null}
     </SidePanel>
   );
@@ -254,16 +254,16 @@ function EndForm({ verb, project, waiting, onClose, onDone }: EndProps) {
     >
       <p>{text}</p>
       {project.model !== 'seed' ? (
-        <p>Tagihan bulanan proyek ini tidak ikut berhenti. Hentikan di Finance, bagian Retainer.</p>
+        <p>The monthly billing of this project does not stop by itself. Stop it in Finance, under Retainers.</p>
       ) : null}
       {waiting > 0 ? (
         <p>
-          {waiting} hasil masih menunggu jawaban klien. Tautannya ditutup, jadi klien tidak bisa menjawab lagi.
+          {plural(waiting, 'result')} still waiting for an answer from the client. The link is closed, so the client can no longer answer.
         </p>
       ) : null}
       {isCancel ? (
         <div className="cc-field">
-          <label htmlFor="cancel-reason">Alasan dibatalkan</label>
+          <label htmlFor="cancel-reason">Reason for cancelling</label>
           <textarea
             id="cancel-reason"
             className="cc-textarea"
@@ -287,17 +287,17 @@ function EndForm({ verb, project, waiting, onClose, onDone }: EndProps) {
       {open ? (
         <div role="alert" className="cc-alert cc-alert--error">
           <p>
-            Belum selesai: {open.deliverables} deliverable dan {open.milestones} milestone yang ditagih setelah selesai.
-            Milestone itu tidak akan bisa ditagih.
+            Not finished: {plural(open.deliverables, 'deliverable')} and {plural(open.milestones, 'milestone')} billed after completion.
+            Unfinished milestones can no longer be billed.
           </p>
         </div>
       ) : null}
       <div className="cc-actions cc-form-actions">
         <button type="submit" className={`cc-btn ${isCancel ? 'cc-btn--danger' : 'cc-btn--navy'}`} aria-disabled={busy}>
-          {busy ? 'Sebentar…' : open ? `Tetap ${submit.toLowerCase()}` : submit}
+          {busy ? 'One moment…' : open ? `${submit} anyway` : submit}
         </button>
         <button type="button" className="cc-btn cc-btn--ghost" aria-disabled={busy} onClick={() => (busy ? undefined : onClose())}>
-          Kembali
+          Back
         </button>
       </div>
     </form>

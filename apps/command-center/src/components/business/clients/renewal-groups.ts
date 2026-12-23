@@ -7,9 +7,9 @@ export function groupRenewals<T extends { expiresOn: string; status: RenewalStat
   const soon = shiftDate(today, { days: SOON_DAYS });
   const active = items.filter(({ status }) => status === 'aktif');
   return [
-    { title: 'Terlambat', items: active.filter(({ expiresOn }) => expiresOn < today) },
-    { title: '30 hari ke depan', items: active.filter(({ expiresOn }) => expiresOn >= today && expiresOn <= soon) },
-    { title: 'Nanti', items: active.filter(({ expiresOn }) => expiresOn > soon) },
-    { title: 'Dihentikan', items: items.filter(({ status }) => status === 'dihentikan') },
+    { title: 'Overdue', items: active.filter(({ expiresOn }) => expiresOn < today) },
+    { title: 'Next 30 days', items: active.filter(({ expiresOn }) => expiresOn >= today && expiresOn <= soon) },
+    { title: 'Later', items: active.filter(({ expiresOn }) => expiresOn > soon) },
+    { title: 'Stopped', items: items.filter(({ status }) => status === 'dihentikan') },
   ].filter((group) => group.items.length > 0);
 }

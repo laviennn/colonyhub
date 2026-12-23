@@ -96,7 +96,7 @@ export async function runMutation<T>(input: {
   const { actor, operationId, kind, run, load } = input;
   const db = getBusinessDb();
   if (!operationIdSchema.safeParse(operationId).success) {
-    return { ok: false, reason: 'invalid', code: 'invalid_operation_id', message: 'Kode operasi tidak valid.' };
+    return { ok: false, reason: 'invalid', code: 'invalid_operation_id', message: 'The operation code is not valid.' };
   }
 
   const inputHash = contentHash(input.input);
@@ -123,7 +123,7 @@ export async function runMutation<T>(input: {
             ok: false,
             reason: 'invalid',
             code: 'operation_reused',
-            message: 'Kode operasi ini sudah dipakai untuk perubahan lain. Muat ulang halaman, lalu coba lagi.',
+            message: 'This operation code was already used for another change. Reload the page, then try again.',
           });
         }
         const value = await load(tx, earlier.entityId);

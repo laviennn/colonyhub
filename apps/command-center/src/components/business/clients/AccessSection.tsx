@@ -34,19 +34,19 @@ export function AccessSection({
     <section className="cc-card cc-stack" aria-labelledby="client-access">
       <div className="cc-section-head">
         <h2 id="client-access" className="cc-card-title">
-          Akses
+          Access
         </h2>
         {access.create ? (
           <button type="button" className="cc-btn cc-btn--ghost" onClick={() => setIsAdding(true)}>
-            + Catat akses
+            + Record access
           </button>
         ) : null}
       </div>
       <p className="cc-ss-muted">
-        Catat siapa yang memegang akses. Kata sandi disimpan di password manager, bukan di sini.
+        Record who holds access. Keep passwords in the password manager, not here.
       </p>
       {active.length === 0 ? (
-        <EmptyState>Belum ada akses yang sedang dipegang.</EmptyState>
+        <EmptyState>No access is held right now.</EmptyState>
       ) : (
         <ul className="cc-list">
           {active.map((record) => (
@@ -54,7 +54,7 @@ export function AccessSection({
               <AccessRecord record={record} />
               {access.edit ? (
                 <button type="button" className="cc-btn cc-btn--ghost" onClick={() => setRevoking(record)}>
-                  Akses dicabut<span className="cc-sr"> ({record.serviceName}, {record.holderName})</span>
+                  Revoke access<span className="cc-sr"> ({record.serviceName}, {record.holderName})</span>
                 </button>
               ) : null}
             </li>
@@ -63,8 +63,8 @@ export function AccessSection({
       )}
       {revoked.length > 0 ? (
         <>
-          <h3 className="cc-section-title">Riwayat</h3>
-          <ul className="cc-list" aria-label="Akses yang sudah dicabut">
+          <h3 className="cc-section-title">History</h3>
+          <ul className="cc-list" aria-label="Revoked access">
             {revoked.map((record) => (
               <li key={record.id} className="cc-list-row cc-client-row">
                 <AccessRecord record={record} />
@@ -74,17 +74,17 @@ export function AccessSection({
         </>
       ) : null}
 
-      <SidePanel open={isAdding} onClose={() => setIsAdding(false)} title="Catat akses">
+      <SidePanel open={isAdding} onClose={() => setIsAdding(false)} title="Record access">
         <AccessForm
           clientId={clientId}
           onCancel={() => setIsAdding(false)}
           onSaved={() => {
             setIsAdding(false);
-            notify('Akses tercatat.');
+            notify('Access recorded.');
           }}
         />
       </SidePanel>
-      <SidePanel open={revoking !== null} onClose={() => setRevoking(null)} title="Akses dicabut" variant="dialog">
+      <SidePanel open={revoking !== null} onClose={() => setRevoking(null)} title="Revoke access" variant="dialog">
         {revoking ? (
           <RevokeForm
             key={revoking.id}
@@ -93,7 +93,7 @@ export function AccessSection({
             onCancel={() => setRevoking(null)}
             onSaved={() => {
               setRevoking(null);
-              notify('Akses ditandai sudah dicabut.');
+              notify('Access marked as revoked.');
             }}
           />
         ) : null}
@@ -108,13 +108,13 @@ function AccessRecord({ record }: { record: AccessView }) {
     <div className="cc-list-main">
       <p className="cc-list-title">{serviceName}</p>
       <p>
-        Dipegang {holderName}
-        {accountHint ? `, akun ${accountHint}` : ''}
+        Held by {holderName}
+        {accountHint ? `, account ${accountHint}` : ''}
       </p>
-      {vaultReference ? <p className="cc-ss-muted">Di password manager: {vaultReference}</p> : null}
+      {vaultReference ? <p className="cc-ss-muted">In the password manager: {vaultReference}</p> : null}
       <p className="cc-list-meta">
-        Diberikan {formatDate(grantedOn)}
-        {revokedOn ? `, dicabut ${formatDate(revokedOn)}` : ''}
+        Granted {formatDate(grantedOn)}
+        {revokedOn ? `, revoked ${formatDate(revokedOn)}` : ''}
       </p>
     </div>
   );
@@ -131,11 +131,11 @@ type AccessValues = {
 };
 
 const ACCESS_FIELDS: Fields<AccessValues> = {
-  serviceName: { label: 'Layanan' },
-  holderName: { label: 'Pemegang akses' },
-  accountHint: { label: 'Petunjuk akun' },
-  vaultReference: { label: 'Nama entri di password manager' },
-  grantedOn: { label: 'Diberikan pada' },
+  serviceName: { label: 'Service' },
+  holderName: { label: 'Access holder' },
+  accountHint: { label: 'Account hint' },
+  vaultReference: { label: 'Entry name in the password manager' },
+  grantedOn: { label: 'Granted on' },
 };
 
 function AccessForm({ clientId, onSaved, onCancel }: FormProps) {
@@ -147,20 +147,20 @@ function AccessForm({ clientId, onSaved, onCancel }: FormProps) {
     onSaved,
   });
   return (
-    <RecordFormView form={form} label="Catat akses" submitLabel="Simpan akses" onCancel={onCancel}>
-      <p className="cc-ss-muted">Jangan tulis kata sandi di isian mana pun.</p>
+    <RecordFormView form={form} label="Record access" submitLabel="Save access" onCancel={onCancel}>
+      <p className="cc-ss-muted">Do not write a password in any field.</p>
       <TextField
         form={form}
         name="serviceName"
         autoFocus
-        inputProps={{ maxLength: 100, placeholder: 'Contoh: hosting, Meta Business' }}
+        inputProps={{ maxLength: 100, placeholder: 'For example: hosting, Meta Business' }}
       />
       <TextField form={form} name="holderName" inputProps={{ maxLength: 160 }} />
       <TextField
         form={form}
         name="accountHint"
         optional
-        hint="Cukup untuk mengenali akunnya, misalnya nama pengguna."
+        hint="Enough to recognise the account, such as a username."
         inputProps={{ maxLength: 200 }}
       />
       <TextField form={form} name="vaultReference" optional inputProps={{ maxLength: 200 }} />
@@ -171,16 +171,16 @@ function AccessForm({ clientId, onSaved, onCancel }: FormProps) {
 
 function RevokeForm({ clientId, record, onSaved, onCancel }: FormProps & { record: AccessView }) {
   const form = useRecordForm<{ revokedOn: string }, unknown>({
-    fields: { revokedOn: { label: 'Dicabut pada' } },
+    fields: { revokedOn: { label: 'Revoked on' } },
     values: { revokedOn: todayJakarta() },
     url: `/api/business/clients/${clientId}/access/${record.id}/revoke`,
     toBody: (values) => values,
     onSaved,
   });
   return (
-    <RecordFormView form={form} label="Akses dicabut" submitLabel="Simpan" onCancel={onCancel}>
+    <RecordFormView form={form} label="Revoke access" submitLabel="Save" onCancel={onCancel}>
       <p>
-        {record.serviceName}, dipegang {record.holderName}. Catatan ini tetap terlihat sebagai riwayat.
+        {record.serviceName}, held by {record.holderName}. This record stays visible as history.
       </p>
       <TextField form={form} name="revokedOn" type="date" autoFocus />
     </RecordFormView>

@@ -23,10 +23,10 @@ export function ClientWork({
       {projects ? (
         <section className="cc-card cc-stack" aria-labelledby="client-projects">
           <h2 id="client-projects" className="cc-card-title">
-            Proyek
+            Projects
           </h2>
           {projects.length === 0 ? (
-            <EmptyState>Belum ada proyek.</EmptyState>
+            <EmptyState>No projects yet.</EmptyState>
           ) : (
             <ul className="cc-list">
               {projects.map((project) => (
@@ -37,8 +37,8 @@ export function ClientWork({
                     </Link>
                     <p className="cc-list-meta">
                       <ProjectStatusBadge status={project.status} />
-                      <span>Tahap: {STAGE_LABELS[project.stage]}</span>
-                      {project.dueOn ? <span>Tenggat {formatDate(project.dueOn)}</span> : null}
+                      <span>Stage: {STAGE_LABELS[project.stage]}</span>
+                      {project.dueOn ? <span>Due {formatDate(project.dueOn)}</span> : null}
                     </p>
                   </div>
                 </li>
@@ -50,20 +50,20 @@ export function ClientWork({
       {canSeeContent ? (
         <section className="cc-card cc-section-head" aria-labelledby="client-content">
           <h2 id="client-content" className="cc-card-title">
-            Konten
+            Content
           </h2>
           <Link href={`/content-calendar?klien=${clientId}`} className="cc-btn cc-btn--ghost">
-            Buka kalender konten
+            Open content calendar
           </Link>
         </section>
       ) : null}
       {reports ? (
         <section className="cc-card cc-stack" aria-labelledby="client-reports">
           <h2 id="client-reports" className="cc-card-title">
-            Laporan
+            Reports
           </h2>
           {reports.length === 0 ? (
-            <EmptyState>Belum ada laporan.</EmptyState>
+            <EmptyState>No reports yet.</EmptyState>
           ) : (
             <ul className="cc-list">
               {reports.map((report) => (

@@ -44,7 +44,7 @@ describe('planProject', () => {
       installments: [
         installment('Pelunasan', 1_000, { dueOn: '2027-03-31' }),
         installment('Uang muka', 5_000),
-        installment('Termin 2', 4_000, { milestoneId: live.id }),
+        installment('Installment 2', 4_000, { milestoneId: live.id }),
       ],
     });
     const [last, down, second] = content.installments;
@@ -62,11 +62,11 @@ describe('planProject', () => {
     const content = draft({
       lines: [line(10_000)],
       milestones: [live],
-      installments: [installment('Termin 1', 6_000, { milestoneId: live.id }), installment('Termin 2', 4_000, { milestoneId: live.id })],
+      installments: [installment('Installment 1', 6_000, { milestoneId: live.id }), installment('Installment 2', 4_000, { milestoneId: live.id })],
     });
     expect(planProject(content, TODAY).milestones).toMatchObject([
       { title: 'Tayang', amount: 6_000, billWhen: 'selesai', dueOn: '2027-02-01', sourceMilestoneId: live.id },
-      { title: 'Termin 2', amount: 4_000, billWhen: 'selesai', dueOn: '2027-02-01', sourceMilestoneId: live.id },
+      { title: 'Installment 2', amount: 4_000, billWhen: 'selesai', dueOn: '2027-02-01', sourceMilestoneId: live.id },
     ]);
   });
 

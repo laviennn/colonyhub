@@ -29,14 +29,14 @@ export function ProposalRow({ item, showClient }: { item: ProposalItem; showClie
         {showClient ? <p className="cc-client-contact">{item.clientName}</p> : null}
         <p className="cc-list-meta">
           <ProposalStatusBadge status={item.status} />
-          <span>{item.number ?? 'Belum bernomor'}</span>
+          <span>{item.number ?? 'No number yet'}</span>
           <span>Model {MODEL_LABELS[item.model]}</span>
-          {item.validUntil ? <span>Berlaku sampai {formatDate(item.validUntil)}</span> : null}
+          {item.validUntil ? <span>Valid until {formatDate(item.validUntil)}</span> : null}
         </p>
       </div>
       <p className="cc-proposal-sum">
         <span>{formatRupiah(onceTotal)}</span>
-        {monthlyTotal > 0 ? <span>+ {formatRupiah(monthlyTotal)} per bulan</span> : null}
+        {monthlyTotal > 0 ? <span>+ {formatRupiah(monthlyTotal)} per month</span> : null}
       </p>
     </li>
   );
@@ -73,14 +73,14 @@ export function BasisFields({
         onChange={(model) => onChange(withModel(value, model))}
       />
       <Choices
-        legend="Unit"
+        legend="Units"
         options={optionsOf(UNIT_LABELS)}
         value={value.units}
         control={{ 'data-field': 'units' }}
         onChange={(units) => onChange({ ...value, units: UNIT_SLUGS.filter((unit) => units.includes(unit)) })}
       />
       <Choices
-        legend="Bahasa proposal"
+        legend="Proposal language"
         options={optionsOf(LOCALE_LABELS)}
         value={value.locale}
         control={{ 'data-field': 'locale' }}

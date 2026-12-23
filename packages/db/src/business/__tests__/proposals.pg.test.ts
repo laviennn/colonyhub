@@ -654,7 +654,7 @@ describe.skipIf(!databaseUrl)('proposals', () => {
       });
       const [emptied] = await db().select().from(reviewLinks).where(eq(reviewLinks.id, report.linkId));
       expect(emptied).toMatchObject({ snapshotJson: {}, snapshotHash: contentHash({}) });
-      expect(await decisionsOf(report.linkId)).toMatchObject([{ note: null, payloadJson: null, decidedByName: 'Terhapus' }]);
+      expect(await decisionsOf(report.linkId)).toMatchObject([{ note: null, payloadJson: null, decidedByName: 'Deleted' }]);
       const operations = await db().select().from(businessOperations).where(eq(businessOperations.entityId, linkId));
       expect(operations.map(({ kind, inputHash }) => [kind, inputHash])).toEqual([['proposal.send', 'anonymized']]);
       expect(await reissueReviewLink(linkId, state.actor, op())).toEqual(refused('client_anonymized'));
@@ -674,7 +674,7 @@ describe.skipIf(!databaseUrl)('proposals', () => {
 
       expect(await decisionsOf(linkId)).toMatchObject([{ decidedByName: 'Budi Contoh', note: 'Tolong ganti harganya' }]);
       expect(await decisionsOf(second.linkId)).toMatchObject([{ decidedByName: 'Budi Contoh', note: 'Lanjut' }]);
-      expect(await decisionsOf(rejected.linkId)).toMatchObject([{ decision: 'tolak', decidedByName: 'Terhapus', note: null }]);
+      expect(await decisionsOf(rejected.linkId)).toMatchObject([{ decision: 'tolak', decidedByName: 'Deleted', note: null }]);
       expect((await proposalNow(proposal.id)).status).toBe('disetujui');
     });
 

@@ -22,7 +22,7 @@ import {
   type WithoutTimestamps,
 } from '../shared';
 
-export const REPORT_STATUS_LABELS: Record<ReportStatus, string> = { draft: 'Draft', dibagikan: 'Dibagikan' };
+export const REPORT_STATUS_LABELS: Record<ReportStatus, string> = { draft: 'Draft', dibagikan: 'Shared' };
 
 export const ReportStatusBadge = ({ status }: { status: ReportStatus }) => (
   <span className={`cc-badge ${status === 'dibagikan' ? 'cc-badge--published' : ''}`}>{REPORT_STATUS_LABELS[status]}</span>
@@ -51,23 +51,23 @@ export function ReportList({
   return (
     <>
       <div className="cc-page-head">
-        <h1>Laporan</h1>
+        <h1>Reports</h1>
         {projects ? (
           <button type="button" className="cc-btn cc-btn--lime" onClick={() => setIsAdding(true)}>
-            + Buat laporan
+            + New report
           </button>
         ) : null}
       </div>
-      <div className="cc-toolbar" role="search" aria-label="Cari laporan">
+      <div className="cc-toolbar" role="search" aria-label="Search reports">
         <SearchField
-          label="Cari laporan"
-          placeholder="Cari klien atau proyek"
+          label="Search reports"
+          placeholder="Search client or project"
           value={filters.q}
           onChange={(value) => setFilter('q', value)}
         />
         <FilterSelect
-          label="Status laporan"
-          all="Semua status"
+          label="Report status"
+          all="All statuses"
           options={REPORT_STATUS_LABELS}
           value={filters.status}
           onChange={(value) => setFilter('status', value)}
@@ -75,13 +75,13 @@ export function ReportList({
       </div>
       <div aria-busy={list.loading} className="cc-stack">
         <p role="status" className="cc-sr">
-          {list.loading ? 'Memuat…' : list.isFiltered ? `${items.length} laporan cocok.` : ''}
+          {list.loading ? 'Loading…' : list.isFiltered ? `Reports found: ${items.length}.` : ''}
         </p>
         {list.error ? (
           <RefusalAlert refusal={list.error} onRetry={list.reload} />
         ) : items.length === 0 ? (
           <EmptyState>
-            {list.loading ? 'Memuat…' : list.isFiltered ? 'Tidak ada laporan yang cocok.' : 'Belum ada laporan.'}
+            {list.loading ? 'Loading…' : list.isFiltered ? 'No reports match.' : 'No reports yet.'}
           </EmptyState>
         ) : (
           <ul className="cc-list">
@@ -103,7 +103,7 @@ export function ReportList({
         {more}
         <LimitNote reached={list.limitReached} count={items.length} />
       </div>
-      <SidePanel open={isAdding && projects !== null} onClose={() => setIsAdding(false)} title="Buat laporan">
+      <SidePanel open={isAdding && projects !== null} onClose={() => setIsAdding(false)} title="Create report">
         <NewReport projects={projects ?? []} startWith={startWith} lastMonth={lastMonth} onCancel={() => setIsAdding(false)} />
       </SidePanel>
     </>
@@ -123,7 +123,7 @@ function NewReport({
 }) {
   const router = useRouter();
   const form = useRecordForm<{ projectId: string; period: string }, { id: string }>({
-    fields: { projectId: { label: 'Proyek' }, period: { label: 'Bulan' } },
+    fields: { projectId: { label: 'Project' }, period: { label: 'Month' } },
     values: { projectId: projects.some(({ id }) => id === startWith) ? startWith! : '', period: lastMonth },
     url: '/api/business/reports',
     toBody: (values) => ({ ...values, metrics: [], result: '', cause: '', nextSteps: [] }),
@@ -133,14 +133,14 @@ function NewReport({
       return new Promise<void>(() => {});
     },
   });
-  if (projects.length === 0) return <p className="cc-ss-muted">Belum ada proyek. Laporan selalu dibuat untuk satu proyek.</p>;
+  if (projects.length === 0) return <p className="cc-ss-muted">No projects yet. A report always belongs to one project.</p>;
   return (
-    <RecordFormView form={form} label="Buat laporan" submitLabel="Buat draft" onCancel={onCancel}>
+    <RecordFormView form={form} label="Create report" submitLabel="Create draft" onCancel={onCancel}>
       <SelectField
         form={form}
         name="projectId"
         autoFocus
-        empty="Pilih proyek"
+        empty="Choose a project"
         options={projects.map(({ id, name, clientName }) => [id, `${name}, ${clientName}`] as const)}
       />
       <SelectField form={form} name="period" options={monthOptions(lastMonth)} />

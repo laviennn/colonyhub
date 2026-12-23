@@ -37,7 +37,7 @@ const line = (amount: number, more: Partial<Line> = {}): Line => ({
 });
 const installment = (amount: number, more: Partial<Installment> = {}): Installment => ({
   id: randomUuid(),
-  label: 'Termin',
+  label: 'Installment',
   amount,
   milestoneId: null,
   dueOn: null,
@@ -53,7 +53,7 @@ const ready = (overrides: Partial<ProposalDraft> = {}): ProposalDraft => ({
     { id: M1, title: 'Desain disetujui', dueOn: null },
     { id: M2, title: 'Website tayang', dueOn: '2027-03-01' },
   ],
-  installments: [installment(5_000_000, { label: 'DP' }), installment(5_000_000, { milestoneId: M2 })],
+  installments: [installment(5_000_000, { label: 'Down payment' }), installment(5_000_000, { milestoneId: M2 })],
   ...overrides,
 });
 const problems = (overrides: Partial<ProposalDraft> = {}, validUntil: string | null = UNTIL) =>
@@ -181,7 +181,7 @@ describe('buildProposalDraft', () => {
   it('leaves the site as it is when the draft is edited', () => {
     const before = JSON.stringify(SERVICE_DETAILS);
     const draft = build('seed');
-    draft.scope[0]!.text = 'Diubah';
+    draft.scope[0]!.text = 'Changed';
     draft.scope.length = 1;
     draft.units.length = 0;
     expect(JSON.stringify(SERVICE_DETAILS)).toBe(before);
@@ -282,7 +282,7 @@ describe('proposalDraftSchema', () => {
     for (const months of [0, 121, 1.5]) expect(refused(ready({ monthly: { ...monthly, months } }))).toEqual(['monthly.months']);
     // Postgres cannot store these inside jsonb.
     for (const text of ['a\0b', 'a\ud800b']) expect(refused(ready({ summary: text }))).toEqual(['summary']);
-    expect(refused(ready({ summary: 'Baris satu\nBaris dua 🐜' }))).toEqual([]);
+    expect(refused(ready({ summary: "Line satu\nLine dua 🐜" }))).toEqual([]);
   });
 });
 
@@ -375,14 +375,14 @@ describe('validateProposalForSend', () => {
     expect(problems({ installments: [installment(10_000_000), installment(0)] })).toEqual([
       'installment_amount_required installments.1.amount',
     ]);
-    const lines = [line(5, { billing: 'bulanan' }), line(0, { description: 'Konsultasi awal' })];
+    const lines = [line(5, { billing: 'bulanan' }), line(0, { description: 'Consultation awal' })];
     expect(problems({ lines, monthly, installments: [installment(0)] })).toEqual([
       'installment_amount_required installments.0.amount',
     ]);
   });
 
   it('sends a free line, but not a proposal that is free altogether', () => {
-    const free = line(0, { description: 'Konsultasi awal' });
+    const free = line(0, { description: 'Consultation awal' });
     expect(problems({ lines: [line(10_000_000), free] })).toEqual([]);
     const lines = [line(5, { billing: 'bulanan' }), free];
     expect(problems({ lines, monthly, installments: [] })).toEqual([]);

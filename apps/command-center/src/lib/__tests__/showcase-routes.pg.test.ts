@@ -74,9 +74,9 @@ describe.skipIf(!databaseUrl)('routes of reports, portfolio and testimonials', (
 
   it('has no way to write a quote', async () => {
     session.token = (await signInWith('superadmin')).token;
-    const change = { expectedRevision: 1, patch: { translation: null, quote: 'Kutipan karangan' } };
+    const change = { expectedRevision: 1, patch: { translation: null, quote: 'Quote karangan' } };
     expect((await callRoute(publishTestimonial.PATCH, { params: { id: NOBODY }, body: change })).status).toBe(400);
-    const input = { clientId: NOBODY, clientProjectId: null, units: ['creative'], quote: 'Kutipan karangan' };
+    const input = { clientId: NOBODY, clientProjectId: null, units: ['creative'], quote: 'Quote karangan' };
     expect((await callRoute(askTestimonial.POST, { body: { input } })).status).toBe(400);
     expect(Object.keys(testimonial)).toEqual(['GET']);
   });

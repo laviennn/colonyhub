@@ -32,7 +32,7 @@ Brand rules always override generic skills or style preferences (e.g. anti-slop 
 ## Confirmed decisions (summary)
 
 - Name is always `colonyhub` — lowercase, one word.
-- Bilingual site, **English default**, Indonesian second locale; write each locale natively.
+- Bilingual site, **English default**, Indonesian second locale; write each locale natively. The Command Center itself is in English; documents for clients follow the language of that client (2026-12-23).
 - No portfolio yet: Work section, client logos, testimonials and metrics stay hidden until real content exists. Never fabricate clients, numbers, quotes or awards.
 - "Free consultation" / "Konsultasi Gratis" is a real offer and may be the primary CTA.
 - Six official service names: Strategy Unit, Creative Unit, Build Unit, Growth Unit, Social Unit, Data Unit. Packages: Seed, Grow, Scale (no published prices).

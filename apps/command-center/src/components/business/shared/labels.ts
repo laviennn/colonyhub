@@ -11,17 +11,17 @@ export const UNIT_LABELS: Record<UnitSlug, string> = {
 };
 
 export const LOCALE_LABELS: Record<ClientLocale, string> = {
-  id: 'Indonesia',
-  en: 'Inggris',
+  id: 'Indonesian',
+  en: 'English',
 };
 
 export const SOURCE_LABELS: Record<LeadSource, string> = {
   instagram: 'Instagram',
-  artikel: 'Artikel',
-  iklan: 'Iklan',
-  referensi: 'Referensi',
-  pencarian: 'Pencarian',
-  lainnya: 'Lainnya',
+  artikel: 'Article',
+  iklan: 'Ads',
+  referensi: 'Referral',
+  pencarian: 'Search',
+  lainnya: 'Other',
 };
 
 /** The options of a select or of choices, in the order of `labels`. */

@@ -58,15 +58,15 @@ const unitSchema = z.enum(UNIT_SLUGS);
 // In lower case, because Postgres and a comparison here must agree on what the same id is.
 const rowIdSchema = z
   .string()
-  .uuid('Kode baris tidak valid.')
+  .uuid('The row code is not valid.')
   .transform((id) => id.toLowerCase());
 
 function rows<T extends z.ZodRawShape>(max: number, shape: T) {
-  return z.array(z.object({ id: rowIdSchema, ...shape }).strict()).max(max, `Paling banyak ${max} baris.`);
+  return z.array(z.object({ id: rowIdSchema, ...shape }).strict()).max(max, `At most ${max} rows.`);
 }
 
 function wholeNumber(min: number, max: number) {
-  const message = `Isi angka bulat dari ${min} sampai ${max}.`;
+  const message = `Enter a whole number from ${min} to ${max}.`;
   return z.number().int(message).min(min, message).max(max, message);
 }
 
@@ -115,7 +115,7 @@ export const proposalDraftSchema: z.ZodType<ProposalDraft> = z
     for (const list of ['scope', 'exclusions', 'lines', 'milestones', 'installments'] as const) {
       draft[list].forEach(({ id }, index) => {
         if (seen.has(id)) {
-          context.addIssue({ code: z.ZodIssueCode.custom, path: [list, index, 'id'], message: 'Kode baris dipakai dua kali.' });
+          context.addIssue({ code: z.ZodIssueCode.custom, path: [list, index, 'id'], message: 'A row code is used twice.' });
         }
         seen.add(id);
       });
@@ -200,20 +200,20 @@ export function proposalTotals({ lines }: Pick<ProposalDraft, 'lines'>): { once:
 
 /** What to tell the person who wants to send, for every code. */
 export const PROPOSAL_MESSAGES = {
-  text_required: 'Teks ini belum diisi. Isi, atau hapus barisnya.',
-  amount_required: 'Semua harga masih Rp0. Isi nominal paling sedikit satu baris.',
-  scope_empty: 'Isi paling sedikit satu cakupan.',
-  lines_empty: 'Isi paling sedikit satu baris harga.',
-  unit_required: 'Pilih unit untuk baris jasa ini.',
-  unit_not_selected: 'Unit ini tidak dipilih untuk proposal ini. Tambahkan unitnya, atau ganti di baris ini.',
-  installments_mismatch: 'Jumlah semua termin harus sama dengan total biaya sekali bayar.',
-  installment_amount_required: 'Termin ini masih Rp0. Isi nominalnya, atau hapus terminnya.',
-  installment_ambiguous: 'Termin ini punya milestone dan tanggal. Pilih salah satu.',
-  milestone_reused: 'Milestone ini sudah dipakai termin lain. Satu milestone hanya untuk satu termin.',
-  milestone_unknown: 'Milestone termin ini sudah tidak ada. Pilih yang lain.',
-  monthly_missing: 'Ada biaya bulanan. Isi ketentuan tagihan bulanannya.',
-  valid_until_missing: 'Isi tanggal terakhir proposal ini berlaku.',
-  valid_until_past: 'Tanggal berlaku sudah lewat. Pilih hari ini atau sesudahnya.',
+  text_required: 'This text is empty. Fill it in, or delete the row.',
+  amount_required: 'All prices are still Rp0. Enter an amount on at least one row.',
+  scope_empty: 'Enter at least one scope row.',
+  lines_empty: 'Enter at least one price row.',
+  unit_required: 'Choose a unit for this service line.',
+  unit_not_selected: 'This unit is not chosen for this proposal. Add the unit, or change it on this row.',
+  installments_mismatch: 'All installments must add up to the one-time total.',
+  installment_amount_required: 'This installment is still Rp0. Enter its amount, or delete it.',
+  installment_ambiguous: 'This installment has both a milestone and a date. Choose one.',
+  milestone_reused: 'This milestone is already used by another installment. One milestone is for one installment only.',
+  milestone_unknown: 'The milestone of this installment no longer exists. Choose another one.',
+  monthly_missing: 'There are monthly costs. Fill in the terms of the monthly billing.',
+  valid_until_missing: 'Enter the last day this proposal is valid.',
+  valid_until_past: 'The valid until date has passed. Choose today or later.',
 } as const;
 export type ProposalProblemCode = keyof typeof PROPOSAL_MESSAGES;
 /** `path` leads to the field in the draft, such as `lines.0.unit`, or is `validUntil`. */

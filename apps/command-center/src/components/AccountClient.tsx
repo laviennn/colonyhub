@@ -225,15 +225,15 @@ function DigestOption({ enabled, isMailReady }: { enabled: boolean; isMailReady:
     if (!result.ok) setChecked(!next);
     setFeedback(
       result.ok
-        ? { tone: 'ok', text: next ? 'Ringkasan pagi aktif.' : 'Ringkasan pagi dimatikan.' }
+        ? { tone: 'ok', text: next ? 'Morning summary is on.' : 'Morning summary is off.' }
         : { tone: 'error', text: result.error },
     );
   };
 
   return (
-    <section lang="id" className="cc-card cc-account-section" aria-labelledby="account-digest">
+    <section className="cc-card cc-account-section" aria-labelledby="account-digest">
       <h2 id="account-digest" className="cc-card-title">
-        Ringkasan pagi
+        Morning summary
       </h2>
       <label className="cc-ss-radio">
         <input
@@ -243,12 +243,11 @@ function DigestOption({ enabled, isMailReady }: { enabled: boolean; isMailReady:
           aria-describedby="account-digest-about"
           onChange={(e) => change(e.target.checked)}
         />
-        <span>Kirim ringkasan pagi</span>
+        <span>Send the morning summary</span>
       </label>
       <p id="account-digest-about" className="cc-ss-muted">
-        Satu email setiap pagi berisi hal yang perlu Anda tangani, tanpa nominal dan kontak klien. Tidak ada email bila
-        tidak ada yang perlu ditangani.
-        {isMailReady ? '' : ' Layanan email belum terpasang, jadi email baru terkirim setelah pemilik memasangnya.'}
+        One email each morning with what needs your attention, without amounts or client contacts. No email is sent when nothing needs attention.
+        {isMailReady ? '' : ' The email service is not set up yet, so emails start once the owner connects it.'}
       </p>
       <FeedbackAlert feedback={feedback} />
     </section>

@@ -41,11 +41,11 @@ export function MilestoneList({
     <>
       <ItemSection
         id="project-milestones"
-        title="Milestone"
+        title="Milestones"
         noun="milestone"
         items={milestones.items}
         limitReached={milestones.limitReached}
-        empty="Belum ada milestone."
+        empty="No milestones yet."
         canAdd={access.create}
         removeUrl={(item) => `${itemUrl(project.id, 'milestones', item.id)}/remove`}
         nameOf={({ title }) => title}
@@ -69,7 +69,7 @@ export function MilestoneList({
                   )}
                   {item.amount ? (
                     <span>
-                      {formatRupiah(item.amount)}, ditagih {BILL_WHEN_LABELS[item.billWhen].toLowerCase()}
+                      {formatRupiah(item.amount)}, billed {BILL_WHEN_LABELS[item.billWhen].toLowerCase()}
                     </span>
                   ) : null}
                 </div>
@@ -78,18 +78,18 @@ export function MilestoneList({
                 {access.money ? <MilestoneInvoiceButton milestone={item} today={today} canCreate={canBill} /> : null}
                 {access.edit ? (
                   <button type="button" className="cc-btn cc-btn--ghost" onClick={() => setTurning(item)}>
-                    {isDone ? 'Buka lagi' : 'Tandai selesai'}
+                    {isDone ? 'Reopen' : 'Mark as finished'}
                     <span className="cc-sr"> {item.title}</span>
                   </button>
                 ) : null}
                 {access.edit && !isDone ? (
                   <button type="button" className="cc-btn cc-btn--ghost" onClick={() => edit(item)}>
-                    Ubah<span className="cc-sr"> {item.title}</span>
+                    Edit<span className="cc-sr"> {item.title}</span>
                   </button>
                 ) : null}
                 {access.delete && access.money && isRemovable ? (
                   <button type="button" className="cc-btn cc-btn--ghost" onClick={() => remove(item)}>
-                    Hapus<span className="cc-sr"> {item.title}</span>
+                    Delete<span className="cc-sr"> {item.title}</span>
                   </button>
                 ) : null}
               </div>
@@ -99,8 +99,8 @@ export function MilestoneList({
       </ItemSection>
       <ConfirmDialog
         open={turning !== null}
-        title={isUndo ? 'Buka lagi milestone' : 'Tandai selesai'}
-        submitLabel={isUndo ? 'Buka lagi' : 'Tandai selesai'}
+        title={isUndo ? 'Reopen milestone' : 'Mark as finished'}
+        submitLabel={isUndo ? 'Reopen' : 'Mark as finished'}
         mutation={{
           method: 'POST',
           url: `${itemUrl(project.id, 'milestones', turning?.id ?? '')}/${isUndo ? 'reopen' : 'complete'}`,
@@ -109,7 +109,7 @@ export function MilestoneList({
         onClose={() => setTurning(null)}
         onDone={() => {
           setTurning(null);
-          notify(isUndo ? 'Milestone dibuka lagi.' : 'Milestone selesai.');
+          notify(isUndo ? 'Milestone reopened.' : 'Milestone finished.');
         }}
       >
         <p className="cc-anywhere">
@@ -117,8 +117,8 @@ export function MilestoneList({
         </p>
         <p>
           {isUndo
-            ? 'Milestone ini kembali belum selesai. Tanggal selesainya dihapus.'
-            : 'Milestone yang selesai tidak bisa diubah sampai dibuka lagi.'}
+            ? 'This milestone is open again. Its finish date is removed.'
+            : 'A finished milestone cannot be changed until it is reopened.'}
         </p>
       </ConfirmDialog>
     </>
@@ -151,10 +151,10 @@ function MilestoneForm({
   const hasOpenDate = canSeeMoney || item?.billWhen !== 'tanggal';
   const form = useRecordForm<Values, unknown>({
     fields: {
-      title: { label: 'Nama milestone' },
-      dueOn: { label: 'Tanggal', show: formatDate },
-      amount: { label: 'Nominal (Rp)' },
-      billWhen: { label: 'Ditagih', show: labelOf(BILL_WHEN_LABELS) },
+      title: { label: 'Milestone name' },
+      dueOn: { label: 'Date', show: formatDate },
+      amount: { label: 'Amount (Rp)' },
+      billWhen: { label: 'Billed', show: labelOf(BILL_WHEN_LABELS) },
     },
     values: item ? valuesOf(item) : { title: '', dueOn: '', amount: '', billWhen: 'selesai' },
     ...itemForm(projectId, 'milestones', item, valuesOf),
@@ -168,8 +168,8 @@ function MilestoneForm({
   return (
     <RecordFormView
       form={form}
-      label={item ? 'Ubah milestone' : 'Tambah milestone'}
-      submitLabel="Simpan milestone"
+      label={item ? 'Edit milestone' : 'Add milestone'}
+      submitLabel="Save milestone"
       onCancel={onCancel}
     >
       <TextField form={form} name="title" autoFocus inputProps={{ maxLength: 200 }} />
@@ -177,8 +177,7 @@ function MilestoneForm({
         <TextField form={form} name="dueOn" type="date" optional={form.values.billWhen !== 'tanggal'} />
       ) : (
         <p className="cc-ss-muted">
-          Tanggal milestone ini{item?.dueOn ? `, ${formatDate(item.dueOn)},` : ''} menentukan kapan ditagih, jadi hanya
-          bisa diubah oleh pengguna dengan izin Finance.
+          The date of this milestone{item?.dueOn ? `, ${formatDate(item.dueOn)},` : ''} decides when it is billed, so only users with Finance permission can change it.
         </p>
       )}
       {canSeeMoney ? (

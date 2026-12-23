@@ -1,6 +1,7 @@
 import { eq, sql, type SQL } from 'drizzle-orm';
 import {
   compareAmounts,
+  expenseCategoryLabel,
   FINANCE_UNIT_LABELS,
   percentOf,
   periodOf,
@@ -129,14 +130,14 @@ export async function getCashflowSeries(endPeriod: Period, months: number): Prom
   return readCashflow(getBusinessDb(), endPeriod, months);
 }
 
-const MODEL_LABELS: Record<string, string> = { seed: 'Seed', grow: 'Grow', scale: 'Scale', 'tanpa-model': 'Tanpa model' };
+const MODEL_LABELS: Record<string, string> = { seed: 'Seed', grow: 'Grow', scale: 'Scale', 'tanpa-model': 'No model' };
 const SOURCE_NAMES: Record<string, string> = {
   instagram: 'Instagram',
-  artikel: 'Artikel',
-  iklan: 'Iklan',
-  referensi: 'Referensi',
-  pencarian: 'Pencarian',
-  lainnya: 'Lainnya',
+  artikel: 'Article',
+  iklan: 'Ads',
+  referensi: 'Referral',
+  pencarian: 'Search',
+  lainnya: 'Other',
 };
 
 /** Income by unit, client, model or source, or expenses by category. The rows add up to that figure. */
@@ -160,7 +161,9 @@ export async function getBreakdown(period: Period, by: Breakdown): Promise<Break
   const found = await getBusinessDb().execute<{ key: string; label: string; amount: string }>(
     sql`select * from (${queries[by]()}) parts where amount > 0 order by amount desc, label, key`,
   );
-  const rows = found.map(({ key, label, amount }) => ({ key, label: labels[by]?.[key] ?? label, amount: exactNumber(amount) }));
+  const labelOf = (row: { key: string; label: string }) =>
+    by === 'kategori' ? expenseCategoryLabel(row) : (labels[by]?.[row.key] ?? row.label);
+  const rows = found.map((row) => ({ key: row.key, label: labelOf(row), amount: exactNumber(row.amount) }));
   const whole = rows.reduce((sum, { amount }) => sum + amount, 0);
   return rows.map((row) => ({ ...row, share: percentOf(row.amount, whole) }));
 }

@@ -139,19 +139,19 @@ export function businessRoute<S extends z.ZodTypeAny = z.ZodUndefined>(
   options: BusinessRouteOptions<S>,
 ): RouteHandler {
   return async (request, context) => {
-    if (!isBusinessSuiteEnabled()) return refuse(404, 'not_found', 'Tidak ditemukan.');
+    if (!isBusinessSuiteEnabled()) return refuse(404, 'not_found', 'Not found.');
     const correlationId = crypto.randomUUID();
     try {
       return await guardAndHandle(options, request, (await context.params) ?? {}, correlationId);
     } catch (error) {
       if (error instanceof BusinessStoreUnavailableError) {
-        return refuse(503, 'database_required', 'Butuh database. Bagian ini belum terhubung ke PostgreSQL.');
+        return refuse(503, 'database_required', 'A database is needed. This section is not connected to PostgreSQL yet.');
       }
       if (error instanceof FileStoreUnavailableError) {
-        return refuse(503, 'file_store_required', 'Penyimpanan berkas belum disiapkan. Hubungi superadmin.');
+        return refuse(503, 'file_store_required', 'File storage is not set up yet. Contact a superadmin.');
       }
       logFailure(request, correlationId, error);
-      return refuse(500, 'unexpected', 'Terjadi galat di server. Coba lagi, atau sebutkan kode ini saat melapor.', {
+      return refuse(500, 'unexpected', 'Something went wrong on the server. Try again, or give this code when you report it.', {
         correlationId,
       });
     }
@@ -168,19 +168,19 @@ async function guardAndHandle<S extends z.ZodTypeAny>(
 
   // The temporary password is checked further down, so a missing permission is always audited.
   const session = await requireApiUser({ allowPasswordChange: true });
-  if (!session.ok) return refuse(401, 'session_required', 'Sesi Anda sudah berakhir. Masuk lagi.');
+  if (!session.ok) return refuse(401, 'session_required', 'Your session has ended. Sign in again.');
   const { user } = session;
   const actor: Actor = { userId: user.id, label: user.email, correlationId };
 
   if (isMutation && !isSameOriginMutation(request)) {
-    return refuse(403, 'foreign_origin', 'Permintaan dari situs lain ditolak.');
+    return refuse(403, 'foreign_origin', 'Requests from other sites are refused.');
   }
 
   // Postgres fails on a malformed uuid, and authorize would be the first to ask it.
   const malformed = Object.entries(params).some(
     ([name, value]) => /^id$|Id$/.test(name) && !options.textParams?.includes(name) && !isUuid(value),
   );
-  if (malformed) return refuse(404, 'not_found', 'Data tidak ditemukan.');
+  if (malformed) return refuse(404, 'not_found', 'Record not found.');
 
   const required = [...(options.also ?? [])];
   let isAllowed: boolean | null = true;
@@ -191,24 +191,24 @@ async function guardAndHandle<S extends z.ZodTypeAny>(
     if (access) required.unshift(access);
     else isAllowed = null;
   }
-  if (isAllowed === null) return refuse(404, 'not_found', 'Data tidak ditemukan.');
+  if (isAllowed === null) return refuse(404, 'not_found', 'Record not found.');
   const missing = required.filter(({ menu, action }) => !hasMenuPermission(user, menu, action));
   const needsSuperadmin = Boolean(options.superadminOnly) && !user.isSuperAdmin;
   if (!isAllowed || needsSuperadmin || missing.length > 0) {
     const refusedFor = missing.map(({ menu, action }) => `${menu}:${action}`);
     if (needsSuperadmin) refusedFor.push('superadmin');
     await recordDenied(actor, 'allow' in options ? options.recordType : (missing[0] ?? required[0]!).menu, refusedFor, params);
-    return refuse(403, 'forbidden', 'Peran Anda belum punya izin untuk ini.');
+    return refuse(403, 'forbidden', 'Your role does not have permission for this.');
   }
 
   if (user.mustChangePassword) {
-    return refuse(403, 'password_change_required', 'Ganti kata sandi sementara Anda di halaman Account dulu.');
+    return refuse(403, 'password_change_required', 'Replace your temporary password on the Account page first.');
   }
 
   if (isMutation && !options.readOnly) {
     const rate = await consumeRateLimit(`business:${user.id}`, MUTATIONS_PER_MINUTE, 60);
     if (!rate.allowed) {
-      const response = refuse(429, 'too_many_requests', 'Terlalu banyak perubahan. Tunggu sebentar, lalu coba lagi.');
+      const response = refuse(429, 'too_many_requests', 'Too many changes. Wait a moment, then try again.');
       response.headers.set('Retry-After', String(rate.retryAfterSeconds));
       return response;
     }
@@ -239,7 +239,7 @@ async function readInput<S extends z.ZodTypeAny>(
   request: Request,
   isMutation: boolean,
 ): Promise<Response | { request: Request; input: z.output<S> }> {
-  const tooLarge = () => refuse(413, 'body_too_large', 'Data yang dikirim terlalu besar.');
+  const tooLarge = () => refuse(413, 'body_too_large', 'The data you sent is too large.');
 
   if (!schema) {
     if (!isMutation || !request.body) return { request, input: undefined };
@@ -253,20 +253,20 @@ async function readInput<S extends z.ZodTypeAny>(
   if (isMutation) {
     const body = await readJsonBody(request, maxBytes);
     if (!body.ok) {
-      return body.status === 413 ? tooLarge() : refuse(400, 'invalid_json', 'Data yang dikirim tidak terbaca.');
+      return body.status === 413 ? tooLarge() : refuse(400, 'invalid_json', 'The data you sent could not be read.');
     }
     value = body.value;
   } else {
     const query = readQuery(request);
     if (!query) {
-      const issues = { q: `Kirim teks pencarian lewat header ${SEARCH_HEADER}.` };
-      return refuse(400, 'invalid_input', 'Pencarian ini tidak terbaca.', { issues });
+      const issues = { q: `Send the search text in the ${SEARCH_HEADER} header.` };
+      return refuse(400, 'invalid_input', 'This search could not be read.', { issues });
     }
     value = query;
   }
   const parsed = await schema.safeParseAsync(value, { errorMap: defaultMessage });
   if (!parsed.success) {
-    return refuse(400, 'invalid_input', 'Periksa lagi isian yang ditandai.', { issues: issuesByField(parsed.error) });
+    return refuse(400, 'invalid_input', 'Check the marked fields again.', { issues: issuesByField(parsed.error) });
   }
   return { request, input: parsed.data };
 }
@@ -294,7 +294,7 @@ const defaultMessage: z.ZodErrorMap = (issue, context) => {
   const isEmpty =
     (issue.code === 'invalid_type' && (issue.received === 'undefined' || issue.received === 'null')) ||
     (issue.code === 'too_small' && issue.type !== 'number' && issue.minimum === 1);
-  return { message: isEmpty ? 'Wajib diisi.' : 'Isian ini tidak valid.' };
+  return { message: isEmpty ? 'Required.' : 'This field is not valid.' };
 };
 
 /** `{ 'lines.0.amount': message }`, with the first message of each field. `_` is the whole form. */
@@ -306,7 +306,7 @@ function issuesByField(error: z.ZodError): Record<string, string> {
   };
   for (const issue of error.issues) {
     if (issue.code === 'unrecognized_keys') {
-      for (const key of issue.keys) add([...issue.path, key], 'Isian ini tidak dikenal.');
+      for (const key of issue.keys) add([...issue.path, key], 'This field is not known.');
     } else {
       add(issue.path, issue.message);
     }
@@ -323,11 +323,11 @@ function toResponse(result: BusinessResult, canSeeMoney: boolean): Response {
   }
   switch (result.reason) {
     case 'conflict':
-      return refuse(409, 'conflict', 'Data ini baru saja diubah orang lain.', {
+      return refuse(409, 'conflict', 'Someone else has just changed this record.', {
         currentRevision: result.currentRevision,
       });
     case 'not_found':
-      return refuse(404, 'not_found', 'Data tidak ditemukan.');
+      return refuse(404, 'not_found', 'Record not found.');
     case 'invalid':
       return refuse(result.code === FINANCE_REQUIRED ? 403 : 422, result.code, result.message, {
         ...(result.issues && { issues: result.issues }),

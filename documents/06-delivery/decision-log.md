@@ -207,3 +207,10 @@
 - Approved by: pending user review.
 - Affected docs/routes: `/`, `/id`, `/insights`, `/id/insights`, `/insights/[slug]`, `/id/insights/[slug]`, `/insights/feed.xml`, `/id/insights/feed.xml`, `/api/revalidate`, Command Center article editor & `/api/cron/publish-scheduled`, `.env.example`; new migration `0004_editorial_scheduling_rss.sql`.
 - Follow-up owner: user (visual sign-off on v1 series covers, commit/branch decision, and staging/production migration & scheduler authorization per `05-qa/handoff.md`).
+
+### 2026-12-23 — The Command Center is in English
+- Previous position: the business screens of the Command Center were written in Indonesian, next to English menus and settings.
+- New decision: every text of the Command Center is English: screens, messages, dates and the morning email. Months, days and units follow English (`8 January 2027`, `12.5M`); rupiah keep the Indonesian format (`Rp1.000.000`).
+- Not changed: what a client reads (proposal, invoice, report, review pages, WhatsApp messages) follows the language chosen for that client or document. Stored values and web addresses stay as they were, so no migration is needed. The labels of the first expense categories are translated in code (`expenseCategoryLabel`).
+- Approved by: user.
+- Affected: `apps/command-center`, `packages/content/src/business`, `packages/db/src/business`.

@@ -111,7 +111,7 @@ describe.skipIf(!databaseUrl)('business profile in Settings', () => {
       'patch.extra',
       'patch.legalName',
     ]);
-    expect((await save(0, { ...profile(), phone: undefined })).body.issues).toEqual({ 'patch.phone': 'Wajib diisi.' });
+    expect((await save(0, { ...profile(), phone: undefined })).body.issues).toEqual({ 'patch.phone': 'Required.' });
     expect((await save(-1)).status).toBe(400);
     expect(await getBusinessProfile()).toBeNull();
   });
@@ -141,17 +141,17 @@ describe.skipIf(!databaseUrl)('business profile in Settings', () => {
   });
 
   it('shows the panel and its data to a superadmin only', async () => {
-    expect(await page()).toContain('Profil bisnis belum diisi');
+    expect(await page()).toContain('The business profile is empty');
     await fill();
     const html = await page();
-    expect(html).toContain('Profil bisnis');
+    expect(html).toContain('Business profile');
     expect(html).toContain(ACCOUNT.number);
 
     for (const grants of [ALMOST_ALL, { settings: { view: true } }]) {
       session.token = (await signInWith(grants)).token;
       const theirs = await page();
       expect(theirs).toContain('Editorial Authors');
-      expect(theirs).not.toContain('Profil bisnis');
+      expect(theirs).not.toContain('Business profile');
       expect(theirs).not.toContain(ACCOUNT.number);
     }
   });
@@ -163,7 +163,7 @@ describe.skipIf(!databaseUrl)('business profile in Settings', () => {
     expect((await save(1)).status).toBe(404);
     const html = await page();
     expect(html).toContain('Editorial Authors');
-    expect(html).not.toContain('Profil bisnis');
+    expect(html).not.toContain('Business profile');
     expect(html).not.toContain(ACCOUNT.number);
     expect(await getBusinessProfile()).toMatchObject({ revision: 1 });
   });
@@ -177,7 +177,7 @@ it('Settings still opens without a database and says what the profile needs', as
     session.token = (await signInWith('superadmin')).token;
     const html = await page();
     expect(html).toContain('Editorial Authors');
-    expect(html).toContain('Butuh database');
+    expect(html).toContain('A database is needed');
   } finally {
     cleanUp();
     vi.unstubAllEnvs();

@@ -33,13 +33,13 @@ export function PrintStage({
       {notices}
       {missing.length > 0 ? (
         <p className="cc-alert">
-          Belum ada di profil bisnis, jadi tidak ikut tercetak: {missing.join(', ')}.{' '}
+          Missing from the business profile, so not printed: {missing.join(', ')}.{' '}
           {canFillProfile ? (
             <Link href="/settings#business-profile" className="cc-text-link">
-              Lengkapi di Settings
+              Complete it in Settings
             </Link>
           ) : (
-            'Superadmin bisa melengkapinya di Settings.'
+            'A superadmin can complete it in Settings.'
           )}
         </p>
       ) : null}

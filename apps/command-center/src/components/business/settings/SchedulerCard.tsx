@@ -2,31 +2,31 @@ import type { WorkerRunView } from '@colonyhub/db';
 import { formatMoment } from '../shared/dates';
 
 const RUN_LABELS: Record<WorkerRunView['job'], string> = {
-  'business-daily': 'Pekerjaan harian',
-  'publish-scheduled': 'Penerbitan artikel',
+  'business-daily': 'Daily jobs',
+  'publish-scheduled': 'Article publishing',
 };
 const JOB_LABELS: Record<string, string> = {
-  'expire-proposals': 'Proposal kedaluwarsa',
-  'retainer-drafts': 'Draft invoice retainer',
-  'morning-digest': 'Ringkasan pagi',
-  'rate-limits': 'Bersihkan batas permintaan',
-  'worker-runs': 'Bersihkan catatan penjadwal',
-  'stored-files': 'Bersihkan berkas',
+  'expire-proposals': 'Proposal expiry',
+  'retainer-drafts': 'Retainer draft invoices',
+  'morning-digest': 'Morning summary',
+  'rate-limits': 'Clean up rate limits',
+  'worker-runs': 'Clean up scheduler records',
+  'stored-files': 'Clean up files',
 };
 const COUNT_LABELS: Record<string, string> = {
-  expired: 'kedaluwarsa',
-  created: 'dibuat',
-  ended: 'berakhir',
-  skipped: 'dilewati',
-  sent: 'terkirim',
-  empty: 'kosong',
-  failed: 'gagal',
-  removed: 'dihapus',
-  left: 'tersisa',
-  publishedCount: 'terbit',
-  failedCount: 'gagal terbit',
-  revalidationSent: 'penyegaran terkirim',
-  revalidationFailed: 'penyegaran gagal',
+  expired: 'expired',
+  created: 'created',
+  ended: 'ended',
+  skipped: 'skipped',
+  sent: 'sent',
+  empty: 'empty',
+  failed: 'failed',
+  removed: 'deleted',
+  left: 'left',
+  publishedCount: 'published',
+  failedCount: 'failed to publish',
+  revalidationSent: 'refreshes sent',
+  revalidationFailed: 'refreshes failed',
 };
 
 /** The counts of a summary in words. An error is only named, as it was stored. */
@@ -34,15 +34,15 @@ function countsText(counts: unknown): string {
   if (typeof counts !== 'object' || counts === null) return '';
   return Object.entries(counts)
     .flatMap(([name, value]) => {
-      if (name === 'error') return [`gagal (${String(value)})`];
+      if (name === 'error') return [`failed (${String(value)})`];
       return typeof value === 'number' ? [`${value} ${COUNT_LABELS[name] ?? name}`] : [];
     })
     .join(', ');
 }
 
 function statusOf({ finishedAt, status }: WorkerRunView): { text: string; badge: string } {
-  if (!finishedAt) return { text: 'Belum selesai atau terputus', badge: 'review' };
-  return status === 'ok' ? { text: 'Sukses', badge: 'published' } : { text: 'Gagal', badge: 'review' };
+  if (!finishedAt) return { text: 'Not finished or interrupted', badge: 'review' };
+  return status === 'ok' ? { text: 'Succeeded', badge: 'published' } : { text: 'Failed', badge: 'review' };
 }
 
 /** For superadmin: whether the work that nobody starts by hand is still being done. */
@@ -50,14 +50,14 @@ export function SchedulerCard({ runs, isLate }: { runs: WorkerRunView[]; isLate:
   return (
     <section id="scheduler" className="cc-card cc-stack" aria-labelledby="scheduler-title">
       <h2 id="scheduler-title" className="cc-card-title">
-        Penjadwal
+        Scheduler
       </h2>
       {isLate ? (
         <p className="cc-alert cc-alert--error">
-          Pekerjaan harian tidak sukses selama 26 jam. Periksa penjadwal yang memanggil /api/cron/business-daily.
+          The daily jobs have not succeeded for 26 hours. Check the scheduler that calls /api/cron/business-daily.
         </p>
       ) : null}
-      {runs.length === 0 ? <p className="cc-ss-muted">Belum ada pekerjaan yang pernah berjalan.</p> : null}
+      {runs.length === 0 ? <p className="cc-ss-muted">No job has run yet.</p> : null}
       <ul className="cc-list">
         {runs.map((run) => {
           const { text, badge } = statusOf(run);

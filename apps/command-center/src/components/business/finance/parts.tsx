@@ -49,7 +49,7 @@ export const modelName = (model: Model | null) => (model ? MODEL_LABELS[model] :
 
 /** What an amount field makes of the text in it, so that a zero too many is easy to see. */
 export function readingOf(text: string): string {
-  if (text.trim() === '') return 'Tulis seperti 1.500.000.';
+  if (text.trim() === '') return 'Write it like 1.500.000.';
   const amount = parseRupiah(text);
   return amount === null ? AMOUNT_HELP : formatRupiah(amount);
 }
@@ -82,7 +82,7 @@ export function AmountField<V extends Record<string, string | boolean | string[]
 export const localRefusal = (issues: Record<string, string>): Refusal | null =>
   Object.keys(issues).length === 0
     ? null
-    : refusal('incomplete', 'Periksa lagi isian yang ditandai.', { issues });
+    : refusal('incomplete', 'Check the marked fields again.', { issues });
 
 const CLIENTS_URL = '/api/business/finance/clients';
 export const FinanceClientPicker = (props: Omit<Parameters<typeof ClientPicker>[0], 'url'>) => (
@@ -148,7 +148,7 @@ function ActionForm<V extends Record<string, string>>({
     toBody: (sent) => sent,
     mutation,
     prepare: async (sent) =>
-      localRefusal(Object.fromEntries(names.filter((name) => !sent[name]!.trim()).map((name) => [name, 'Wajib diisi.']))),
+      localRefusal(Object.fromEntries(names.filter((name) => !sent[name]!.trim()).map((name) => [name, 'Required.']))),
     onSaved: onDone,
   });
   return (

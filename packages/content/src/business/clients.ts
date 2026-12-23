@@ -143,10 +143,10 @@ export const quickLeadSchema = z
     contact: z
       .string()
       .trim()
-      .max(254, 'Paling panjang 254 karakter.')
+      .max(254, 'At most 254 characters.')
       .refine(
         (text) => parseContact(text) !== null,
-        'Isi satu alamat email atau satu nomor WhatsApp. Nomor luar negeri diawali tanda +.',
+        'Enter one email address or one WhatsApp number. Start foreign numbers with a + sign.',
       ),
     source: z.enum(LEAD_SOURCES),
     sourceDetail: line(200)
@@ -181,13 +181,13 @@ export const contactInputSchema = z
   .object({
     name: requiredLine(160),
     roleTitle: clearable(line(100)),
-    email: clearable(parsedWith(parseEmail, 'Alamat email tidak valid.')),
+    email: clearable(parsedWith(parseEmail, 'The email address is not valid.')),
     /**
      * Takes a number as people type it and gives international digits. Put a stored number in a form
      * with `formatWhatsappDisplay`: without its + a foreign one is refused or read as Indonesian.
      */
     whatsappDigits: clearable(
-      parsedWith(parseWhatsapp, 'Nomor WhatsApp tidak valid. Nomor luar negeri diawali tanda +.'),
+      parsedWith(parseWhatsapp, 'The WhatsApp number is not valid. Start foreign numbers with a + sign.'),
     ),
     isPrimary: z.boolean().optional(),
     isBilling: z.boolean().optional(),
@@ -211,13 +211,13 @@ export const leadPatchSchema = z
   .strict()
   .superRefine((patch, context) => {
     if (Object.values(patch).every((value) => value === undefined)) {
-      context.addIssue({ code: z.ZodIssueCode.custom, message: 'Belum ada yang diubah.' });
+      context.addIssue({ code: z.ZodIssueCode.custom, message: 'Nothing has changed yet.' });
     }
     if (patch.stage === 'kalah' && patch.lostReason === undefined) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['lostReason'],
-        message: 'Tulis alasan prospek ini kalah.',
+        message: 'Write why this lead was lost.',
       });
     }
   });
@@ -249,7 +249,7 @@ export const renewalInputSchema = z
       .array(z.number().int().min(1).max(365))
       .min(1)
       .max(10)
-      .refine((days) => new Set(days).size === days.length, 'Hari pengingat tidak boleh berulang.')
+      .refine((days) => new Set(days).size === days.length, 'Reminder days must not repeat.')
       .optional(),
     status: z.enum(RENEWAL_STATUSES).optional(),
   })

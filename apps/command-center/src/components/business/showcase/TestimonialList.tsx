@@ -47,24 +47,24 @@ export function TestimonialList({
   return (
     <>
       <div className="cc-page-head">
-        <h1>Portofolio</h1>
+        <h1>Portfolio</h1>
         {projects ? (
           <button type="button" className="cc-btn cc-btn--lime" onClick={() => setIsAsking(true)}>
-            Minta testimoni
+            Ask for testimonial
           </button>
         ) : null}
       </div>
       {tabs}
-      <div className="cc-toolbar" role="search" aria-label="Cari testimoni">
+      <div className="cc-toolbar" role="search" aria-label="Search testimonials">
         <SearchField
-          label="Cari testimoni"
-          placeholder="Cari klien, proyek, atau nama"
+          label="Search testimonials"
+          placeholder="Search client, project or name"
           value={filters.q}
           onChange={(value) => setFilter('q', value)}
         />
         <FilterSelect
-          label="Status testimoni"
-          all="Semua status"
+          label="Testimonial status"
+          all="All statuses"
           options={TESTIMONIAL_STATUS_LABELS}
           value={filters.status}
           onChange={(value) => setFilter('status', value)}
@@ -72,17 +72,17 @@ export function TestimonialList({
       </div>
       <div aria-busy={list.loading} className="cc-stack">
         <p role="status" className="cc-sr">
-          {list.loading ? 'Memuat…' : list.isFiltered ? `${items.length} testimoni cocok.` : ''}
+          {list.loading ? 'Loading…' : list.isFiltered ? `Testimonials found: ${items.length}.` : ''}
         </p>
         {list.error ? (
           <RefusalAlert refusal={list.error} onRetry={list.reload} />
         ) : items.length === 0 ? (
           <EmptyState>
             {list.loading
-              ? 'Memuat…'
+              ? 'Loading…'
               : list.isFiltered
-                ? 'Tidak ada testimoni yang cocok.'
-                : 'Belum ada testimoni. Kutipannya selalu ditulis sendiri oleh klien lewat tautan.'}
+                ? 'No testimonials match.'
+                : 'No testimonials yet. The client always writes the quote through a link.'}
           </EmptyState>
         ) : (
           <ul className="cc-list">
@@ -92,7 +92,7 @@ export function TestimonialList({
                   <Link href={`/portfolio/testimonials/${id}`} className="cc-list-title cc-row-link">
                     {personName ? `${personName}, ${clientName}` : clientName}
                   </Link>
-                  <p className="cc-client-contact">{quote ?? projectName ?? 'Belum ada kutipan'}</p>
+                  <p className="cc-client-contact">{quote ?? projectName ?? 'No quote yet'}</p>
                   <p className="cc-list-meta">
                     <span className={`cc-badge ${TESTIMONIAL_STATUS_BADGES[status]}`}>{TESTIMONIAL_STATUS_LABELS[status]}</span>
                     {quote && projectName ? <span>{projectName}</span> : null}
@@ -105,7 +105,7 @@ export function TestimonialList({
         {more}
         <LimitNote reached={list.limitReached} count={items.length} />
       </div>
-      <SidePanel open={isAsking && projects !== null} onClose={() => setIsAsking(false)} title="Minta testimoni">
+      <SidePanel open={isAsking && projects !== null} onClose={() => setIsAsking(false)} title="Ask for testimonial">
         <AskForm
           projects={projects ?? []}
           startWith={startWith}
@@ -122,16 +122,15 @@ export function TestimonialList({
       <ReviewLinkDialog
         target={asked?.target ?? null}
         subject="testimonial"
-        title="Minta testimoni"
-        submitLabel="Buat tautan"
+        title="Ask for testimonial"
+        submitLabel="Create link"
         webUrl={webUrl}
         locale={asked?.locale ?? 'id'}
         whatsappDigits={null}
         onClose={() => setAsked(null)}
       >
         <p>
-          Klien menulis kutipannya sendiri, mengisi nama dan jabatan, lalu menyetujui penayangannya. Klien juga bisa menolak.
-          Tautan berlaku 30 hari, dan tidak ada yang tampil di situs sebelum Anda menerbitkannya.
+          The client writes the quote, fills in a name and job title, and agrees to have it shown. The client can also decline. The link is valid for 30 days, and nothing is shown on the site before you publish it.
         </p>
       </ReviewLinkDialog>
     </>
@@ -156,8 +155,8 @@ function AskForm({
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     const found = {
-      project: project ? undefined : 'Pilih proyek.',
-      units: units.length > 0 ? undefined : 'Pilih minimal satu unit.',
+      project: project ? undefined : 'Choose a project.',
+      units: units.length > 0 ? undefined : 'Choose at least one unit.',
     };
     setErrors(found);
     if (found.project) return document.getElementById('ask-project')?.focus();
@@ -165,9 +164,9 @@ function AskForm({
     onNext(project!, units);
   };
   return (
-    <form className="cc-form" aria-label="Minta testimoni" noValidate onSubmit={submit}>
+    <form className="cc-form" aria-label="Ask for testimonial" noValidate onSubmit={submit}>
       <div className="cc-field">
-        <label htmlFor="ask-project">Proyek klien</label>
+        <label htmlFor="ask-project">Client project</label>
         <select
           id="ask-project"
           className="cc-select"
@@ -182,7 +181,7 @@ function AskForm({
             setUnits(next?.units ?? []);
           }}
         >
-          <option value="">{projects.length > 0 ? 'Pilih proyek' : 'Belum ada proyek'}</option>
+          <option value="">{projects.length > 0 ? 'Choose a project' : 'No projects yet'}</option>
           {projects.map(({ id, name, clientName }) => (
             <option key={id} value={id}>
               {name}, {clientName}
@@ -196,7 +195,7 @@ function AskForm({
         ) : null}
       </div>
       <Choices
-        legend="Unit"
+        legend="Units"
         options={optionsOf(UNIT_LABELS)}
         value={units as string[]}
         onChange={(chosen) => setUnits(chosen as UnitSlug[])}
@@ -204,7 +203,7 @@ function AskForm({
         notes={
           <>
             <p id="ask-units-hint" className="cc-ss-muted">
-              Kutipannya bisa tampil di halaman layanan unit ini.
+              The quote can be shown on the service pages of these units.
             </p>
             {errors.units ? (
               <p id="ask-units-error" className="cc-ss-error">
@@ -216,10 +215,10 @@ function AskForm({
       />
       <div className="cc-actions cc-form-actions">
         <button type="submit" className="cc-btn cc-btn--navy">
-          Lanjut
+          Continue
         </button>
         <button type="button" className="cc-btn cc-btn--ghost" onClick={onCancel}>
-          Batal
+          Cancel
         </button>
       </div>
     </form>

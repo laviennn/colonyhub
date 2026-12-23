@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { formatRupiah, formatWhatsappDisplay } from '@colonyhub/content/business';
+import { plural, formatRupiah, formatWhatsappDisplay } from '@colonyhub/content/business';
 import type { MemberWork } from '@colonyhub/db';
 import { ContactLinks } from '../clients/parts';
 import { ConfirmDialog } from '../proposals/ConfirmDialog';
@@ -36,19 +36,19 @@ export function TeamList({ initial, today, access }: { initial: ListData<MemberR
   return (
     <>
       <div className="cc-page-head">
-        <h1>Tim</h1>
+        <h1>Team</h1>
         {access.create ? (
           <button type="button" className="cc-btn cc-btn--lime" onClick={() => setIsAdding(true)}>
-            + Tambah anggota
+            + Add member
           </button>
         ) : null}
       </div>
       <section className="cc-card cc-stack" aria-labelledby="team-load">
         <h2 id="team-load" className="cc-card-title">
-          Anggota dan beban kerja
+          Members and workload
         </h2>
         {items.length === 0 ? (
-          <EmptyState>Belum ada anggota tim.</EmptyState>
+          <EmptyState>No team members yet.</EmptyState>
         ) : (
           <ul className="cc-list">
             {items.map((row) => (
@@ -57,13 +57,13 @@ export function TeamList({ initial, today, access }: { initial: ListData<MemberR
                   <p className="cc-list-title">{row.member.name}</p>
                   <p className="cc-list-meta">
                     <span>{TEAM_KIND_LABELS[row.member.kind]}</span>
-                    <span>{row.member.units.map((unit) => UNIT_LABELS[unit]).join(', ') || 'Unit belum diisi'}</span>
-                    {row.member.status === 'nonaktif' ? <span className="cc-badge cc-badge--archived">Nonaktif</span> : null}
+                    <span>{row.member.units.map((unit) => UNIT_LABELS[unit]).join(', ') || 'No units yet'}</span>
+                    {row.member.status === 'nonaktif' ? <span className="cc-badge cc-badge--archived">Inactive</span> : null}
                   </p>
                 </div>
                 <Load row={row} />
                 <button type="button" className="cc-btn cc-btn--ghost" onClick={() => setOpenedId(row.member.id)}>
-                  Buka<span className="cc-sr"> {row.member.name}</span>
+                  Open<span className="cc-sr"> {row.member.name}</span>
                 </button>
               </li>
             ))}
@@ -72,18 +72,18 @@ export function TeamList({ initial, today, access }: { initial: ListData<MemberR
         <LimitNote reached={limitReached} count={items.length} />
       </section>
 
-      <SidePanel open={isAdding} onClose={() => setIsAdding(false)} title="Tambah anggota">
+      <SidePanel open={isAdding} onClose={() => setIsAdding(false)} title="Add member">
         <TeamMemberForm
           canLinkAccount={access.edit}
           canSeeMoney={access.money}
           onCancel={() => setIsAdding(false)}
           onSaved={() => {
             setIsAdding(false);
-            notify('Anggota tim tersimpan.');
+            notify('Team member saved.');
           }}
         />
       </SidePanel>
-      <SidePanel open={openedId !== null} onClose={() => setOpenedId(null)} title={opened?.member.name ?? 'Anggota tim'}>
+      <SidePanel open={openedId !== null} onClose={() => setOpenedId(null)} title={opened?.member.name ?? 'Team members'}>
         {openedId ? <MemberPanel key={openedId} memberId={openedId} today={today} access={access} /> : null}
       </SidePanel>
     </>
@@ -99,16 +99,16 @@ function Load({ row: { member, active, state, dueThisWeek, overdue } }: { row: M
       <p>
         {isGone ? (
           active > 0 ? (
-            <span className="cc-due--late">{active} deliverable perlu dipindahkan</span>
+            <span className="cc-due--late">{plural(active, 'deliverable')} to reassign</span>
           ) : (
-            'Tidak ada pekerjaan aktif'
+            'No active work'
           )
         ) : (
           <>
             <strong>
-              {active} dari {member.maxActive}
+              {active} of {member.maxActive}
             </strong>{' '}
-            aktif, {LOAD_LABELS[state]}
+            active, {LOAD_LABELS[state]}
           </>
         )}
       </p>
@@ -119,8 +119,8 @@ function Load({ row: { member, active, state, dueThisWeek, overdue } }: { row: M
       )}
       {dueThisWeek > 0 || overdue > 0 ? (
         <p className="cc-list-meta">
-          {dueThisWeek > 0 ? <span>{dueThisWeek} tenggat minggu ini</span> : null}
-          {overdue > 0 ? <span className="cc-due--late">{overdue} terlambat</span> : null}
+          {dueThisWeek > 0 ? <span>{dueThisWeek} due this week</span> : null}
+          {overdue > 0 ? <span className="cc-due--late">{overdue} overdue</span> : null}
         </p>
       ) : null}
     </div>
@@ -141,7 +141,7 @@ function MemberPanel({ memberId, today, access }: { memberId: string; today: str
   }, [saved]);
 
   if (!data) {
-    return error ? <RefusalAlert refusal={error} onRetry={reload} /> : <LoadingState text="Memuat anggota tim…" />;
+    return error ? <RefusalAlert refusal={error} onRetry={reload} /> : <LoadingState text="Loading team members…" />;
   }
   const { member, work } = data;
   const isGone = member.status === 'nonaktif';
@@ -163,7 +163,7 @@ function MemberPanel({ memberId, today, access }: { memberId: string; today: str
       url: `/api/business/team/${memberId}`,
       body: { expectedRevision: revision, patch: { name, kind, units, status: 'aktif' } },
     });
-    if (answer?.ok) finish('Anggota ini aktif lagi.');
+    if (answer?.ok) finish('This member is active again.');
     else if (answer) setRefusal(answer);
   };
 
@@ -174,7 +174,7 @@ function MemberPanel({ memberId, today, access }: { memberId: string; today: str
         canLinkAccount={access.edit}
         canSeeMoney={access.money}
         onCancel={() => setIsEditing(false)}
-        onSaved={() => finish('Perubahan tersimpan.')}
+        onSaved={() => finish('Changes saved.')}
       />
     );
   }
@@ -185,7 +185,7 @@ function MemberPanel({ memberId, today, access }: { memberId: string; today: str
       <p ref={message} role="status" tabIndex={-1} className={saved ? 'cc-alert cc-alert--ok' : 'cc-sr'}>
         {saved}
       </p>
-      {isGone ? <p className="cc-alert">Anggota ini nonaktif, jadi tidak bisa mendapat pekerjaan baru.</p> : null}
+      {isGone ? <p className="cc-alert">This member is inactive, so they cannot get new work.</p> : null}
       <Load row={data} />
       <ContactLinks contact={member} name={member.name} />
       {access.edit || access.delete ? (
@@ -202,12 +202,12 @@ function MemberPanel({ memberId, today, access }: { memberId: string; today: str
                 setIsEditing(true);
               }}
             >
-              Ubah
+              Edit
             </button>
           ) : null}
           {access.edit && isGone ? (
             <button type="button" className="cc-btn cc-btn--ghost" aria-disabled={isWaiting} onClick={takeBack}>
-              Aktifkan lagi
+              Reactivate
             </button>
           ) : null}
           {access.delete && !isGone ? (
@@ -217,18 +217,18 @@ function MemberPanel({ memberId, today, access }: { memberId: string; today: str
               aria-disabled={isWaiting}
               onClick={() => (isWaiting ? undefined : setIsStopping(true))}
             >
-              Nonaktifkan
+              Deactivate
             </button>
           ) : null}
         </div>
       ) : null}
       <dl className="cc-facts">
-        <Fact term="Jenis">{TEAM_KIND_LABELS[member.kind]}</Fact>
-        <Fact term="Unit">{member.units.map((unit) => UNIT_LABELS[unit]).join(', ')}</Fact>
+        <Fact term="Type">{TEAM_KIND_LABELS[member.kind]}</Fact>
+        <Fact term="Units">{member.units.map((unit) => UNIT_LABELS[unit]).join(', ')}</Fact>
         <Fact term="WhatsApp">{member.whatsappDigits ? formatWhatsappDisplay(member.whatsappDigits) : null}</Fact>
         <Fact term="Email">{member.email}</Fact>
         {access.money ? (
-          <Fact term="Tarif">
+          <Fact term="Rates">
             {typeof member.defaultRate === 'number' && member.rateUnit
               ? `${formatRupiah(member.defaultRate)} ${RATE_UNIT_LABELS[member.rateUnit]}`
               : null}
@@ -239,8 +239,8 @@ function MemberPanel({ memberId, today, access }: { memberId: string; today: str
 
       <ConfirmDialog
         open={isStopping}
-        title="Nonaktifkan anggota"
-        submitLabel="Nonaktifkan"
+        title="Deactivate member"
+        submitLabel="Deactivate"
         isDanger
         mutation={{
           method: 'POST',
@@ -248,13 +248,12 @@ function MemberPanel({ memberId, today, access }: { memberId: string; today: str
           body: { expectedRevision: member.revision },
         }}
         onClose={() => setIsStopping(false)}
-        onDone={() => finish('Anggota ini nonaktif.')}
+        onDone={() => finish('This member is inactive.')}
       >
         <p>
-          {member.name} tidak bisa mendapat pekerjaan baru. Pekerjaan yang ada tetap tercatat atas namanya sampai
-          dipindahkan.
+          {member.name} cannot get new work. Existing work stays under their name until it is reassigned.
         </p>
-        <p>Akun Command Center miliknya tidak ikut ditutup. Itu diatur di Pengaturan.</p>
+        <p>Their Command Center account is not closed by this. That is done in Settings.</p>
       </ConfirmDialog>
     </div>
   );
@@ -264,10 +263,10 @@ function WorkList({ items, limitReached, today }: { items: MemberWork[]; limitRe
   return (
     <section className="cc-stack cc-stack--tight" aria-labelledby="member-work">
       <h3 id="member-work" className="cc-section-title">
-        Deliverable yang belum selesai ({items.length})
+        Unfinished deliverables ({items.length})
       </h3>
       {items.length === 0 ? (
-        <p className="cc-ss-muted">Tidak ada.</p>
+        <p className="cc-ss-muted">None.</p>
       ) : (
         <ul className="cc-list">
           {items.map((work) => (
@@ -282,8 +281,8 @@ function WorkList({ items, limitReached, today }: { items: MemberWork[]; limitRe
                 </p>
                 <div className="cc-list-meta">
                   <DeliverableStatusBadge status={work.status} />
-                  {work.projectStatus === 'jeda' ? <span>Proyek dijeda</span> : null}
-                  {work.needsNewAssignee ? <span className="cc-due--late">perlu dipindahkan</span> : null}
+                  {work.projectStatus === 'jeda' ? <span>Project paused</span> : null}
+                  {work.needsNewAssignee ? <span className="cc-due--late">needs to be reassigned</span> : null}
                   <Due date={work.dueOn} today={today} />
                 </div>
               </div>

@@ -310,7 +310,7 @@ export async function saveContact(
         .from(clientContacts)
         .where(and(ofClient, clientContacts.isPrimary));
       if (stored?.isPrimary && input.isPrimary === false) {
-        return invalid('primary_contact_required', 'Pilih kontak lain sebagai kontak utama lebih dulu.');
+        return invalid('primary_contact_required', 'Choose another contact as the main contact first.');
       }
       const values = {
         name: input.name,
@@ -378,7 +378,7 @@ export async function saveAccessRecord(
       if ('ok' in client) return client;
       // With a mistyped year it could never be revoked.
       if (grantedOn > todayJakarta()) {
-        return invalid('date_in_future', 'Isi tanggal saat akses sudah diberikan, paling lambat hari ini.');
+        return invalid('date_in_future', 'Enter the date access was given, today at the latest.');
       }
       const [created] = await tx
         .insert(clientAccessRecords)
@@ -414,12 +414,12 @@ export async function revokeAccessRecord(
       // Read again: someone else may have revoked it while this waited for the client.
       const record = (await findAccessRecord(tx, id))!;
       if (record.revokedOn === revokedOn) return { entityId: record.id };
-      if (record.revokedOn) return invalid('already_revoked', 'Akses ini sudah dicabut dengan tanggal lain.');
+      if (record.revokedOn) return invalid('already_revoked', 'This access is already revoked with another date.');
       if (revokedOn < record.grantedOn) {
-        return invalid('revoked_before_granted', 'Tanggal dicabut lebih awal dari tanggal akses diberikan.');
+        return invalid('revoked_before_granted', 'The revoke date is earlier than the date access was given.');
       }
       if (revokedOn > todayJakarta()) {
-        return invalid('date_in_future', 'Isi tanggal saat akses sudah dicabut, paling lambat hari ini.');
+        return invalid('date_in_future', 'Enter the date access was revoked, today at the latest.');
       }
       await tx
         .update(clientAccessRecords)

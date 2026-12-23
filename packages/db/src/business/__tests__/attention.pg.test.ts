@@ -76,7 +76,7 @@ describe.skipIf(!databaseUrl)('attention items', () => {
       [TODAY, 'hari_ini'],
       [inDays(2), 'mendatang'],
     ]);
-    expect((await of('follow_up'))[0]).toMatchObject({ title: 'Tindak lanjut', clientName: 'PT Contoh Satu', menu: 'clients' });
+    expect((await of('follow_up'))[0]).toMatchObject({ title: 'Follow-up', clientName: 'PT Contoh Satu', menu: 'clients' });
   });
 
   it('proposal_expiring: sent proposals up to three days ahead', async () => {
@@ -111,14 +111,14 @@ describe.skipIf(!databaseUrl)('attention items', () => {
     setToday(TODAY);
     const project = await addProject();
     await addMilestone(project.id, { title: 'DP', amount: 5_000_000, billWhen: 'tanggal', dueOn: TODAY });
-    await addMilestone(project.id, { title: 'Termin besok', amount: 1_000_000, billWhen: 'tanggal', dueOn: inDays(1) });
+    await addMilestone(project.id, { title: 'Installment besok', amount: 1_000_000, billWhen: 'tanggal', dueOn: inDays(1) });
     await addMilestone(project.id, { title: 'Tanpa nominal', billWhen: 'tanggal', dueOn: TODAY });
     const last = await addMilestone(project.id, { title: 'Pelunasan', amount: 5_000_000, dueOn: inDays(-3) });
-    expect((await of('milestone_to_invoice')).map(({ title, state: at }) => [title, at])).toEqual([['Siap ditagih: DP', 'hari_ini']]);
+    expect((await of('milestone_to_invoice')).map(({ title, state: at }) => [title, at])).toEqual([['Ready to bill: DP', 'hari_ini']]);
 
     await done(completeMilestone({ projectId: project.id, id: last.id, expectedRevision: last.revision }, state.actor, op()));
     const both = await of('milestone_to_invoice');
-    expect(both.map(({ title }) => title).sort()).toEqual(['Siap ditagih: DP', 'Siap ditagih: Pelunasan']);
+    expect(both.map(({ title }) => title).sort()).toEqual(['Ready to bill: DP', 'Ready to bill: Pelunasan']);
     expect(both).toMatchObject(Array(2).fill({ dueOn: TODAY, href: `/projects/${project.id}?bagian=milestone` }));
     // Someone without projects gets there through Finance.
     expect((await of('milestone_to_invoice', seeing('finance')))[0]!.href).toBe('/finance');
@@ -148,7 +148,7 @@ describe.skipIf(!databaseUrl)('attention items', () => {
     await db()
       .insert(retainers)
       .values({ clientId, name: 'Kelola sosial', linesJson: [line(1)], issueDay: 1, status: 'menunggu', createdAt: new Date('2027-01-05T03:00:00Z') });
-    expect((await of('invoice_draft')).map(({ title }) => title)).toContain('Retainer belum diaktifkan: Kelola sosial');
+    expect((await of('invoice_draft')).map(({ title }) => title)).toContain('Retainer not activated yet: Kelola sosial');
   });
 
   it('renewal: within its longest reminder, contracts within 30 days', async () => {
@@ -173,9 +173,9 @@ describe.skipIf(!databaseUrl)('attention items', () => {
         { ...contract, name: 'Iklan', endsOn: inDays(31) },
       ]);
     expect((await of('renewal')).map(({ title }) => title)).toEqual([
-      'Domain lewat.test habis',
-      'Domain batas.test habis',
-      'Kontrak Kelola sosial habis',
+      'Domain lewat.test expires',
+      'Domain batas.test expires',
+      'Contract Kelola sosial expires',
     ]);
   });
 
@@ -187,7 +187,7 @@ describe.skipIf(!databaseUrl)('attention items', () => {
     const titles = async () => (await of('worker_late')).map(({ title }) => title);
     await ran(27, 'ok');
     await ran(1, 'error');
-    expect(await titles()).toEqual(['Penjadwal harian tidak sukses selama 26 jam']);
+    expect(await titles()).toEqual(['The daily scheduler has not succeeded for 26 hours']);
     expect(await of('worker_late', seeing('settings', 'clients'))).toEqual([]);
     await ran(26, 'ok');
     expect(await titles()).toEqual([]);
@@ -208,12 +208,12 @@ describe.skipIf(!databaseUrl)('attention items', () => {
     await queue(15);
     expect(await titles()).toEqual([]);
     await queue(16);
-    expect(await titles()).toEqual(['Penyegaran situs tertunda']);
+    expect(await titles()).toEqual(['A site refresh is pending']);
     const waiting = { reason: 'portofolio' as const, createdAt: new Date(NOW.getTime() - 16 * 60_000) };
     await db().insert(publicSyncJobs).values([{ ...waiting, status: 'terkirim' }]);
     expect(await titles()).toHaveLength(1);
     await db().insert(publicSyncJobs).values([{ ...waiting, status: 'gagal' }]);
-    expect(await titles()).toEqual(['Penyegaran situs tertunda', 'Perubahan karya atau testimoni belum sampai ke situs']);
+    expect(await titles()).toEqual(['A site refresh is pending', 'Portfolio or testimonial changes have not reached the site yet']);
   });
 
   it('gives each person only their own menus, and no private text', async () => {
@@ -300,8 +300,8 @@ describe.skipIf(!databaseUrl)('attention items', () => {
     }
     const items = await contentDue.find({ today: TODAY, now: NOW, subject: ADMIN });
     expect(items.map(({ title, state: at }) => [title, at])).toEqual([
-      ['Konten Lewat belum disetujui', 'terlambat'],
-      ['Konten Batas belum disetujui', 'mendatang'],
+      ['Content Lewat not approved yet', 'terlambat'],
+      ['Content Batas not approved yet', 'mendatang'],
     ]);
   });
 
@@ -310,7 +310,7 @@ describe.skipIf(!databaseUrl)('attention items', () => {
     await addProject({ clientId: project.clientId, name: 'Baru', model: 'scale', startOn: '2027-01-01' });
     await addProject({ clientId: project.clientId, name: 'Situs', model: 'seed' });
     const due = (today: string) => reportDue.find({ today, now: NOW, subject: ADMIN });
-    expect(await due('2027-01-05')).toMatchObject([{ title: 'Laporan bulanan Kelola', state: 'hari_ini', href: `/reports?project=${project.id}` }]);
+    expect(await due('2027-01-05')).toMatchObject([{ title: 'Monthly report Kelola', state: 'hari_ini', href: `/reports?project=${project.id}` }]);
     expect(await due(TODAY)).toMatchObject([{ state: 'terlambat' }]);
     await state.sql`INSERT INTO client_reports (client_id, project_id, period, locale, status, content_json, shared_at)
       VALUES (${project.clientId}, ${project.id}, '2026-12', 'id', 'dibagikan', '{}', now())`;

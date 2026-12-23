@@ -17,10 +17,10 @@ export function MoveDialog({
   const others = PROJECT_STAGES.filter((stage) => stage !== project?.stage);
   const next = PROJECT_STAGES[PROJECT_STAGES.findIndex((stage) => stage === project?.stage) + 1] ?? others[0];
   return (
-    <SidePanel open={project !== null} onClose={onClose} title={`Pindahkan ${project?.name ?? 'proyek'}`} variant="dialog">
+    <SidePanel open={project !== null} onClose={onClose} title={`Move ${project?.name ?? 'project'}`} variant="dialog">
       {project ? (
         <div className="cc-stack">
-          <p>Sekarang di {STAGE_LABELS[project.stage]}. Pindahkan ke:</p>
+          <p>Now in {STAGE_LABELS[project.stage]}. Move to:</p>
           <div className="cc-stack cc-stack--tight">
             {others.map((stage) => (
               <button

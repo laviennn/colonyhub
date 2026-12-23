@@ -43,7 +43,7 @@ export async function lockEditableClient(
   const client = await lockClient(tx, clientId);
   if (!client) return NOT_FOUND;
   if (client.anonymizedAt) {
-    return invalid('client_anonymized', 'Data klien ini sudah dihapus, jadi tidak bisa diubah lagi.');
+    return invalid('client_anonymized', 'The data of this client has been deleted, so it can no longer be changed.');
   }
   return client;
 }
@@ -108,7 +108,7 @@ export async function refuseOwner(tx: BusinessTx, ownerId: string): Promise<Muta
         .where(and(eq(users.id, ownerId), eq(users.status, 'active')))
         .for('key share')
     : [];
-  return owner ? null : invalid('owner_not_found', 'Penanggung jawab ini tidak ada atau akunnya nonaktif.');
+  return owner ? null : invalid('owner_not_found', 'This owner does not exist or their account is disabled.');
 }
 
 /** The names of the fields in `next` that differ from what is stored, for the audit. */

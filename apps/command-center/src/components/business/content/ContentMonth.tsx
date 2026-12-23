@@ -7,7 +7,7 @@ import { CONTENT_STATUS_LABELS } from './labels';
 import { placeOf, RESEND } from './parts';
 import type { ContentItem } from './types';
 
-const DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const SHOWN_PER_DAY = 3;
 
 type Props = {
@@ -22,9 +22,9 @@ type Props = {
 export function ContentMonth({ weeks, period, today, showClient, onOpen }: Props) {
   const [allOf, setAllOf] = useState<IsoDate | null>(null);
   return (
-    <div className="cc-month-scroll" role="region" aria-label={`Kalender ${formatPeriod(period)}`} tabIndex={0}>
+    <div className="cc-month-scroll" role="region" aria-label={`Calendar ${formatPeriod(period)}`} tabIndex={0}>
       <table className="cc-month">
-        <caption className="cc-sr">Konten {formatPeriod(period)}, satu minggu per baris mulai Senin</caption>
+        <caption className="cc-sr">Content {formatPeriod(period)}, one week per row from Monday</caption>
         <thead>
           <tr>
             {DAYS.map((day) => (
@@ -47,7 +47,7 @@ export function ContentMonth({ weeks, period, today, showClient, onOpen }: Props
                       <time dateTime={date} aria-label={formatDate(date)}>
                         {Number(date.slice(8))}
                       </time>
-                      {date === today ? <span> hari ini</span> : null}
+                      {date === today ? <span> today</span> : null}
                     </p>
                     {items.length > 0 ? (
                       <ul>
@@ -72,8 +72,8 @@ export function ContentMonth({ weeks, period, today, showClient, onOpen }: Props
                         aria-expanded={left === 0}
                         onClick={() => setAllOf(left === 0 ? null : date)}
                       >
-                        {left === 0 ? 'Ringkas' : `+${left} lagi`}
-                        <span className="cc-sr"> pada {formatDate(date)}</span>
+                        {left === 0 ? 'Show less' : `+${left} more`}
+                        <span className="cc-sr"> on {formatDate(date)}</span>
                       </button>
                     ) : null}
                   </td>

@@ -28,22 +28,22 @@ export function BusinessProfilePanel({
       <div className="cc-section-head">
         <div>
           <h2 id="business-profile" className="cc-card-title">
-            Profil bisnis
+            Business profile
           </h2>
           <p className="cc-ss-muted">
-            Dicetak di proposal dan invoice. Hanya superadmin yang bisa melihat dan mengubahnya di sini.
+            Printed on proposals and invoices. Only a superadmin can see and change it here.
           </p>
         </div>
         {profile ? (
           <button type="button" className="cc-btn cc-btn--ghost" onClick={() => setIsEditing(true)}>
-            Ubah profil bisnis
+            Edit business profile
           </button>
         ) : null}
       </div>
 
       {!hasDatabase ? (
         <EmptyState>
-          Butuh database. Profil bisnis disimpan di PostgreSQL, dan Command Center ini belum terhubung ke sana.
+          A database is needed. The business profile is stored in PostgreSQL, and this Command Center is not connected to it yet.
         </EmptyState>
       ) : profile ? (
         <ProfileFacts profile={profile} />
@@ -51,22 +51,21 @@ export function BusinessProfilePanel({
         <EmptyState
           action={
             <button type="button" className="cc-btn cc-btn--navy" onClick={() => setIsEditing(true)}>
-              Isi profil bisnis
+              Fill in the business profile
             </button>
           }
         >
-          Profil bisnis belum diisi. Siapkan nama legal, alamat, dan rekening yang resmi, karena klien membacanya di
-          proposal dan membayar ke rekening itu.
+          The business profile is empty. Have the official legal name, address and bank account ready, because clients read them on proposals and pay to that account.
         </EmptyState>
       )}
 
-      <SidePanel open={isEditing} onClose={() => setIsEditing(false)} title="Profil bisnis">
+      <SidePanel open={isEditing} onClose={() => setIsEditing(false)} title="Business profile">
         <BusinessProfileForm
           profile={profile}
           onCancel={() => setIsEditing(false)}
           onSaved={() => {
             setIsEditing(false);
-            notify('Profil bisnis tersimpan.');
+            notify('Business profile saved.');
           }}
         />
       </SidePanel>
@@ -79,16 +78,16 @@ function ProfileFacts({ profile }: { profile: BusinessProfile }) {
   return (
     <>
       <dl className="cc-facts cc-facts--wide">
-        <Fact term="Nama legal">{profile.legalName}</Fact>
-        <Fact term="Alamat">{profile.address}</Fact>
+        <Fact term="Legal name">{profile.legalName}</Fact>
+        <Fact term="Address">{profile.address}</Fact>
         <Fact term="Email">{profile.email}</Fact>
-        <Fact term="Telepon">{profile.phone}</Fact>
+        <Fact term="Phone">{profile.phone}</Fact>
         <Fact term="NPWP">{profile.taxId}</Fact>
-        <Fact term="Catatan kaki, Indonesia">{documentFooter.id}</Fact>
-        <Fact term="Catatan kaki, Inggris">{documentFooter.en}</Fact>
+        <Fact term="Footer, Indonesian">{documentFooter.id}</Fact>
+        <Fact term="Footer, English">{documentFooter.en}</Fact>
       </dl>
       <div className="cc-stack cc-stack--tight">
-        <h3 className="cc-section-title">Rekening</h3>
+        <h3 className="cc-section-title">Accounts</h3>
         {bankAccounts.length > 0 ? (
           <ul className="cc-list">
             {bankAccounts.map(({ bank, number, holder }) => (
@@ -97,13 +96,13 @@ function ProfileFacts({ profile }: { profile: BusinessProfile }) {
                   <p className="cc-list-title">
                     {bank} <span className="mono">{number}</span>
                   </p>
-                  <p className="cc-anywhere">Atas nama {holder}</p>
+                  <p className="cc-anywhere">Account name {holder}</p>
                 </div>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="cc-ss-muted">Belum ada rekening. Invoice membutuhkan paling sedikit satu.</p>
+          <p className="cc-ss-muted">No bank account yet. Invoices need at least one.</p>
         )}
       </div>
     </>

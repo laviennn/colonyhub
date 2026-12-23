@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { formatRupiah, type ProposalDraft } from '@colonyhub/content/business';
+import { plural, formatRupiah, type ProposalDraft } from '@colonyhub/content/business';
 import type { ProposalRecord } from '@colonyhub/db';
 import { formatDate, LOCALE_LABELS, useNotice } from '../shared';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -91,15 +91,15 @@ export function ProposalView({
       <div className="cc-page-head cc-client-head">
         <div>
           <Link href="/proposals" className="cc-text-link">
-            Semua proposal
+            All proposals
           </Link>
           <h1 ref={top} tabIndex={-1} className="cc-anywhere">
             {proposal.title}
           </h1>
           <div className="cc-list-meta">
             <ProposalStatusBadge status={status} />
-            <span>{proposal.number ?? 'Belum bernomor'}</span>
-            {proposal.currentVersion > 0 ? <span>Versi terkirim: {proposal.currentVersion}</span> : null}
+            <span>{proposal.number ?? 'No number yet'}</span>
+            {proposal.currentVersion > 0 ? <span>Sent version: {proposal.currentVersion}</span> : null}
             {client ? (
               <Link href={`/clients/${proposal.clientId}`} className="cc-text-link">
                 {clientName}
@@ -112,35 +112,35 @@ export function ProposalView({
         <div className="cc-actions">
           {proposal.currentVersion > 0 ? (
             <Link href={`/proposals/${proposal.id}/print`} className="cc-btn cc-btn--ghost">
-              Cetak
+              Print
             </Link>
           ) : null}
           {canEdit && !isDraft && !showsEditor ? (
             <button type="button" className="cc-btn cc-btn--navy" onClick={() => setDialog('edit')}>
-              Ubah proposal
+              Edit proposal
             </button>
           ) : null}
           {isDraft && access.publish && !showsEditor ? (
             <button type="button" className="cc-btn cc-btn--lime" onClick={() => setSending(proposal)}>
-              Kirim…
+              Send…
             </button>
           ) : null}
           {isDraft && access.delete ? (
             <button type="button" className="cc-btn cc-btn--danger" onClick={() => setDialog('cancel')}>
-              Batalkan proposal
+              Cancel proposal
             </button>
           ) : null}
         </div>
       </div>
 
       {isAnonymized ? (
-        <p className="cc-alert">Data pribadi klien ini sudah dihapus, jadi proposalnya tidak bisa diubah atau dikirim.</p>
+        <p className="cc-alert">The personal data of this client has been deleted, so the proposal cannot be changed or sent.</p>
       ) : status === 'dibatalkan' ? (
-        <p className="cc-alert">Proposal ini dibatalkan. Untuk melanjutkan, buat proposal baru.</p>
+        <p className="cc-alert">This proposal is cancelled. To continue, create a new proposal.</p>
       ) : null}
       {!showsEditor && Object.keys(refused).length > 0 ? (
         <p role="alert" className="cc-alert cc-alert--error">
-          Proposal ini belum lengkap, jadi belum bisa dikirim. Minta orang yang boleh mengubahnya untuk melengkapi.
+          This proposal is not complete, so it cannot be sent yet. Ask someone who can edit it to complete it.
         </p>
       ) : null}
 
@@ -166,7 +166,7 @@ export function ProposalView({
       <EditSentDialog
         open={dialog === 'edit'}
         status={status}
-        submitLabel="Lanjut mengubah"
+        submitLabel="Continue editing"
         onClose={() => setDialog(null)}
         onDone={() => {
           setDialog(null);
@@ -176,9 +176,9 @@ export function ProposalView({
       />
       <ConfirmDialog
         open={dialog === 'cancel'}
-        title="Batalkan proposal"
-        submitLabel="Batalkan proposal"
-        cancelLabel="Kembali"
+        title="Cancel proposal"
+        submitLabel="Cancel proposal"
+        cancelLabel="Back"
         isDanger
         mutation={{
           method: 'POST',
@@ -189,18 +189,18 @@ export function ProposalView({
         onDone={() => {
           setDialog(null);
           setIsDirty(false);
-          notify('Proposal dibatalkan.');
+          notify('Proposal cancelled.');
         }}
       >
         <p>
-          Proposal yang dibatalkan tidak bisa diubah atau dikirim lagi.
-          {isDirty ? ' Perubahan yang belum disimpan ikut hilang.' : ''}
+          A cancelled proposal can no longer be changed or sent.
+          {isDirty ? ' Unsaved changes are lost too.' : ''}
         </p>
       </ConfirmDialog>
       <ReviewLinkDialog
         target={target}
-        title="Kirim proposal"
-        submitLabel="Kirim dan buat tautan"
+        title="Send proposal"
+        submitLabel="Send and create link"
         webUrl={webUrl}
         locale={sending?.locale ?? proposal.locale}
         whatsappDigits={client?.whatsappDigits ?? null}
@@ -217,15 +217,15 @@ export function ProposalView({
       </ReviewLinkDialog>
       <ReviewLinkDialog
         target={reissuing ? { linkId: reissuing } : null}
-        title="Buat tautan baru"
-        submitLabel="Buat tautan baru"
+        title="Create new link"
+        submitLabel="Create new link"
         webUrl={webUrl}
         locale={proposal.locale}
         whatsappDigits={client?.whatsappDigits ?? null}
         onClose={() => setReissuing(null)}
       >
-        <p>Tautan lama berhenti berlaku. Klien hanya bisa membuka proposal ini lewat tautan yang baru.</p>
-        <p>Isi proposal dan versinya tidak berubah.</p>
+        <p>The old link stops working. The client can only open this proposal with the new link.</p>
+        <p>The proposal content and its version do not change.</p>
       </ReviewLinkDialog>
     </>
   );
@@ -245,30 +245,30 @@ function SendSummary({
   return (
     <>
       <p>
-        Versi {proposal.currentVersion + 1} disimpan apa adanya, lalu tautan untuk <strong className="cc-anywhere">{clientName}</strong>{' '}
-        dibuat. Anda sendiri yang mengirimkan tautannya.
+        Version {proposal.currentVersion + 1} is saved as it is, then a link for <strong className="cc-anywhere">{clientName}</strong>{' '}
+        is created. You send the link yourself.
       </p>
       <dl className="cc-facts">
         <div>
-          <dt>Sekali bayar</dt>
+          <dt>One-time</dt>
           <dd>{formatRupiah(once.total)}</dd>
         </div>
         {monthly.total > 0 ? (
           <div>
-            <dt>Per bulan</dt>
+            <dt>Per month</dt>
             <dd>{formatRupiah(monthly.total)}</dd>
           </div>
         ) : null}
         <div>
-          <dt>Berlaku sampai</dt>
-          <dd>{proposal.validUntil ? formatDate(proposal.validUntil) : 'Belum diisi'}</dd>
+          <dt>Valid until</dt>
+          <dd>{proposal.validUntil ? formatDate(proposal.validUntil) : 'Not filled in yet'}</dd>
         </div>
         <div>
-          <dt>Bahasa</dt>
+          <dt>Language</dt>
           <dd>{LOCALE_LABELS[draft.locale]}</dd>
         </div>
       </dl>
-      {free > 0 ? <p className="cc-alert">{free} baris harga tertulis Rp0. Klien akan melihatnya begitu.</p> : null}
+      {free > 0 ? <p className="cc-alert">{plural(free, 'price row')} at Rp0. The client will see it like that.</p> : null}
     </>
   );
 }

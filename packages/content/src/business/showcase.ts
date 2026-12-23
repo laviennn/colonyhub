@@ -4,7 +4,7 @@ import { clearable, idSchema, line, paragraph, requiredLine, requiredParagraph, 
 
 /* Reports for clients, the portfolio of the public site and testimonials (phase 7). */
 
-const REQUIRED = 'Wajib diisi.';
+const REQUIRED = 'Required.';
 
 /* ---------------------------------------------------------------- reports */
 
@@ -32,10 +32,10 @@ const reportFields = {
         .object({ label: requiredLine(120), value: requiredLine(60), previous: optionalLine(60), source: line(200) })
         .strict(),
     )
-    .max(30, 'Paling banyak 30 angka.'),
+    .max(30, 'At most 30 numbers.'),
   result: paragraph(12_000),
   cause: paragraph(12_000),
-  nextSteps: z.array(requiredLine(400)).max(20, 'Paling banyak 20 langkah.'),
+  nextSteps: z.array(requiredLine(400)).max(20, 'At most 20 steps.'),
 };
 
 /** What can be stored while someone is still writing. `reportContentSchema` is what a client may get. */
@@ -46,11 +46,11 @@ export const reportContentSchema: z.ZodType<ReportContent, z.ZodTypeDef, unknown
     const miss = (path: (string | number)[], message = REQUIRED) =>
       context.addIssue({ code: z.ZodIssueCode.custom, path, message });
     metrics.forEach(({ source }, index) => {
-      if (!source) miss(['metrics', index, 'source'], 'Isi sumber angka ini, misalnya "GA4, 1 sampai 31 Januari 2027".');
+      if (!source) miss(['metrics', index, 'source'], 'Enter the source of this number, for example "GA4, 1 to 31 January 2027".');
     });
     if (!result) miss(['result']);
     if (!cause) miss(['cause']);
-    if (nextSteps.length === 0) miss(['nextSteps'], 'Isi minimal satu langkah berikutnya.');
+    if (nextSteps.length === 0) miss(['nextSteps'], 'Enter at least one next step.');
   },
 );
 
@@ -112,9 +112,9 @@ const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const slugSchema = z
   .string()
   .trim()
-  .min(3, 'Paling pendek 3 karakter.')
-  .max(80, 'Paling panjang 80 karakter.')
-  .regex(SLUG_RE, 'Pakai huruf kecil, angka, dan tanda hubung.');
+  .min(3, 'At least 3 characters.')
+  .max(80, 'At most 80 characters.')
+  .regex(SLUG_RE, 'Use lowercase letters, digits and hyphens.');
 
 export function slugOf(title: string): string {
   const slug = title
@@ -146,14 +146,14 @@ const workText = (text: (max: number) => z.ZodType<string, z.ZodTypeDef, string>
       challenge: prose(5000),
       approach: prose(5000),
       execution: prose(5000),
-      outcomes: z.array(z.object({ text: text(300), source: text(200) }).strict()).max(12, 'Paling banyak 12 hasil.'),
+      outcomes: z.array(z.object({ text: text(300), source: text(200) }).strict()).max(12, 'At most 12 outcomes.'),
     })
     .strict();
 
 const workFields = {
   slug: slugSchema,
   clientName: optionalLine(120),
-  year: z.number().int().min(2000, 'Tahun tidak valid.').max(2100, 'Tahun tidak valid.').nullable(),
+  year: z.number().int().min(2000, 'The year is not valid.').max(2100, 'The year is not valid.').nullable(),
   serviceSlugs: unitsSchema,
 };
 
@@ -162,7 +162,7 @@ export const portfolioInputSchema = z
   .object({
     ...workFields,
     heroImage: imageInputSchema.nullable(),
-    gallery: z.array(imageInputSchema).max(12, 'Paling banyak 12 gambar.'),
+    gallery: z.array(imageInputSchema).max(12, 'At most 12 images.'),
     body: inBoth(workText(line, paragraph)),
     permissionNote: clearable(paragraph(500)).transform((text) => text ?? null),
   })
@@ -180,7 +180,7 @@ export const portfolioSnapshotSchema: z.ZodType<PortfolioSnapshot, z.ZodTypeDef,
   .object({
     ...workFields,
     kind: z.enum(WORK_KINDS),
-    serviceSlugs: unitsSchema.refine((units) => units.length > 0, 'Pilih minimal satu unit.'),
+    serviceSlugs: unitsSchema.refine((units) => units.length > 0, 'Choose at least one unit.'),
     heroImage: imageSchema,
     gallery: z.array(imageSchema).max(12),
     body: inBoth(workText(requiredLine, requiredParagraph)),
@@ -192,7 +192,7 @@ export const portfolioSnapshotSchema: z.ZodType<PortfolioSnapshot, z.ZodTypeDef,
     context.addIssue({
       code: z.ZodIssueCode.custom,
       path: ['body', shorter, 'outcomes'],
-      message: 'Jumlah hasil dalam bahasa Inggris dan Indonesia harus sama.',
+      message: 'English and Indonesian must have the same number of outcomes.',
     });
   });
 
@@ -203,13 +203,13 @@ export function portfolioProblems(
   const checked = portfolioSnapshotSchema.safeParse(draft);
   if (checked.success) return null;
   const issues: Record<string, string> = {};
-  if (!draft.heroImage) issues.heroImage = 'Unggah gambar utama.';
+  if (!draft.heroImage) issues.heroImage = 'Upload a main image.';
   for (const { path, message } of checked.error.issues) {
     const image = path[0] === 'heroImage' || path[0] === 'gallery';
     if (path[0] === 'heroImage' && !draft.heroImage) continue;
     const isFile = image && (path.at(-1) === 'src' || path.at(-1) === 'fileId');
     const field = (isFile ? path.slice(0, -1) : path).join('.');
-    issues[field] ??= isFile ? 'Unggah ulang gambar ini.' : message;
+    issues[field] ??= isFile ? 'Upload this image again.' : message;
   }
   const fields = Object.keys(issues);
   const isSource = (field: string) => /^body\..*\.source$/.test(field);
@@ -268,7 +268,7 @@ export const testimonialSubmissionSchema = z
   .object({
     quote: paragraph(QUOTE_LIMITS.max).refine(
       (text) => text.length >= QUOTE_LIMITS.min,
-      `Paling pendek ${QUOTE_LIMITS.min} karakter.`,
+      `At least ${QUOTE_LIMITS.min} characters.`,
     ),
     personName: requiredLine(120),
     personRole: optionalLine(120),
@@ -283,8 +283,8 @@ export const testimonialRequestSchema = z
     clientProjectId: idSchema.nullable(),
     units: z
       .array(z.enum(UNIT_SLUGS))
-      .min(1, 'Pilih minimal satu unit.')
-      .refine((units) => new Set(units).size === units.length, 'Unit tidak boleh berulang.'),
+      .min(1, 'Choose at least one unit.')
+      .refine((units) => new Set(units).size === units.length, 'Units must not repeat.'),
   })
   .strict();
 export type TestimonialRequest = z.output<typeof testimonialRequestSchema>;
@@ -310,32 +310,32 @@ export type PublicTestimonial = {
 /* ---------------------------------------------------------------- refusals */
 
 export const SHOWCASE_MESSAGES = {
-  project_not_found: 'Proyek ini tidak ada. Pilih yang lain.',
-  report_exists: 'Proyek ini sudah punya laporan untuk bulan itu. Buka laporan yang sudah ada.',
-  report_project_fixed: 'Proyek sebuah laporan tidak bisa diganti. Buat laporan baru untuk proyek lain.',
-  report_incomplete: 'Lengkapi hasil, penyebab, langkah berikutnya, dan sumber setiap angka sebelum laporan dibagikan.',
-  report_shared: 'Laporan ini sudah dibagikan. Ubah isinya dulu bila perlu versi baru, atau buat tautan baru.',
-  report_not_shared: 'Laporan ini sudah diubah sejak dibagikan. Bagikan lagi untuk membuat tautan.',
-  report_not_draft: 'Laporan yang sudah dibagikan tidak bisa dihapus. Hanya draft yang bisa.',
-  portfolio_exists: 'Proyek ini sudah punya halaman portofolio. Buka yang sudah ada.',
-  portfolio_not_client: 'Karya sendiri tidak perlu izin klien. Isi catatan izinnya, lalu terbitkan.',
-  portfolio_incomplete: 'Lengkapi dulu bagian yang ditandai.',
-  locale_incomplete: 'Isi semua teks dalam bahasa Inggris dan Indonesia.',
-  outcome_source_missing: 'Setiap hasil harus punya sumber.',
-  image_missing: 'Ada gambar yang belum diunggah.',
-  image_unavailable: 'Gambar ini tidak bisa dipakai. Unggah ulang gambarnya.',
-  permission_missing: 'Belum bisa diterbitkan: belum ada persetujuan klien atau catatan izin untuk isi ini.',
-  permission_waiting: 'Klien masih bisa menjawab tautan izinnya. Tunggu jawabannya, atau cabut tautannya dulu.',
-  permission_given: 'Klien sudah mengizinkan isi ini.',
-  portfolio_not_waiting: 'Isi portofolio ini sudah berubah atau sudah dijawab. Minta izin lagi untuk membuat tautan.',
-  client_name_shown: 'Klien tidak ingin namanya tampil, tetapi nama itu masih ada di alamat atau teks. Hapus dulu, lalu minta izin lagi.',
-  slug_taken: 'Alamat ini sudah dipakai karya lain.',
-  slug_locked: 'Alamat halaman yang pernah terbit tidak bisa diganti.',
-  already_published: 'Isi ini sudah terbit.',
-  not_published: 'Karya ini sedang tidak terbit.',
-  portfolio_not_editable: 'Data karya ini dibuat sebelum ada editor portofolio, jadi tidak bisa dibuka di sini.',
-  testimonial_not_waiting: 'Testimoni ini sudah dijawab atau ditarik. Minta testimoni baru bila perlu.',
-  testimonial_not_received: 'Belum ada kutipan yang disetujui klien untuk diterbitkan.',
-  testimonial_withdrawn: 'Testimoni ini sudah ditarik.',
+  project_not_found: 'This project does not exist. Choose another one.',
+  report_exists: 'This project already has a report for that month. Open the existing report.',
+  report_project_fixed: 'The project of a report cannot be changed. Create a new report for another project.',
+  report_incomplete: 'Complete the results, causes, next steps and the source of every number before sharing the report.',
+  report_shared: 'This report has already been shared. Change its content first if you need a new version, or create a new link.',
+  report_not_shared: 'This report has changed since it was shared. Share it again to create a link.',
+  report_not_draft: 'A shared report cannot be deleted. Only a draft can.',
+  portfolio_exists: 'This project already has a portfolio page. Open the existing one.',
+  portfolio_not_client: 'Your own work does not need client permission. Fill in the permission note, then publish.',
+  portfolio_incomplete: 'Complete the marked parts first.',
+  locale_incomplete: 'Fill in all texts in English and Indonesian.',
+  outcome_source_missing: 'Every outcome needs a source.',
+  image_missing: 'Some images are not uploaded yet.',
+  image_unavailable: 'This image cannot be used. Upload it again.',
+  permission_missing: 'Cannot be published yet: there is no client approval or permission note for this content.',
+  permission_waiting: 'The client can still answer the permission link. Wait for the answer, or revoke the link first.',
+  permission_given: 'The client has already given permission for this content.',
+  portfolio_not_waiting: 'This portfolio content has changed or has been answered. Ask for permission again to create a link.',
+  client_name_shown: 'The client does not want their name shown, but it is still in the address or the text. Remove it first, then ask for permission again.',
+  slug_taken: 'This address is already used by another portfolio item.',
+  slug_locked: 'A page address that has been published cannot be changed.',
+  already_published: 'This content is already published.',
+  not_published: 'This portfolio item is not published right now.',
+  portfolio_not_editable: 'This record was made before the portfolio editor existed, so it cannot be opened here.',
+  testimonial_not_waiting: 'This testimonial has been answered or taken off the site. Ask for a new one if needed.',
+  testimonial_not_received: 'There is no quote approved by the client to publish yet.',
+  testimonial_withdrawn: 'This testimonial has been taken off the site.',
 } as const;
 export type ShowcaseRefusalCode = keyof typeof SHOWCASE_MESSAGES;

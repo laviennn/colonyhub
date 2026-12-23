@@ -65,15 +65,15 @@ it('sends visitors to sign in, and a temporary password to the account page', as
 it('shows a refusal instead of the page when the role lacks the permission', async () => {
   session.token = (await signInWith({ insights: { edit: true }, tracking: { view: true } })).token;
   const html = await open();
-  expect(html).toContain('Akses ditolak');
+  expect(html).toContain('Access denied');
   expect(html).toContain('insights:view');
-  expect(html).not.toContain('Butuh database');
+  expect(html).not.toContain('Database needed');
   expect(render).not.toHaveBeenCalled();
 });
 
 it('says that a database is needed', async () => {
   session.token = (await signInWith({ insights: { view: true } })).token;
-  expect(await open()).toContain('Butuh database');
+  expect(await open()).toContain('Database needed');
   expect(render).not.toHaveBeenCalled();
 });
 

@@ -87,7 +87,7 @@ export function ProjectBoard({
     setMoving(null);
     setDragged(null);
     if (to === card.stage) return;
-    if (busy) return notify('Tunggu sebentar, pemindahan sebelumnya masih disimpan.');
+    if (busy) return notify('One moment, the previous move is still being saved.');
     setFailed(null);
     // The revision of the list, which can be behind that of the card after an earlier move.
     const from = list.items.find(({ id }) => id === card.id)?.revision ?? card.revision;
@@ -102,7 +102,7 @@ export function ProjectBoard({
     if (answer?.ok) {
       const { revision } = answer.value;
       setMoves((all) => ({ ...all, [card.id]: { stage: to, from, revision } }));
-      return notify(`${card.name} dipindahkan ke ${STAGE_LABELS[to]}.`);
+      return notify(`${card.name} moved to ${STAGE_LABELS[to]}.`);
     }
     moved.current = card.id;
     setMoves((all) => {
@@ -117,31 +117,31 @@ export function ProjectBoard({
   return (
     <>
       <div className="cc-page-head">
-        <h1>Proyek</h1>
+        <h1>Projects</h1>
         {access.create ? (
           <button type="button" className="cc-btn cc-btn--lime" onClick={() => setIsAdding(true)}>
-            + Buat proyek
+            + New project
           </button>
         ) : null}
       </div>
-      <div className="cc-toolbar" role="search" aria-label="Cari dan saring proyek">
+      <div className="cc-toolbar" role="search" aria-label="Search and filter projects">
         <SearchField
-          label="Cari proyek"
-          placeholder="Cari proyek atau klien"
+          label="Search projects"
+          placeholder="Search project or client"
           value={filters.q}
           onChange={(value) => setFilter('q', value)}
         />
         <div className="cc-toolbar-filters cc-toolbar-filters--long">
           <FilterSelect
             label="Unit"
-            all="Semua unit"
+            all="All units"
             options={UNIT_LABELS}
             value={filters.unit}
             onChange={(value) => setFilter('unit', value)}
           />
           <FilterSelect
-            label="Penanggung jawab"
-            all="Semua penanggung jawab"
+            label="Owner"
+            all="All owners"
             options={Object.fromEntries(assignees.map(({ id, name }) => [id, name]))}
             value={filters.leadMemberId}
             onChange={(value) => setFilter('leadMemberId', value)}
@@ -152,18 +152,18 @@ export function ProjectBoard({
             aria-pressed={filters.show === 'berakhir'}
             onClick={() => setFilter('show', filters.show === 'berakhir' ? '' : 'berakhir')}
           >
-            Selesai
+            Finished
           </button>
         </div>
       </div>
 
       <div ref={board} className="cc-board cc-board--projects" aria-busy={list.loading}>
         <p role="status" className="cc-sr">
-          {list.loading ? 'Memuat…' : list.isFiltered ? `${items.length} proyek cocok.` : ''}
+          {list.loading ? 'Loading…' : list.isFiltered ? `Projects found: ${items.length}.` : ''}
         </p>
         {failed ? (
           <RefusalAlert
-            refusal={{ ...failed.refusal, message: `${failed.name} kembali ke tahap semula. ${failed.refusal.message}` }}
+            refusal={{ ...failed.refusal, message: `${failed.name} went back to its previous stage. ${failed.refusal.message}` }}
           />
         ) : null}
         {list.error ? (
@@ -173,24 +173,24 @@ export function ProjectBoard({
             action={
               list.isFiltered ? (
                 <button type="button" className="cc-btn cc-btn--ghost" onClick={list.clearFilters}>
-                  Hapus filter
+                  Clear filters
                 </button>
               ) : null
             }
           >
             {list.loading
-              ? 'Memuat…'
+              ? 'Loading…'
               : showsOver
-                ? 'Belum ada proyek yang selesai atau dibatalkan.'
+                ? 'No finished or cancelled projects yet.'
                 : list.isFiltered
-                  ? 'Tidak ada proyek yang cocok.'
-                  : 'Belum ada proyek. Proyek dibuat sendiri saat klien menyetujui proposal.'}
+                  ? 'No projects match.'
+                  : 'No projects yet. A project is made automatically when a client approves a proposal.'}
           </EmptyState>
         ) : showsOver ? (
           <ClosedProjects cards={items} today={today} />
         ) : (
           <>
-            <div role="group" aria-label="Tahap proyek" className="cc-board-tabs">
+            <div role="group" aria-label="Project stages" className="cc-board-tabs">
               {PROJECT_STAGES.map((option) => (
                 <button
                   key={option}
@@ -225,7 +225,7 @@ export function ProjectBoard({
       </div>
 
       <MoveDialog project={moving} onClose={() => setMoving(null)} onMove={(to) => (moving ? void move(moving, to) : undefined)} />
-      <SidePanel open={isAdding} onClose={() => setIsAdding(false)} title="Buat proyek">
+      <SidePanel open={isAdding} onClose={() => setIsAdding(false)} title="New project">
         <NewProjectForm
           assignees={assignees}
           onCancel={() => setIsAdding(false)}
@@ -240,7 +240,7 @@ function ClosedProjects({ cards, today }: { cards: Card[]; today: string }) {
   const { visible, more } = useSteps(cards, CARDS_PER_STEP);
   return (
     <>
-      <ul className="cc-cards cc-cards--wide" aria-label="Proyek yang selesai atau dibatalkan">
+      <ul className="cc-cards cc-cards--wide" aria-label="Finished or cancelled projects">
         {visible.map((card) => (
           <ProjectCard key={card.id} card={card} today={today} />
         ))}
@@ -288,7 +288,7 @@ function StageColumn({
       <h2 id={titleId} className="cc-column-title">
         {STAGE_LABELS[stage]} ({cards.length})
       </h2>
-      {cards.length === 0 ? <p className="cc-ss-muted">Tidak ada proyek di tahap ini.</p> : null}
+      {cards.length === 0 ? <p className="cc-ss-muted">No projects in this stage.</p> : null}
       <ul className="cc-cards">
         {visible.map((card) => (
           <ProjectCard key={card.id} card={card} today={today} onMove={onMove} onDrag={onDrag} />

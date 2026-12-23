@@ -20,12 +20,12 @@ import { ReviewPointList } from './ReviewPointList';
 import type { Assignee, DeliverableView, ProjectAccess, ProjectView, ReviewPointView } from './types';
 
 const TABS = {
-  deliverable: 'Deliverable',
-  milestone: 'Milestone',
-  review: 'Titik review',
-  siklus: 'Siklus bulanan',
-  tautan: 'Tautan',
-  catatan: 'Catatan',
+  deliverable: 'Deliverables',
+  milestone: 'Milestones',
+  review: 'Review points',
+  siklus: 'Monthly cycles',
+  tautan: 'Links',
+  catatan: 'Notes',
 } as const;
 type Tab = keyof typeof TABS;
 
@@ -79,9 +79,9 @@ export function ProjectDetailView({
   const { busy, send } = useMutation();
   const notify = useNotice();
   const starts = [
-    { href: `/reports?project=${project.id}`, text: 'Buat laporan', may: next.report },
-    { href: `/portfolio?project=${project.id}`, text: 'Jadikan portofolio', may: next.work },
-    { href: `/portfolio?tab=testimoni&project=${project.id}`, text: 'Minta testimoni', may: next.testimonial },
+    { href: `/reports?project=${project.id}`, text: 'Create report', may: next.report },
+    { href: `/portfolio?project=${project.id}`, text: 'Add to portfolio', may: next.work },
+    { href: `/portfolio?tab=testimoni&project=${project.id}`, text: 'Ask for testimonial', may: next.testimonial },
   ].filter(({ may }) => may && !isAnonymized && project.status !== 'batal');
   const top = useRef<HTMLHeadingElement>(null);
   const closeDialog = () => setDialog(null);
@@ -127,14 +127,14 @@ export function ProjectDetailView({
       <div className="cc-page-head cc-client-head">
         <div>
           <Link href="/projects" className="cc-text-link">
-            Semua proyek
+            All projects
           </Link>
           <h1 ref={top} tabIndex={-1} className="cc-anywhere">
             {project.name}
           </h1>
           <div className="cc-list-meta">
             <ProjectStatusBadge status={project.status} />
-            <span>Tahap: {STAGE_LABELS[project.stage]}</span>
+            <span>Stage: {STAGE_LABELS[project.stage]}</span>
             {canSeeClient ? (
               <Link href={`/clients/${project.clientId}`} className="cc-text-link">
                 {clientName}
@@ -142,14 +142,14 @@ export function ProjectDetailView({
             ) : (
               <span className="cc-anywhere">{clientName}</span>
             )}
-            {isOpen ? <Due date={project.dueOn} today={today} empty="Tanpa tenggat" /> : null}
+            {isOpen ? <Due date={project.dueOn} today={today} empty="No due date" /> : null}
           </div>
         </div>
         <div className="cc-actions">
           {access.edit ? (
             <>
               <button type="button" className="cc-btn cc-btn--navy" aria-haspopup="dialog" onClick={() => setDialog('move')}>
-                Pindahkan
+                Move
               </button>
               <button
                 type="button"
@@ -157,70 +157,70 @@ export function ProjectDetailView({
                 aria-disabled={busy}
                 onClick={() =>
                   project.status === 'jeda'
-                    ? change({ status: 'berjalan' }, 'Proyek dilanjutkan.')
-                    : change({ status: 'jeda' }, 'Proyek dijeda.')
+                    ? change({ status: 'berjalan' }, 'Project resumed.')
+                    : change({ status: 'jeda' }, 'Project paused.')
                 }
               >
-                {project.status === 'jeda' ? 'Lanjutkan' : 'Jeda'}
+                {project.status === 'jeda' ? 'Resume' : 'Pause'}
               </button>
               <button type="button" className="cc-btn cc-btn--ghost" onClick={() => setDialog('close')}>
-                Selesaikan
+                Finish
               </button>
             </>
           ) : null}
           {access.delete ? (
             <button type="button" className="cc-btn cc-btn--danger" onClick={() => setDialog('cancel')}>
-              Batalkan
+              Cancel
             </button>
           ) : null}
           {granted.edit && !isAnonymized && project.status === 'selesai' ? (
             <button type="button" className="cc-btn cc-btn--navy" onClick={() => setDialog('reopen')}>
-              Buka lagi
+              Reopen
             </button>
           ) : null}
         </div>
       </div>
 
       {isAnonymized ? (
-        <p className="cc-alert">Data pribadi klien ini sudah dihapus, jadi proyeknya tidak bisa diubah.</p>
+        <p className="cc-alert">The personal data of this client has been deleted, so the project cannot be changed.</p>
       ) : project.status === 'selesai' ? (
-        <p className="cc-alert">Proyek ini sudah selesai. Buka lagi untuk mengubah isinya.</p>
+        <p className="cc-alert">This project is finished. Reopen it to change its content.</p>
       ) : project.status === 'batal' ? (
-        <p className="cc-alert">Proyek ini dibatalkan dan tidak bisa dibuka lagi.</p>
+        <p className="cc-alert">This project is cancelled and cannot be reopened.</p>
       ) : null}
       {refusal ? <RefusalAlert refusal={refusal} /> : null}
 
       <section className="cc-card cc-stack" aria-labelledby="project-summary">
         <div className="cc-section-head">
           <h2 id="project-summary" className="cc-card-title">
-            Ringkasan
+            Summary
           </h2>
           {access.edit ? (
             <button type="button" className="cc-btn cc-btn--ghost" onClick={() => setDialog('edit')}>
-              Ubah proyek
+              Edit project
             </button>
           ) : null}
         </div>
         <dl className="cc-facts cc-facts--wide">
           <Fact term="Model">{MODEL_LABELS[project.model]}</Fact>
-          <Fact term="Unit">{project.units.map((unit) => UNIT_LABELS[unit]).join(', ')}</Fact>
-          <Fact term="Penanggung jawab" empty="Belum ada">
+          <Fact term="Units">{project.units.map((unit) => UNIT_LABELS[unit]).join(', ')}</Fact>
+          <Fact term="Owner" empty="None yet">
             {leadMemberName}
           </Fact>
-          <Fact term="Mulai">{formatDate(project.startOn)}</Fact>
-          <Fact term="Tenggat" empty="Tanpa tenggat">
+          <Fact term="Starts">{formatDate(project.startOn)}</Fact>
+          <Fact term="Due" empty="No due date">
             {project.dueOn ? formatDate(project.dueOn) : null}
           </Fact>
-          {project.closedOn ? <Fact term="Ditutup">{formatDate(project.closedOn)}</Fact> : null}
-          {project.cancelReason ? <Fact term="Alasan dibatalkan">{project.cancelReason}</Fact> : null}
+          {project.closedOn ? <Fact term="Closed">{formatDate(project.closedOn)}</Fact> : null}
+          {project.cancelReason ? <Fact term="Reason for cancelling">{project.cancelReason}</Fact> : null}
           {proposal ? (
             <Fact term="Proposal">
               {canSeeProposal ? (
                 <Link href={`/proposals/${proposal.id}`} className="cc-text-link">
-                  {proposal.number}, versi {proposal.versionNo}
+                  {proposal.number}, version {proposal.versionNo}
                 </Link>
               ) : (
-                `${proposal.number}, versi ${proposal.versionNo}`
+                `${proposal.number}, version ${proposal.versionNo}`
               )}
             </Fact>
           ) : null}
@@ -239,7 +239,7 @@ export function ProjectDetailView({
         <ProjectFinancePanel projectId={project.id} clientId={project.clientId} profit={profit} canCreate={canBill} />
       ) : null}
 
-      <div role="group" aria-label="Bagian proyek" className="cc-filters">
+      <div role="group" aria-label="Project sections" className="cc-filters">
         {tabs.map((name) => (
           <button key={name} type="button" className="cc-pill" aria-pressed={tab === name} onClick={() => setTab(name)}>
             {TABS[name]}
@@ -274,15 +274,15 @@ export function ProjectDetailView({
         <section className="cc-card cc-stack" aria-labelledby="project-notes">
           <div className="cc-section-head">
             <h2 id="project-notes" className="cc-card-title">
-              Catatan
+              Notes
             </h2>
             {access.edit ? (
               <button type="button" className="cc-btn cc-btn--ghost" onClick={() => setDialog('notes')}>
-                Ubah catatan
+                Edit notes
               </button>
             ) : null}
           </div>
-          {project.notes ? <p className="cc-multiline">{project.notes}</p> : <EmptyState>Belum ada catatan.</EmptyState>}
+          {project.notes ? <p className="cc-multiline">{project.notes}</p> : <EmptyState>No notes yet.</EmptyState>}
         </section>
       )}
 
@@ -291,40 +291,40 @@ export function ProjectDetailView({
         onClose={closeDialog}
         onMove={(stage) => {
           closeDialog();
-          void change({ stage }, `Proyek dipindahkan ke ${STAGE_LABELS[stage]}.`);
+          void change({ stage }, `Project moved to ${STAGE_LABELS[stage]}.`);
         }}
       />
-      <SidePanel open={dialog === 'edit'} onClose={closeDialog} title="Ubah proyek">
-        <ProjectForm project={project} assignees={assignees} onCancel={closeDialog} onSaved={() => saved('Proyek tersimpan.')} />
+      <SidePanel open={dialog === 'edit'} onClose={closeDialog} title="Edit project">
+        <ProjectForm project={project} assignees={assignees} onCancel={closeDialog} onSaved={() => saved('Project saved.')} />
       </SidePanel>
-      <SidePanel open={dialog === 'notes'} onClose={closeDialog} title="Ubah catatan">
-        <NotesForm project={project} onCancel={closeDialog} onSaved={() => saved('Catatan tersimpan.')} />
+      <SidePanel open={dialog === 'notes'} onClose={closeDialog} title="Edit notes">
+        <NotesForm project={project} onCancel={closeDialog} onSaved={() => saved('Notes saved.')} />
       </SidePanel>
       <EndProjectDialog
         verb={dialog === 'close' || dialog === 'cancel' ? dialog : null}
         project={project}
         waiting={waiting}
         onClose={closeDialog}
-        onDone={() => saved(dialog === 'cancel' ? 'Proyek dibatalkan.' : 'Proyek selesai.')}
+        onDone={() => saved(dialog === 'cancel' ? 'Project cancelled.' : 'Project finished.')}
       />
       <ConfirmDialog
         open={dialog === 'reopen'}
-        title="Buka lagi proyek"
-        submitLabel="Buka lagi"
+        title="Reopen project"
+        submitLabel="Reopen"
         mutation={{
           method: 'POST',
           url: `/api/business/projects/${project.id}/reopen`,
           body: { expectedRevision: project.revision },
         }}
         onClose={closeDialog}
-        onDone={() => saved('Proyek dibuka lagi.')}
+        onDone={() => saved('Project reopened.')}
       >
-        <p>Proyek kembali ke papan dengan status Berjalan, dan isinya bisa diubah lagi.</p>
+        <p>The project goes back to the board with the status Running, and its content can be changed again.</p>
       </ConfirmDialog>
-      <SidePanel open={picking !== null} onClose={() => setPicking(null)} title="Pilih hasil untuk klien" variant="dialog">
+      <SidePanel open={picking !== null} onClose={() => setPicking(null)} title="Choose a result for the client" variant="dialog">
         {picking ? (
           <div className="cc-stack">
-            <p className="cc-anywhere">Untuk titik review {picking.title}. Hasil mana yang perlu disetujui klien?</p>
+            <p className="cc-anywhere">For review point {picking.title}. Which result does the client need to approve?</p>
             <ul className="cc-stack cc-stack--tight">
               {requestable.map((item) => (
                 <li key={item.id}>
@@ -347,8 +347,8 @@ export function ProjectDetailView({
       <ReviewLinkDialog
         target={target}
         subject="deliverable"
-        title={about ? 'Minta persetujuan klien' : 'Buat tautan baru'}
-        submitLabel={about ? 'Buat tautan' : 'Buat tautan baru'}
+        title={about ? 'Ask client for approval' : 'Create new link'}
+        submitLabel={about ? 'Create link' : 'Create new link'}
         webUrl={webUrl}
         locale={detail.clientLocale}
         whatsappDigits={whatsappDigits}
@@ -357,17 +357,17 @@ export function ProjectDetailView({
         {about ? (
           <>
             <dl className="cc-facts">
-              <Fact term="Hasil">{about.item.title}</Fact>
-              <Fact term="Yang dibuka klien">{about.item.linkUrl}</Fact>
-              {about.point ? <Fact term="Titik review">{about.point.title}</Fact> : null}
-              <Fact term="Bahasa halaman">{LOCALE_LABELS[detail.clientLocale]}</Fact>
+              <Fact term="Result">{about.item.title}</Fact>
+              <Fact term="What the client opens">{about.item.linkUrl}</Fact>
+              {about.point ? <Fact term="Review points">{about.point.title}</Fact> : null}
+              <Fact term="Page language">{LOCALE_LABELS[detail.clientLocale]}</Fact>
             </dl>
             <p>
-              Klien bisa menyetujui atau meminta revisi selama 14 hari. Pastikan tautan hasilnya bisa dibuka tanpa login.
+              The client can approve or ask for changes for 14 days. Make sure the result link opens without a login.
             </p>
           </>
         ) : (
-          <p>Tautan lama berhenti berlaku. Klien punya 14 hari lagi untuk menjawab lewat tautan yang baru.</p>
+          <p>The old link stops working. The client gets another 14 days to answer with the new link.</p>
         )}
       </ReviewLinkDialog>
     </>

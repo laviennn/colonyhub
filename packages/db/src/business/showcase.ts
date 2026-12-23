@@ -242,7 +242,7 @@ const emptyBody = (title: string): PortfolioBody => ({ en: { title, ...EMPTY_TEX
 /** The older columns, which the lists of colonyhub use. */
 const columnsOf = (draft: PortfolioDraft) => ({
   slug: draft.slug,
-  title: draft.body.id.title || draft.body.en.title || 'Tanpa judul',
+  title: draft.body.id.title || draft.body.en.title || 'Untitled',
   summary: draft.body.id.summary,
   kind: draft.kind,
   clientName: draft.clientName,
@@ -708,7 +708,7 @@ export async function clearPortfolio(tx: BusinessTx, clientId: string): Promise<
       serviceSlugs: body?.draft.serviceSlugs ?? [],
       heroImage: null,
       gallery: [],
-      body: emptyBody('Karya terhapus'),
+      body: emptyBody('Deleted portfolio item'),
     };
     await discardFiles(tx, [...fileIdsOf(body?.draft ?? null), ...fileIdsOf(body?.published ?? null)]);
     await tx

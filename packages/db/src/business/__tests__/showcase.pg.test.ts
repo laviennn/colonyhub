@@ -200,7 +200,7 @@ describe.skipIf(!databaseUrl)('portfolio', () => {
     expect((await listPublishedWork('en')).map(({ slug }) => slug)).toEqual([others.work.slug]);
     const [row] = await db().select().from(projects).where(eq(projects.id, work.id));
     expect(JSON.stringify(row)).not.toMatch(/Contoh|Situs|gambar\.test/);
-    expect(row).toMatchObject({ status: 'archived', title: 'Karya terhapus', permissionLinkId: null, permissionNote: null });
+    expect(row).toMatchObject({ status: 'archived', title: 'Deleted portfolio item', permissionLinkId: null, permissionNote: null });
     const links = await db().select().from(reviewLinks).where(eq(reviewLinks.targetId, work.id));
     expect(links).toMatchObject([{ snapshotJson: {}, revokedAt: expect.any(Date) }]);
     expect(await sync()).toHaveLength(1);

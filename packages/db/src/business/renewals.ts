@@ -147,7 +147,7 @@ export async function extendRenewal(
       const stored = await lockEditableRenewal(tx, id, expectedRevision);
       if ('ok' in stored) return stored;
       if (newExpiresOn <= stored.expiresOn) {
-        return invalid('not_later', 'Tanggal baru harus lebih lambat dari tanggal lama.');
+        return invalid('not_later', 'The new date must be later than the old date.');
       }
       await tx
         .update(renewals)

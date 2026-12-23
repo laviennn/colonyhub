@@ -1,4 +1,4 @@
-import { UNIT_SLUGS, withoutHandledExclusions, type UnitSlug } from '@colonyhub/content/business';
+import { plural, UNIT_SLUGS, withoutHandledExclusions, type UnitSlug } from '@colonyhub/content/business';
 import type { RowOf } from './draft-form';
 
 /** What the site publishes for a choice of units, as the scope route gives it. */
@@ -87,7 +87,7 @@ export function changeUnits(
 }
 
 function countChanges(name: string, added: number, removed: number): string[] {
-  const parts = [added > 0 && `${added} baris ditambahkan`, removed > 0 && `${removed} baris bawaan dihapus`].filter(Boolean);
+  const parts = [added > 0 && `${plural(added, 'row')} added`, removed > 0 && `${plural(removed, 'standard row')} removed`].filter(Boolean);
   return parts.length > 0 ? [`${name}: ${parts.join(', ')}.`] : [];
 }
 
@@ -95,19 +95,19 @@ function countChanges(name: string, added: number, removed: number): string[] {
 export function describeUnitChange(change: UnitChange, { hasNewLanguage }: { hasNewLanguage: boolean }): string[] {
   const { kept, dropped } = change;
   return [
-    ...countChanges('Cakupan', change.added, change.removed),
-    ...countChanges('Tidak termasuk', change.exclusionsAdded, change.exclusionsRemoved),
+    ...countChanges('Scope', change.added, change.removed),
+    ...countChanges('Not included', change.exclusionsAdded, change.exclusionsRemoved),
     ...(kept.length > 0
       ? [
-          `${kept.length} baris cakupan yang Anda tulis tetap ada, walaupun unitnya tidak dipilih lagi. Pindahkan ke unit lain atau hapus.`,
+          `Scope rows you wrote for a unit that is no longer chosen are kept: ${kept.length}. Move them to another unit or delete them.`,
         ]
       : []),
     ...(dropped.length > 0
-      ? [`Dihapus karena sekarang ditangani unit yang dipilih: ${dropped.map((text) => `“${text}”`).join(', ')}.`]
+      ? [`Removed because a chosen unit now covers it: ${dropped.map((text) => `“${text}”`).join(', ')}.`]
       : []),
     ...(hasNewLanguage
       ? [
-          'Teks bawaan mengikuti bahasa baru. Judul, ringkasan, harga, dan baris yang Anda tulis tetap seperti semula, jadi periksa bahasanya.',
+          'Standard texts follow the new language. The title, summary, prices and rows you wrote stay as they were, so check their language.',
         ]
       : []),
   ];

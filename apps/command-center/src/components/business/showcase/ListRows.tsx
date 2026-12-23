@@ -39,7 +39,7 @@ export function ListRows({
 }: {
   /** Of the field in the form, and the start of the path in a message: `metrics.0.source`. */
   name: string;
-  /** What one row is called, for example "Angka". */
+  /** What one row is called, for example "Number". */
   rowName: string;
   addLabel: string;
   /** One column is a plain list of texts, whose path has no name: `nextSteps.0`. */
@@ -88,7 +88,7 @@ export function ListRows({
   };
   const removeButton = (id: string, index: number) => (
     <button type="button" className="cc-btn cc-btn--ghost" onClick={() => remove(id)}>
-      Hapus
+      Delete
       <span className="cc-sr">
         {' '}
         {rowName} {index + 1}

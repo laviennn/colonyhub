@@ -52,10 +52,10 @@ export function MobileMoreSheet({
       <div id={id} className="cc-sheet-panel" role="dialog" aria-modal="true" aria-labelledby={`${id}-title`}>
         <div className="cc-sheet-head">
           <h2 id={`${id}-title`} className="cc-card-title">
-            Menu lainnya
+            More menu
           </h2>
           <button type="button" className="cc-btn cc-btn--ghost" onClick={onClose}>
-            Tutup
+            Close
           </button>
         </div>
         <nav ref={navRef} className="cc-sheet-nav" aria-labelledby={`${id}-title`}>

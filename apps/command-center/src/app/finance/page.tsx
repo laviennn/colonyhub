@@ -70,7 +70,7 @@ export default businessPage<Props>({ menu: 'finance', action: 'view' }, async ({
         </div>
         <section id="daftar" className="cc-stack" aria-label={FINANCE_LISTS[daftar]}>
           <div className="cc-toolbar">
-            <nav aria-label="Daftar Finance" className="cc-filters">
+            <nav aria-label="Finance lists" className="cc-filters">
               {(Object.keys(FINANCE_LISTS) as FinanceList[]).map((name) => (
                 <Link
                   key={name}
@@ -85,7 +85,7 @@ export default businessPage<Props>({ menu: 'finance', action: 'view' }, async ({
             </nav>
             {daftar === 'invoice' && access.create ? (
               <Link href="/finance/invoices/new" className="cc-btn cc-btn--navy">
-                + Buat invoice
+                + New invoice
               </Link>
             ) : null}
           </div>

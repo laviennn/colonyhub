@@ -20,8 +20,8 @@ it('prints only the name of the brand when the profile is empty', () => {
 
 it('repeats what the columns are, and has the total outside the rows that can move', () => {
   const row = { title: 'Desain', detail: null, value: 'Rp1' };
-  const html = renderToStaticMarkup(<PrintTable columns={['Biaya', 'Jumlah']} rows={[row]} total={{ ...row, title: 'Total' }} />);
-  expect(html).toMatch(/^<table class="pd-table"><thead><tr><th scope="col">Biaya<\/th><th scope="col">Jumlah<\/th>/);
+  const html = renderToStaticMarkup(<PrintTable columns={['Biaya', 'Amount']} rows={[row]} total={{ ...row, title: 'Total' }} />);
+  expect(html).toMatch(/^<table class="pd-table"><thead><tr><th scope="col">Biaya<\/th><th scope="col">Amount<\/th>/);
   // A tfoot would be repeated on every page, and so look like the total of that page.
   expect(html).not.toContain('tfoot');
   expect(html.match(/<tbody/g)).toHaveLength(2);

@@ -34,13 +34,13 @@ type Values = {
 };
 
 const FIELDS = {
-  clientId: { label: 'Klien' },
-  projectId: { label: 'Proyek' },
-  leadId: { label: 'Prospek asal' },
+  clientId: { label: 'Client' },
+  projectId: { label: 'Project' },
+  leadId: { label: 'Original lead' },
   model: { label: 'Model' },
-  locale: { label: 'Bahasa invoice' },
-  notes: { label: 'Catatan di invoice' },
-  lines: { label: 'Baris', isLong: true, show: (text: string) => readLines([text])[0]!.description || '(tanpa uraian)' },
+  locale: { label: 'Invoice language' },
+  notes: { label: 'Note on the invoice' },
+  lines: { label: 'Line', isLong: true, show: (text: string) => readLines([text])[0]!.description || '(no description)' },
 };
 
 const valuesOf = (invoice: Saved): Values => ({
@@ -54,12 +54,12 @@ const valuesOf = (invoice: Saved): Values => ({
 });
 
 const checkForm = async ({ clientId, lines }: Values) =>
-  localRefusal({ ...(clientId ? {} : { clientId: 'Pilih kliennya dulu.' }), ...lineIssues(lines) });
+  localRefusal({ ...(clientId ? {} : { clientId: 'Choose the client first.' }), ...lineIssues(lines) });
 
 const Lines = ({ form }: { form: ReturnType<typeof useRecordForm<Values, Saved>> }) => (
   <section className="cc-card cc-stack" aria-labelledby="invoice-lines">
     <h2 id="invoice-lines" className="cc-card-title">
-      Yang ditagih
+      What is billed
     </h2>
     <LineRows value={form.values.lines} issues={form.issues} onChange={(lines) => form.set('lines', lines)} />
   </section>
@@ -117,18 +117,18 @@ export function NewInvoiceForm({
           <Link href="/finance" className="cc-text-link">
             Finance
           </Link>
-          <h1>Buat invoice</h1>
+          <h1>New invoice</h1>
         </div>
       </div>
       <RecordFormView
         form={form}
-        label="Buat invoice"
-        submitLabel="Simpan draft"
-        busyLabel={isSaved ? 'Membuka invoice…' : undefined}
+        label="New invoice"
+        submitLabel="Save draft"
+        busyLabel={isSaved ? 'Opening invoice…' : undefined}
       >
         <section className="cc-card cc-stack" aria-labelledby="invoice-basis">
           <h2 id="invoice-basis" className="cc-card-title">
-            Untuk siapa
+            Who it is for
           </h2>
           <FinanceClientPicker
             value={client}
@@ -194,7 +194,7 @@ export function InvoiceEditor({
     onSaved: (saved, sent) => {
       form.accept(valuesOf(saved), saved.revision, sent);
       if (isIssuing.current) onIssue?.(saved.revision);
-      else notify('Draft invoice tersimpan.');
+      else notify('Draft invoice saved.');
     },
   });
   const isDirty = JSON.stringify(form.values) !== JSON.stringify(form.stored);
@@ -217,29 +217,29 @@ export function InvoiceEditor({
     <>
       <RecordFormView
         form={{ ...form, submit }}
-        label="Isi invoice"
-        submitLabel="Simpan draft"
+        label="Invoice content"
+        submitLabel="Save draft"
         note={
           <p role="status" className="cc-save-note">
-            {isDirty ? 'Ada perubahan yang belum disimpan' : 'Semua perubahan tersimpan'}
+            {isDirty ? 'There are unsaved changes' : 'All changes saved'}
           </p>
         }
         actions={
           onIssue ? (
             <button type="button" className="cc-btn cc-btn--lime" aria-disabled={form.busy} onClick={issue}>
-              Terbitkan…
+              Issue…
             </button>
           ) : null
         }
       >
         <section className="cc-card cc-stack" aria-labelledby="invoice-basis">
           <h2 id="invoice-basis" className="cc-card-title">
-            Dasar
+            Basics
           </h2>
           {hasSource ? (
             <p className="cc-ss-muted">
-              {projectName ? `Proyek: ${projectName}. ` : ''}Proyek dan prospek mengikuti{' '}
-              {invoice.retainerId ? 'retainernya' : 'milestone yang ditagih'}, jadi tidak bisa diganti di sini.
+              {projectName ? `Project: ${projectName}. ` : ''}The project and lead follow{' '}
+              {invoice.retainerId ? 'its retainer' : 'the milestone being billed'}, so they cannot be changed here.
             </p>
           ) : null}
           <BasisFields form={form} work={work} seeClients={seeClients} hasSource={hasSource} />
@@ -266,34 +266,34 @@ function BasisFields({
 }) {
   const { leadId } = form.values;
   // Until the leads are there, the stored one still has to be in the list.
-  const leads = leadId && !work.leads.some(([id]) => id === leadId) ? [[leadId, 'Prospek yang tersimpan'] as const, ...work.leads] : work.leads;
+  const leads = leadId && !work.leads.some(([id]) => id === leadId) ? [[leadId, 'The saved lead'] as const, ...work.leads] : work.leads;
   return (
     <>
       {work.error ? <RefusalAlert refusal={work.error} onRetry={work.reload} /> : null}
       {hasSource ? null : (
         <div className="cc-form-pair cc-form-pair--roomy">
-          <SelectField form={form} name="projectId" optional empty="Tanpa proyek" options={work.projects} />
+          <SelectField form={form} name="projectId" optional empty="No project" options={work.projects} />
           {seeClients ? (
             <SelectField
               form={form}
               name="leadId"
               optional
-              empty={isNew ? 'Ikuti proyeknya' : 'Tanpa prospek'}
+              empty={isNew ? 'Follow the project' : 'No lead'}
               options={leads}
             />
           ) : null}
         </div>
       )}
       <div className="cc-form-pair cc-form-pair--roomy">
-        <SelectField form={form} name="model" optional empty={isNew ? 'Ikuti proyeknya' : 'Tanpa model'} options={MODEL_OPTIONS} />
+        <SelectField form={form} name="model" optional empty={isNew ? 'Follow the project' : 'No model'} options={MODEL_OPTIONS} />
         <SelectField
           form={form}
           name="locale"
-          empty={isNew ? 'Ikuti bahasa klien' : undefined}
+          empty={isNew ? 'Follow the client language' : undefined}
           options={optionsOf(LOCALE_LABELS)}
         />
       </div>
-      <TextAreaField form={form} name="notes" optional hint="Ikut tercetak di invoice." />
+      <TextAreaField form={form} name="notes" optional hint="Printed on the invoice." />
     </>
   );
 }

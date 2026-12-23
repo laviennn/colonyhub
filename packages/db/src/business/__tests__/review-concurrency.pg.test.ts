@@ -271,6 +271,6 @@ describe.skipIf(!databaseUrl)('client answers next to everything else', () => {
       else await endProjects(client.id);
       await done(anonymizeClient(client.id, actor, op()));
     }
-    expect(new Set((await db().select().from(clientProjects)).map(({ name }) => name))).toEqual(new Set(['Proyek terhapus']));
+    expect(new Set((await db().select().from(clientProjects)).map(({ name }) => name))).toEqual(new Set(['Deleted project']));
   });
 });

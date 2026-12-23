@@ -35,7 +35,7 @@ describe('createSender', () => {
     await send(save);
     expect(sent(1).operationId).not.toBe(sent(0).operationId);
 
-    fetchMock.mockImplementation(async () => json(422, { ok: false, code: 'x', error: 'Tidak bisa' }));
+    fetchMock.mockImplementation(async () => json(422, { ok: false, code: 'x', error: 'No bisa' }));
     await send(save);
     await send({ ...save, body: { input: { name: 'Lain' } } });
     await send({ ...save, url: '/api/business/lain', body: { input: { name: 'Lain' } } });
@@ -52,12 +52,12 @@ describe('createSender', () => {
     fetchMock.mockImplementationOnce(lost);
     expect(await send(save)).toMatchObject({ ok: false });
     // A refusal of the second try says nothing about the first, which may still have been stored.
-    fetchMock.mockResolvedValueOnce(json(401, { ok: false, code: 'session_required', error: 'Masuk lagi.' }));
+    fetchMock.mockResolvedValueOnce(json(401, { ok: false, code: 'session_required', error: 'Received lagi.' }));
     await send(corrected);
     fetchMock.mockResolvedValueOnce(json(422, { ok: false, code: 'operation_reused', error: 'Kode operasi' }));
     const answer = await send(corrected);
     expect(answer).toMatchObject({ ok: false, code: 'operation_reused' });
-    expect(!answer.ok && answer.message).toMatch(/^Isian pertama sudah tersimpan/);
+    expect(!answer.ok && answer.message).toMatch(/^Your first input is already saved/);
     await send(corrected);
     expect(new Set([0, 1, 2, 3].map((index) => sent(index).operationId)).size).toBe(1);
     expect(sent(1).input).toEqual({ name: 'Contoh Dua' });
@@ -93,7 +93,7 @@ describe('createSender', () => {
 
   it('renews the id after a clear refusal, also for the same body', async () => {
     const send = createSender();
-    fetchMock.mockImplementation(async () => json(422, { ok: false, code: 'x', error: 'Tidak bisa' }));
+    fetchMock.mockImplementation(async () => json(422, { ok: false, code: 'x', error: 'No bisa' }));
     await send(save);
     await send(save);
     expect(sent(1).operationId).not.toBe(sent(0).operationId);
@@ -109,10 +109,10 @@ describe('createSender', () => {
 
   it('names the fields of a refusal without the envelope around them', async () => {
     const send = createSender();
-    const issues = { 'input.name': 'Wajib diisi.', 'patch.lines.0.amount': 'Salah.', 'patch.draft.title': 'Kosong.', _: 'Belum ada yang diubah.' };
+    const issues = { 'input.name': 'Required.', 'patch.lines.0.amount': 'Salah.', 'patch.draft.title': 'Kosong.', _: 'Nothing has changed yet.' };
     fetchMock.mockResolvedValueOnce(json(400, { ok: false, code: 'invalid_input', error: 'Periksa lagi', issues }));
     expect(await send(save)).toMatchObject({
-      issues: { name: 'Wajib diisi.', 'lines.0.amount': 'Salah.', title: 'Kosong.', _: 'Belum ada yang diubah.' },
+      issues: { name: 'Required.', 'lines.0.amount': 'Salah.', title: 'Kosong.', _: 'Nothing has changed yet.' },
     });
   });
 
@@ -122,7 +122,7 @@ describe('createSender', () => {
     const openItems = { deliverables: 2, milestones: 1 };
     fetchMock.mockResolvedValueOnce(json(422, { ok: false, code: 'open_items', error: 'Masih ada', openItems }));
     expect(await send(close)).toMatchObject({ ok: false, code: 'open_items', openItems });
-    fetchMock.mockResolvedValueOnce(json(422, { ok: false, code: 'x', error: 'Tidak bisa' }));
+    fetchMock.mockResolvedValueOnce(json(422, { ok: false, code: 'x', error: 'No bisa' }));
     expect(await send({ ...close, body: { ...close.body, confirmOpenItems: openItems } })).not.toHaveProperty('openItems');
     expect(sent(1)).toMatchObject({ confirmOpenItems: openItems });
     expect(sent(1).operationId).not.toBe(sent(0).operationId);

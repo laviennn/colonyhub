@@ -23,11 +23,11 @@ export function WriteOffDialog({
   return (
     <ActionDialog
       open={open}
-      title="Hapus sisa tagihan"
-      submitLabel="Hapus sisa tagihan"
+      title="Write off the rest"
+      submitLabel="Write off the rest"
       fields={{
-        reason: { label: 'Alasan', hint: 'Misalnya: potongan biaya transfer.' },
-        writtenOffOn: { label: 'Tanggal', type: 'date', max: today },
+        reason: { label: 'Reason', hint: 'For example: a transfer fee was deducted.' },
+        writtenOffOn: { label: 'Date', type: 'date', max: today },
       }}
       values={{ reason: '', writtenOffOn: today }}
       mutation={(writeOff) => ({
@@ -39,9 +39,9 @@ export function WriteOffDialog({
       onDone={onDone}
     >
       <p>
-        Sisa <strong>{formatRupiah(remaining)}</strong> tidak akan ditagih lagi dan invoicenya ditutup.
+        The remaining <strong>{formatRupiah(remaining)}</strong> will not be billed again and the invoice is closed.
       </p>
-      <p>Jumlah ini tidak dihitung sebagai pemasukan. Penghapusannya masih bisa dibatalkan.</p>
+      <p>This amount does not count as income. The write-off can still be undone.</p>
     </ActionDialog>
   );
 }

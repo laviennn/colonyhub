@@ -9,7 +9,7 @@ import { BusinessScreen } from '@/components/business/shared/BusinessScreen';
 import { businessPage } from '@/lib/business-page';
 
 /** The document has a title of its own, with its number. */
-export const metadata: Metadata = { title: 'Cetak invoice | colonyhub' };
+export const metadata: Metadata = { title: 'Print invoice | colonyhub' };
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -38,13 +38,13 @@ export default businessPage<Props>({ menu: 'finance', action: 'view' }, async ({
     <AppShell user={user}>
       <BusinessScreen>
         <PrintStage
-          back={{ href: `/finance/invoices/${invoice.id}`, label: 'Kembali ke invoice' }}
+          back={{ href: `/finance/invoices/${invoice.id}`, label: 'Back to invoice' }}
           // What an issued invoice lacks cannot be added any more.
-          missing={snapshot ? [] : [...missing, ...(billing.bankAccounts.length === 0 ? ['rekening'] : [])]}
+          missing={snapshot ? [] : [...missing, ...(billing.bankAccounts.length === 0 ? ['bank account'] : [])]}
           canFillProfile={user.isSuperAdmin}
           notices={
             invoice.status === 'draft' ? (
-              <p className="cc-alert">Ini contoh dari draft. Terbitkan dulu invoicenya sebelum dikirim ke klien.</p>
+              <p className="cc-alert">This is a preview of the draft. Issue the invoice before you send it to the client.</p>
             ) : null
           }
         >

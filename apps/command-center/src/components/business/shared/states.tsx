@@ -9,28 +9,28 @@ export function RefusalAlert({ refusal, onRetry }: { refusal: Refusal; onRetry?:
     <div role="alert" className="cc-alert cc-alert--error cc-refusal">
       <p>
         {refusal.message}
-        {refusal.correlationId ? ` Kode: ${refusal.correlationId}` : ''}
+        {refusal.correlationId ? ` Code: ${refusal.correlationId}` : ''}
       </p>
       {refusal.code === 'session_required' ? (
         <a href="/login" target="_blank" rel="noreferrer">
-          Masuk lagi di tab baru, lalu kembali ke sini
+          Sign in again in a new tab, then come back here
         </a>
       ) : null}
       {refusal.code === OPERATION_REUSED || refusal.code === SAVED_ONLY ? (
         <button type="button" className="cc-btn cc-btn--ghost cc-btn--sm" onClick={() => window.location.reload()}>
-          Muat ulang halaman
+          Reload page
         </button>
       ) : null}
       {onRetry ? (
         <button type="button" className="cc-btn cc-btn--ghost cc-btn--sm" onClick={onRetry}>
-          Coba lagi
+          Try again
         </button>
       ) : null}
     </div>
   );
 }
 
-export function LoadingState({ text = 'Memuat…' }: { text?: string }) {
+export function LoadingState({ text = 'Loading…' }: { text?: string }) {
   return (
     <p role="status" className="cc-empty">
       {text}
@@ -56,7 +56,7 @@ export function useSteps<T>(items: T[], step: number) {
     more:
       left > 0 ? (
         <button type="button" className="cc-btn cc-btn--ghost cc-more" onClick={() => setLimit(limit + step)}>
-          Tampilkan {Math.min(step, left)} lagi<span className="cc-more-left"> dari {left}</span>
+          Show {Math.min(step, left)} more<span className="cc-more-left"> of {left}</span>
         </button>
       ) : null,
   };
@@ -65,12 +65,12 @@ export function useSteps<T>(items: T[], step: number) {
 /** Under a list that stops at the limit of the server. */
 export function LimitNote({ reached, count }: { reached: boolean; count: number }) {
   return reached ? (
-    <p className="cc-ss-muted">Hanya {count} data pertama yang dimuat. Persempit dengan pencarian atau filter.</p>
+    <p className="cc-ss-muted">Only the first {count} records are loaded. Narrow them down with search or filters.</p>
   ) : null;
 }
 
 /** One line of a `<dl className="cc-facts">`. Without a value it says so. */
-export function Fact({ term, empty = 'Belum diisi', children }: { term: string; empty?: string; children: ReactNode }) {
+export function Fact({ term, empty = 'Not filled in yet', children }: { term: string; empty?: string; children: ReactNode }) {
   return (
     <div>
       <dt>{term}</dt>

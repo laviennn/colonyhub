@@ -94,14 +94,14 @@ export function KolForm({
   const url = '/api/business/kols';
   const form = useRecordForm<Values, { id: string }>({
     fields: {
-      name: { label: 'Nama' },
-      platforms: { label: 'Akun', show: showAccount },
+      name: { label: 'Name' },
+      platforms: { label: 'Accounts', show: showAccount },
       niches: { label: 'Niche' },
-      city: { label: 'Kota' },
-      whatsappDigits: { label: 'Nomor WhatsApp' },
+      city: { label: 'City' },
+      whatsappDigits: { label: 'WhatsApp number' },
       email: { label: 'Email' },
-      rates: { label: 'Tarif', show: showRate },
-      notes: { label: 'Catatan' },
+      rates: { label: 'Rates', show: showRate },
+      notes: { label: 'Notes' },
     },
     values: kol
       ? valuesOf(kol)
@@ -118,23 +118,23 @@ export function KolForm({
   const duplicates = useDuplicates(form.values.platforms, kol?.id);
 
   return (
-    <RecordFormView form={form} label={kol ? 'Ubah kreator' : 'Tambah kreator'} submitLabel="Simpan kreator" onCancel={onCancel}>
+    <RecordFormView form={form} label={kol ? 'Edit creator' : 'Add creator'} submitLabel="Save creator" onCancel={onCancel}>
       <TextField form={form} name="name" autoFocus inputProps={{ maxLength: 160 }} />
       <RowsField
         name="platforms"
-        legend="Akun media sosial"
-        rowLabel="akun"
-        hint="Jumlah pengikut berubah terus, jadi catat juga tanggal Anda melihatnya."
+        legend="Social media accounts"
+        rowLabel="account"
+        hint="Follower counts keep changing, so also record the date you saw them."
         max={20}
         columns={[
           { name: ACCOUNT_FIELDS[0], label: 'Platform', options: optionsOf(PLATFORM_LABELS) },
           {
             name: ACCOUNT_FIELDS[1],
-            label: 'Nama akun atau tautan',
-            input: { maxLength: 500, placeholder: '@nama', autoCapitalize: 'none', spellCheck: false },
+            label: 'Account name or link',
+            input: { maxLength: 500, placeholder: '@name', autoCapitalize: 'none', spellCheck: false },
           },
-          { name: ACCOUNT_FIELDS[2], label: 'Pengikut', input: { inputMode: 'numeric', maxLength: 20 } },
-          { name: ACCOUNT_FIELDS[3], label: 'Dicatat tanggal', input: { type: 'date', max: today } },
+          { name: ACCOUNT_FIELDS[2], label: 'Followers', input: { inputMode: 'numeric', maxLength: 20 } },
+          { name: ACCOUNT_FIELDS[3], label: 'Recorded on', input: { type: 'date', max: today } },
         ]}
         rows={form.values.platforms}
         issues={form.issues}
@@ -144,13 +144,13 @@ export function KolForm({
       <div role="status" className="cc-matches">
         {duplicates.length > 0 ? (
           <div className="cc-alert">
-            <p>Akun ini sudah tercatat. Anda tetap bisa menyimpannya.</p>
+            <p>This account is already recorded. You can still save it.</p>
             <ul>
               {duplicates.map((other) => (
                 <li key={`${other.id} ${other.platform} ${other.handle}`}>
                   <span>
-                    {accountName(other)} milik <strong>{other.name}</strong>
-                    {other.status === 'arsip' ? ' (diarsipkan)' : ''}
+                    {accountName(other)} belongs to <strong>{other.name}</strong>
+                    {other.status === 'arsip' ? ' (archived)' : ''}
                   </span>
                 </li>
               ))}
@@ -159,7 +159,7 @@ export function KolForm({
         ) : null}
       </div>
       <div className="cc-form-pair">
-        <TextField form={form} name="niches" optional hint="Pisahkan dengan koma." />
+        <TextField form={form} name="niches" optional hint="Separate them with commas." />
         <TextField form={form} name="city" optional inputProps={{ maxLength: 100 }} />
       </div>
       <TextField
@@ -167,20 +167,20 @@ export function KolForm({
         name="whatsappDigits"
         type="tel"
         optional
-        hint="Nomor luar negeri diawali tanda +."
+        hint="Start foreign numbers with a + sign."
         inputProps={{ maxLength: 40 }}
       />
       <TextField form={form} name="email" type="email" optional inputProps={{ maxLength: 254 }} />
       {canSeeMoney ? (
         <RowsField
           name="rates"
-          legend="Tarif"
-          rowLabel="tarif"
+          legend="Rates"
+          rowLabel="rate"
           max={30}
           columns={[
-            { name: RATE_FIELDS[0], label: 'Untuk apa', input: { maxLength: 100, placeholder: '1 Reels' } },
-            { name: RATE_FIELDS[1], label: 'Tarif (Rp)', input: { inputMode: 'numeric', maxLength: 20 } },
-            { name: RATE_FIELDS[2], label: 'Berlaku sejak', input: { type: 'date' } },
+            { name: RATE_FIELDS[0], label: 'For what', input: { maxLength: 100, placeholder: '1 Reels' } },
+            { name: RATE_FIELDS[1], label: 'Rate (Rp)', input: { inputMode: 'numeric', maxLength: 20 } },
+            { name: RATE_FIELDS[2], label: 'Valid since', input: { type: 'date' } },
           ]}
           rows={form.values.rates}
           issues={form.issues}

@@ -16,11 +16,11 @@ it('keeps what the user typed and takes the rest from the latest record', () => 
 });
 
 it('shows a field only the user changed, since that is what saving would store', () => {
-  const { values, differences } = mergeLatest(base, { ...base, note: 'Catatan' }, { ...base, units: ['a', 'b'] });
-  expect(values).toEqual({ ...base, note: 'Catatan', units: ['a', 'b'] });
+  const { values, differences } = mergeLatest(base, { ...base, note: 'Notes' }, { ...base, units: ['a', 'b'] });
+  expect(values).toEqual({ ...base, note: 'Notes', units: ['a', 'b'] });
   expect(differences).toEqual([
     { name: 'units', latest: ['a', 'b'], kept: null },
-    { name: 'note', latest: '', kept: 'Catatan' },
+    { name: 'note', latest: '', kept: 'Notes' },
   ]);
 });
 

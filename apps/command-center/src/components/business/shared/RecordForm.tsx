@@ -14,9 +14,9 @@ export function RecordFormView<V extends FormValues>({
   form,
   label,
   submitLabel,
-  busyLabel = 'Menyimpan…',
+  busyLabel = 'Saving…',
   onCancel,
-  cancelLabel = 'Batal',
+  cancelLabel = 'Cancel',
   note,
   actions,
   conflictReason,
@@ -126,17 +126,17 @@ export function RecordFormView<V extends FormValues>({
 
 function showValue<V extends FormValues>(fields: Fields<V>, name: string, value: FormValue): string {
   const show = fields[name]?.show ?? ((text: string) => text);
-  if (typeof value === 'boolean') return value ? 'Ya' : 'Tidak';
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   const text = Array.isArray(value) ? value.map(show).join(', ') : value && show(value);
-  return text || '(kosong)';
+  return text || '(empty)';
 }
 
 /** Of a long list only the rows that the other version does not have. */
 function showDifference<V extends FormValues>(fields: Fields<V>, name: string, value: FormValue, other: FormValue | null): string {
   if (!fields[name]?.isLong || !Array.isArray(value)) return showValue(fields, name, value);
-  if (!Array.isArray(other)) return `${value.length} baris`;
+  if (!Array.isArray(other)) return `Rows: ${value.length}`;
   const own = value.filter((row) => !other.includes(row));
-  return own.length > 0 ? showValue(fields, name, own) : '(tidak ada baris yang hanya ada di sini)';
+  return own.length > 0 ? showValue(fields, name, own) : '(no rows that are only here)';
 }
 
 /** What someone else stored next to what the user typed. The form already holds the merged values. */
@@ -146,10 +146,10 @@ function ConflictNotice<V extends FormValues>({ form, reason }: { form: RecordFo
   return (
     <div role="alert" className="cc-alert cc-alert--error cc-conflict">
       <p>
-        <strong>{reason ?? 'Data ini baru saja diubah orang lain'} dan isian Anda belum tersimpan.</strong>{' '}
+        <strong>{reason ?? 'Someone else has just changed this record'} and your input is not saved yet.</strong>{' '}
         {hasKept
-          ? 'Isian Anda tetap ada di formulir. Simpan lagi untuk memakainya, atau pakai nilai terbaru.'
-          : 'Formulir ini sekarang memuat nilai terbaru. Periksa, lalu simpan lagi.'}
+          ? 'Your input is still in the form. Save again to use it, or take the latest values.'
+          : 'This form now holds the latest values. Check them, then save again.'}
       </p>
       {differences.length > 0 ? (
         <dl className="cc-conflict-list">
@@ -157,11 +157,11 @@ function ConflictNotice<V extends FormValues>({ form, reason }: { form: RecordFo
             <div key={name}>
               <dt>{form.fields[name]?.label ?? name}</dt>
               <dd>
-                <span>Tersimpan sekarang:</span> {showDifference(form.fields, name, latest, kept)}
+                <span>Saved now:</span> {showDifference(form.fields, name, latest, kept)}
               </dd>
               {kept !== null ? (
                 <dd>
-                  <span>Isian Anda:</span> {showDifference(form.fields, name, kept, latest)}
+                  <span>Your input:</span> {showDifference(form.fields, name, kept, latest)}
                 </dd>
               ) : null}
             </div>
@@ -170,7 +170,7 @@ function ConflictNotice<V extends FormValues>({ form, reason }: { form: RecordFo
       ) : null}
       {hasKept ? (
         <button type="button" className="cc-btn cc-btn--ghost cc-btn--sm" onClick={form.takeLatest}>
-          Pakai nilai terbaru
+          Use latest values
         </button>
       ) : null}
     </div>

@@ -47,17 +47,17 @@ export function ImageField({
         // eslint-disable-next-line @next/next/no-img-element -- a private address that only this session may read
         <img className="cc-work-image" src={addressOf(image.fileId)} width={image.width} height={image.height} alt={image.alt.id} />
       ) : (
-        <p className="cc-alert">Gambar ini sudah dihapus dari situs. Unggah lagi untuk memakainya.</p>
+        <p className="cc-alert">This image has been removed from the site. Upload it again to use it.</p>
       )}
       {issues[path] ? <p className="cc-ss-error">{issues[path]}</p> : null}
       {image.fileId ? null : (
-        <ImageUpload label="Unggah ulang" onAdd={(added) => onChange(packImage({ ...added, alt: image.alt }))} />
+        <ImageUpload label="Upload again" onAdd={(added) => onChange(packImage({ ...added, alt: image.alt }))} />
       )}
       <div className="cc-form-pair cc-form-pair--roomy">
         {(['en', 'id'] as const).map((language) => (
           <RowField
             key={language}
-            label={language === 'en' ? 'Teks alternatif, Inggris' : 'Teks alternatif, Indonesia'}
+            label={language === 'en' ? 'Alt text, English' : 'Alt text, Indonesian'}
             path={`${path}.alt.${language}`}
             error={issues[`${path}.alt.${language}`]}
           >
@@ -75,7 +75,7 @@ export function ImageField({
         ))}
       </div>
       <button type="button" className="cc-btn cc-btn--ghost" onClick={onRemove}>
-        Hapus<span className="cc-sr"> {name}</span>
+        Delete<span className="cc-sr"> {name}</span>
       </button>
     </fieldset>
   );
@@ -97,7 +97,7 @@ export function ImageUpload({ label, onAdd }: { label: string; onAdd: (image: Wo
       <FileUpload purpose="portofolio" label={label} onUploaded={(file) => void add(file)} />
       {hasFailed ? (
         <p role="alert" className="cc-ss-error">
-          Gambar ini tidak bisa dibuka lagi setelah diunggah. Coba gambar lain.
+          This image could not be opened after the upload. Try another image.
         </p>
       ) : null}
     </>

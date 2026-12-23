@@ -47,30 +47,30 @@ type Values = {
   Record<`body.${Language}.outcomes`, string[]>;
 
 const LANGUAGES = ['en', 'id'] as const;
-const LANGUAGE_LABELS: Record<Language, string> = { en: 'Inggris', id: 'Indonesia' };
+const LANGUAGE_LABELS: Record<Language, string> = { en: 'English', id: 'Indonesian' };
 const TEXTS: Record<TextName, { label: string; rows: number }> = {
-  title: { label: 'Judul', rows: 1 },
-  summary: { label: 'Ringkasan', rows: 3 },
-  challenge: { label: 'Konteks', rows: 5 },
-  approach: { label: 'Pendekatan', rows: 5 },
-  execution: { label: 'Yang dikerjakan', rows: 5 },
+  title: { label: 'Title', rows: 1 },
+  summary: { label: 'Summary', rows: 3 },
+  challenge: { label: 'Context', rows: 5 },
+  approach: { label: 'Approach', rows: 5 },
+  execution: { label: 'What we did', rows: 5 },
 };
 const TEXT_NAMES = Object.keys(TEXTS) as TextName[];
 
-const showImage = () => 'gambar';
-const showRow = (text: string) => Object.values(fromRows([text])[0]!).filter(Boolean).join(', ') || '(kosong)';
+const showImage = () => 'image';
+const showRow = (text: string) => Object.values(fromRows([text])[0]!).filter(Boolean).join(', ') || '(empty)';
 const FIELDS = {
-  slug: { label: 'Alamat halaman' },
-  clientName: { label: 'Nama klien yang ditampilkan' },
-  year: { label: 'Tahun' },
-  serviceSlugs: { label: 'Unit yang terlibat', show: labelOf(UNIT_LABELS) },
-  heroImage: { label: 'Gambar utama', show: showImage },
-  gallery: { label: 'Galeri', show: showImage, isLong: true },
-  permissionNote: { label: 'Catatan izin' },
+  slug: { label: 'Page address' },
+  clientName: { label: 'Client name to show' },
+  year: { label: 'Year' },
+  serviceSlugs: { label: 'Units involved', show: labelOf(UNIT_LABELS) },
+  heroImage: { label: 'Main image', show: showImage },
+  gallery: { label: 'Gallery', show: showImage, isLong: true },
+  permissionNote: { label: 'Permission note' },
   ...Object.fromEntries(
     LANGUAGES.flatMap((language) => [
       ...TEXT_NAMES.map((name) => [`body.${language}.${name}`, { label: `${TEXTS[name].label}, ${LANGUAGE_LABELS[language]}` }]),
-      [`body.${language}.outcomes`, { label: `Hasil, ${LANGUAGE_LABELS[language]}`, show: showRow, isLong: true }],
+      [`body.${language}.outcomes`, { label: `Outcomes, ${LANGUAGE_LABELS[language]}`, show: showRow, isLong: true }],
     ]),
   ),
 } as unknown as Fields<Values>;
@@ -146,7 +146,7 @@ export function PortfolioEditor({
       if (!latest.ok) throw new Error('The saved page could not be read.');
       form.accept(valuesOf(latest.value), latest.value.revision, sent);
       setRefused(null);
-      notify('Draft tersimpan.');
+      notify('Draft saved.');
     },
   });
   const { values, stored, set, accept, revision } = form;
@@ -167,8 +167,8 @@ export function PortfolioEditor({
   const wasSent = links[0]?.state === 'aktif' || permission !== null;
   const isUpToDate = published !== null && JSON.stringify({ ...published, clientName: null }) === JSON.stringify({ ...draft, clientName: null });
   const canPublish = permission !== null || Boolean(detail.permissionNote);
-  const name = draft.body.id.title || draft.body.en.title || 'Tanpa judul';
-  const whenSaved = (action: () => void) => () => (isDirty ? notify('Simpan dulu perubahannya.') : action());
+  const name = draft.body.id.title || draft.body.en.title || 'Untitled';
+  const whenSaved = (action: () => void) => () => (isDirty ? notify('Save the changes first.') : action());
   const takeRefusal = ({ code, message, issues: missing }: { code: string; message: string; issues: Record<string, string> }) => {
     if (!['locale_incomplete', 'outcome_source_missing', 'image_missing', 'portfolio_incomplete'].includes(code)) return false;
     setTarget(null);
@@ -181,7 +181,7 @@ export function PortfolioEditor({
       <div className="cc-page-head cc-client-head">
         <div>
           <Link href="/portfolio" className="cc-text-link">
-            Semua karya
+            All portfolio items
           </Link>
           <h1 className="cc-anywhere">{name}</h1>
           <div className="cc-list-meta">
@@ -197,7 +197,7 @@ export function PortfolioEditor({
         <div className="cc-actions">
           {published ? (
             <a className="cc-btn cc-btn--ghost" href={`${webUrl}/work/${published.slug}`} target="_blank" rel="noreferrer">
-              Lihat di situs<span className="cc-sr"> (tab baru)</span>
+              View on site<span className="cc-sr"> (new tab)</span>
             </a>
           ) : null}
           {access.publish && isClientWork && !permission && !isUpToDate ? (
@@ -207,17 +207,17 @@ export function PortfolioEditor({
               aria-disabled={isDirty}
               onClick={whenSaved(() => setTarget({ portfolioId: id, revision: form.revision! }))}
             >
-              Minta izin klien…
+              Ask client for permission…
             </button>
           ) : null}
           {access.publish && canPublish && !isUpToDate ? (
             <button type="button" className="cc-btn cc-btn--lime" aria-disabled={isDirty} onClick={whenSaved(() => setDialog('publish'))}>
-              Terbitkan…
+              Publish…
             </button>
           ) : null}
           {access.withdraw && published ? (
             <button type="button" className="cc-btn cc-btn--danger" onClick={() => setDialog('withdraw')}>
-              Tarik dari situs
+              Take off the site
             </button>
           ) : null}
         </div>
@@ -225,29 +225,28 @@ export function PortfolioEditor({
 
       {refused ? (
         <p role="alert" className="cc-alert cc-alert--error">
-          {refused.message} Bagian yang perlu dilengkapi sudah ditandai.
+          {refused.message} The parts to complete are marked.
         </p>
       ) : null}
       {published && !isUpToDate ? (
         <p className="cc-alert">
-          Draft ini berbeda dari yang tampil di situs. Situs tetap memakai versi yang sudah diizinkan sampai versi ini terbit.
+          This draft differs from what the site shows. The site keeps the version with permission until this one is published.
         </p>
       ) : null}
       {status === 'archived' ? (
         <p className="cc-alert">
-          Karya ini sudah ditarik{detail.withdrawnAt ? ` pada ${formatMoment(detail.withdrawnAt)}` : ''}.
-          {detail.withdrawReason ? ` Alasan: ${detail.withdrawReason}.` : ''} Gambarnya sudah dihapus dari situs, jadi perlu
-          diunggah lagi sebelum terbit.
+          This portfolio item has been taken off the site{detail.withdrawnAt ? ` on ${formatMoment(detail.withdrawnAt)}` : ''}.
+          {detail.withdrawReason ? ` Reason: ${detail.withdrawReason}.` : ''} Its images are removed from the site, so they must be uploaded again before publishing.
         </p>
       ) : null}
       {permission ? (
         <section className="cc-card cc-stack" aria-labelledby="work-permission">
           <h2 id="work-permission" className="cc-card-title">
-            Izin klien
+            Client permission
           </h2>
           <dl className="cc-facts cc-facts--wide">
-            <Fact term="Isi halaman">Diizinkan</Fact>
-            <Fact term="Nama klien">{permission.showClientName ? 'Boleh ditampilkan' : 'Disamarkan'}</Fact>
+            <Fact term="Page content">Permission given</Fact>
+            <Fact term="Client name">{permission.showClientName ? 'May be shown' : 'Kept private'}</Fact>
           </dl>
         </section>
       ) : null}
@@ -261,18 +260,18 @@ export function PortfolioEditor({
       <div className="cc-card">
         <RecordFormView
           form={{ ...form, issues: others, submit: async () => (wasSent && isDirty ? setDialog('change') : form.submit()) }}
-          label="Isi karya"
-          submitLabel="Simpan draft"
-          closed={access.edit ? undefined : 'Peran Anda hanya bisa membaca karya ini.'}
+          label="Portfolio content"
+          submitLabel="Save draft"
+          closed={access.edit ? undefined : 'Your role can only read this portfolio item.'}
           note={
             <p className="cc-save-note" role="status">
-              {isDirty ? 'Ada perubahan yang belum disimpan' : 'Semua perubahan tersimpan'}
+              {isDirty ? 'There are unsaved changes' : 'All changes saved'}
             </p>
           }
         >
           <div className="cc-form-pair cc-form-pair--roomy">
             {isClientWork ? (
-              <TextField form={shown} name="clientName" optional inputProps={{ maxLength: 120 }} hint="Klien memilih sendiri apakah nama ini tampil." />
+              <TextField form={shown} name="clientName" optional inputProps={{ maxLength: 120 }} hint="The client decides whether this name is shown." />
             ) : null}
             <TextField form={shown} name="year" optional inputProps={{ inputMode: 'numeric', maxLength: 4 }} />
           </div>
@@ -283,18 +282,18 @@ export function PortfolioEditor({
             inputProps={{ maxLength: 80, readOnly: detail.isSlugLocked, autoCapitalize: 'none', spellCheck: false }}
             hint={
               detail.isSlugLocked
-                ? 'Alamat yang pernah terbit tidak bisa diganti.'
-                : `${webUrl.replace(/^https?:\/\//, '')}/work/${values.slug}. Jangan sebut nama klien bila mungkin disamarkan.`
+                ? 'An address that has been published cannot be changed.'
+                : `${webUrl.replace(/^https?:\/\//, '')}/work/${values.slug}. Leave the client name out if it may be kept private.`
             }
           />
 
           <section className="cc-stack cc-stack--tight" aria-labelledby="work-images">
             <h2 id="work-images" className="cc-card-title">
-              Gambar
+              Images
             </h2>
             {values.heroImage ? (
               <ImageField
-                name="Gambar utama"
+                name="Main image"
                 path="heroImage"
                 value={values.heroImage}
                 issues={issues}
@@ -304,13 +303,13 @@ export function PortfolioEditor({
             ) : (
               <>
                 {issues.heroImage ? <p className="cc-ss-error">{issues.heroImage}</p> : null}
-                <ImageUpload label="Gambar utama" onAdd={(image) => set('heroImage', packImage(image))} />
+                <ImageUpload label="Main image" onAdd={(image) => set('heroImage', packImage(image))} />
               </>
             )}
             {values.gallery.map((image, index) => (
               <ImageField
                 key={`${index}-${readImage(image).fileId}`}
-                name={`Gambar ${index + 1}`}
+                name={`Image ${index + 1}`}
                 path={`gallery.${index}`}
                 value={image}
                 issues={issues}
@@ -321,7 +320,7 @@ export function PortfolioEditor({
             {values.gallery.length < 12 ? (
               <ImageUpload
                 key={values.gallery.length}
-                label="Tambah gambar ke galeri"
+                label="Add image to gallery"
                 onAdd={(image) => set('gallery', [...latestValues.current.gallery, packImage(image)])}
               />
             ) : null}
@@ -342,15 +341,15 @@ export function PortfolioEditor({
             {LANGUAGES.map((language) => (
               <section key={language} className="cc-stack cc-stack--tight" aria-labelledby={`work-outcomes-${language}`}>
                 <h2 id={`work-outcomes-${language}`} className="cc-card-title">
-                  Hasil, {LANGUAGE_LABELS[language]}
+                  Outcomes, {LANGUAGE_LABELS[language]}
                 </h2>
                 <ListRows
                   name={`body.${language}.outcomes`}
-                  rowName="Hasil"
-                  addLabel="Tambah hasil"
+                  rowName="Outcome"
+                  addLabel="Add outcome"
                   columns={[
-                    { name: 'text', label: 'Hasil', max: 300, isWide: true },
-                    { name: 'source', label: 'Sumber', max: 200 },
+                    { name: 'text', label: 'Outcome', max: 300, isWide: true },
+                    { name: 'source', label: 'Source', max: 200 },
                   ]}
                   value={values[`body.${language}.outcomes`]}
                   issues={issues}
@@ -360,7 +359,7 @@ export function PortfolioEditor({
               </section>
             ))}
           </div>
-          <p className="cc-ss-muted">Kosongkan bila belum ada hasil yang bisa dibuktikan. Setiap hasil harus punya sumber.</p>
+          <p className="cc-ss-muted">Leave this empty when there is no outcome that can be shown to be true. Every outcome needs a source.</p>
 
           <TextAreaField
             form={shown}
@@ -368,8 +367,8 @@ export function PortfolioEditor({
             optional={isClientWork}
             hint={
               isClientWork
-                ? 'Hanya bila izinnya tidak lewat tautan: sebut bukti dan tanggalnya. Catatan ini terhapus saat isinya berubah.'
-                : 'Mengapa karya ini boleh tampil, misalnya "Milik colonyhub".'
+                ? 'Only when permission did not come through the link: name the proof and its date. This note is cleared when the content changes.'
+                : 'Why this may be shown, for example "Owned by colonyhub".'
             }
           />
         </RecordFormView>
@@ -378,8 +377,8 @@ export function PortfolioEditor({
       <ReviewLinkDialog
         target={target}
         subject="portfolio"
-        title={target && 'linkId' in target ? 'Buat tautan baru' : 'Minta izin klien'}
-        submitLabel="Buat tautan"
+        title={target && 'linkId' in target ? 'Create new link' : 'Ask client for permission'}
+        submitLabel="Create link"
         webUrl={webUrl}
         locale={detail.locale}
         whatsappDigits={null}
@@ -388,37 +387,36 @@ export function PortfolioEditor({
         onRefused={takeRefusal}
       >
         <p>
-          Klien melihat isi draft ini dalam dua bahasa, lalu memilih mengizinkan, meminta perubahan, atau menolak. Klien juga
-          memilih apakah namanya tampil. Tautan berlaku 30 hari.
+          The client sees this draft in both languages, then gives permission, asks for changes or declines. The client also decides whether their name is shown. The link is valid for 30 days.
         </p>
       </ReviewLinkDialog>
       <ConfirmDialog
         open={dialog === 'change'}
-        title="Simpan perubahan"
-        submitLabel="Simpan dan minta izin lagi nanti"
+        title="Save changes"
+        submitLabel="Save and ask for permission again later"
         onClose={() => setDialog(null)}
         onDone={() => {
           setDialog(null);
           void form.submit();
         }}
       >
-        <p>Izin klien hanya berlaku untuk isi yang sudah dilihatnya. Setelah disimpan, tautannya ditutup dan izinnya perlu diminta lagi.</p>
+        <p>Client permission only covers the content the client has seen. After saving, the link is closed and permission must be asked again.</p>
       </ConfirmDialog>
       <ConfirmDialog
         open={dialog === 'publish'}
-        title="Terbitkan ke situs"
-        submitLabel="Terbitkan"
+        title="Publish to site"
+        submitLabel="Publish"
         mutation={{ method: 'POST', url: `${url}/publish`, body: { expectedRevision: form.revision! } }}
         onClose={() => setDialog(null)}
         onDone={() => {
           setDialog(null);
           setRefused(null);
-          notify('Karya terbit. Situs memuatnya dalam beberapa menit.');
+          notify('Published. The site shows it within a few minutes.');
         }}
       >
         <p>
-          Halaman ini bisa dibaca siapa saja di colonyhub.id/work/{draft.slug}, dan alamatnya tidak bisa diganti lagi.
-          {permission?.showClientName === false ? ' Nama klien tidak ditampilkan.' : ''}
+          Anyone can read this page at colonyhub.id/work/{draft.slug}, and its address can no longer be changed.
+          {permission?.showClientName === false ? ' The client name is not shown.' : ''}
         </p>
       </ConfirmDialog>
       <WithdrawDialog
@@ -427,11 +425,11 @@ export function PortfolioEditor({
         onClose={() => setDialog(null)}
         onDone={() => {
           setDialog(null);
-          notify('Karya ditarik dari situs.');
+          notify('Taken off the site.');
         }}
       >
-        Halaman dan gambarnya dihapus dari situs. Untuk menerbitkannya lagi, gambar perlu diunggah ulang
-        {isClientWork ? ' dan izin klien perlu diminta lagi' : ''}.
+        The page and its images are removed from the site. To publish it again, the images must be uploaded again
+        {isClientWork ? ' and client permission must be asked again' : ''}.
       </WithdrawDialog>
       <LeaveGuard when={isDirty} />
     </>

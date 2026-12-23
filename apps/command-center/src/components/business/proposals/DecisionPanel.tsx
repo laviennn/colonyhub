@@ -40,26 +40,26 @@ export function DecisionPanel({
   return (
     <section className="cc-card cc-stack" aria-labelledby="proposal-answer">
       <h2 id="proposal-answer" className="cc-card-title">
-        Tautan dan jawaban klien
+        Link and client answer
       </h2>
       <LinkFacts link={newest} />
       {canManage && newest.revokeReason !== 'diganti' ? (
         <div className="cc-actions">
           {isRenewable ? (
             <button type="button" className="cc-btn cc-btn--ghost" onClick={() => onReissue(newest.id)}>
-              Buat tautan baru
+              Create new link
             </button>
           ) : null}
           {newest.state === 'aktif' || newest.state === 'diputuskan' ? (
             <button type="button" className="cc-btn cc-btn--danger" onClick={() => setClosing(newest)}>
-              {newest.state === 'aktif' ? 'Cabut tautan' : 'Tutup tautan'}
+              {newest.state === 'aktif' ? 'Revoke link' : 'Close link'}
             </button>
           ) : null}
         </div>
       ) : null}
       {older.length > 0 ? (
         <details className="cc-history">
-          <summary>Versi sebelumnya ({older.length})</summary>
+          <summary>Previous versions ({older.length})</summary>
           <ul className="cc-stack">
             {older.map((link) => (
               <li key={link.id}>
@@ -71,8 +71,8 @@ export function DecisionPanel({
       ) : null}
       <ConfirmDialog
         open={closing !== null}
-        title={isAnswered ? 'Tutup tautan' : 'Cabut tautan'}
-        submitLabel={isAnswered ? 'Tutup tautan' : 'Cabut tautan'}
+        title={isAnswered ? 'Close link' : 'Revoke link'}
+        submitLabel={isAnswered ? 'Close link' : 'Revoke link'}
         isDanger
         mutation={{
           method: 'POST',
@@ -82,17 +82,16 @@ export function DecisionPanel({
         onClose={() => setClosing(null)}
         onDone={() => {
           setClosing(null);
-          notify(isAnswered ? 'Tautan ditutup. Jawaban klien tetap tercatat.' : 'Tautan dicabut.');
+          notify(isAnswered ? 'Link closed. The answer of the client is kept.' : 'Link revoked.');
         }}
       >
         {isAnswered ? (
           <p>
-            Klien tidak bisa membuka dokumen ini lagi, dan tautannya tidak bisa dibuat ulang. Jawaban klien tetap
-            tercatat.
+            The client can no longer open this document, and the link cannot be made again. The answer of the client is kept.
           </p>
         ) : (
           <p>
-            Klien tidak bisa membuka proposal ini lagi. Selama proposalnya masih berlaku, Anda bisa membuat tautan baru.
+            The client can no longer open this proposal. While the proposal is still valid, you can create a new link.
           </p>
         )}
       </ConfirmDialog>
@@ -104,23 +103,23 @@ function LinkFacts({ link }: { link: LinkView }) {
   return (
     <div className="cc-stack cc-stack--tight">
       <p className="cc-list-meta">
-        <span>Versi {link.versionNo}</span>
+        <span>Version {link.versionNo}</span>
         <span className={`cc-badge ${STATE_BADGES[link.state]}`}>{LINK_STATE_LABELS[link.state]}</span>
-        {link.revokeReason === 'diganti' ? <span>Proposal diubah setelah dikirim</span> : null}
+        {link.revokeReason === 'diganti' ? <span>Proposal changed after it was sent</span> : null}
       </p>
       <dl className="cc-facts cc-facts--wide">
-        <Fact term="Dikirim">{formatMoment(link.createdAt)}</Fact>
-        <Fact term="Pertama dibuka" empty="Belum dibuka">
+        <Fact term="Sent">{formatMoment(link.createdAt)}</Fact>
+        <Fact term="First opened" empty="Not opened yet">
           {link.firstOpenedAt ? formatMoment(link.firstOpenedAt) : null}
         </Fact>
         {link.decisions.length === 0 ? (
-          <Fact term="Jawaban bisa dikirim sampai">{formatMoment(link.expiresAt)}</Fact>
+          <Fact term="Answers accepted until">{formatMoment(link.expiresAt)}</Fact>
         ) : null}
       </dl>
       {link.decisions.map((answer) => (
         <div key={answer.decidedAt} className="cc-answer">
           <p>
-            <strong>{DECISION_LABELS[answer.decision]}</strong> oleh {answer.decidedByName}
+            <strong>{DECISION_LABELS[answer.decision]}</strong> by {answer.decidedByName}
           </p>
           <p className="cc-list-meta">{formatMoment(answer.decidedAt)}</p>
           {answer.note ? <p className="cc-multiline">{answer.note}</p> : null}

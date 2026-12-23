@@ -33,32 +33,32 @@ export function KolList({ initial, today, access }: { initial: ListData<KolItem>
   return (
     <>
       <div className="cc-page-head">
-        <h1>KOL &amp; Kreator</h1>
+        <h1>KOL &amp; Creators</h1>
         {access.create ? (
           <button type="button" className="cc-btn cc-btn--lime" onClick={() => setIsAdding(true)}>
-            + Tambah kreator
+            + Add creator
           </button>
         ) : null}
       </div>
       <div className="cc-toolbar">
         <KolTabs current="kreator" />
-        <div className="cc-toolbar-filters" role="search" aria-label="Cari kreator">
+        <div className="cc-toolbar-filters" role="search" aria-label="Search creators">
           <SearchField
-            label="Cari kreator"
-            placeholder="Cari nama, akun, niche"
+            label="Search creators"
+            placeholder="Search name, account, niche"
             value={filters.q}
             onChange={(value) => setFilter('q', value)}
           />
           <FilterSelect
             label="Platform"
-            all="Semua platform"
+            all="All platforms"
             options={PLATFORM_LABELS}
             value={filters.platform}
             onChange={(value) => setFilter('platform', value)}
           />
           <FilterSelect
-            label="Status kreator"
-            all="Semua status"
+            label="Creator status"
+            all="All statuses"
             options={KOL_STATUS_LABELS}
             value={filters.status}
             onChange={(value) => setFilter('status', value)}
@@ -68,12 +68,12 @@ export function KolList({ initial, today, access }: { initial: ListData<KolItem>
 
       <div aria-busy={list.loading} className="cc-stack">
         <p role="status" className="cc-sr">
-          {list.loading ? 'Memuat…' : list.isFiltered ? `${items.length} kreator cocok.` : ''}
+          {list.loading ? 'Loading…' : list.isFiltered ? `Creators found: ${items.length}.` : ''}
         </p>
         {list.error ? (
           <RefusalAlert refusal={list.error} onRetry={list.reload} />
         ) : items.length === 0 ? (
-          <EmptyState>{list.loading ? 'Memuat…' : list.isFiltered ? 'Tidak ada kreator yang cocok.' : 'Belum ada kreator.'}</EmptyState>
+          <EmptyState>{list.loading ? 'Loading…' : list.isFiltered ? 'No creators match.' : 'No creators yet.'}</EmptyState>
         ) : (
           <ul className="cc-list">
             {visible.map((kol) => (
@@ -107,7 +107,7 @@ export function KolList({ initial, today, access }: { initial: ListData<KolItem>
         <LimitNote reached={list.limitReached} count={items.length} />
       </div>
 
-      <SidePanel open={isAdding} onClose={() => setIsAdding(false)} title="Tambah kreator">
+      <SidePanel open={isAdding} onClose={() => setIsAdding(false)} title="Add creator">
         <KolForm
           today={today}
           canSeeMoney={access.money}

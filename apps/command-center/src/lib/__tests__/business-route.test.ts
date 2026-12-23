@@ -155,9 +155,9 @@ describe('refusals, in order', () => {
     const body = await response.json();
     expect(body.code).toBe('invalid_input');
     expect(body.issues).toEqual({
-      name: 'Wajib diisi.',
-      'lines.0.amount': 'Isian ini tidak valid.',
-      password: 'Isian ini tidak dikenal.',
+      name: 'Required.',
+      'lines.0.amount': 'This field is not valid.',
+      password: 'This field is not known.',
     });
   });
 
@@ -171,9 +171,9 @@ describe('refusals, in order', () => {
     });
     expect((await (await own(request({}), context())).json()).issues).toEqual({
       name: 'Isi nama klien.',
-      total: 'Wajib diisi.',
+      total: 'Required.',
     });
-    expect((await (await own(request('[]'), context())).json()).issues).toEqual({ _: 'Isian ini tidak valid.' });
+    expect((await (await own(request('[]'), context())).json()).issues).toEqual({ _: 'This field is not valid.' });
   });
 
   it('9. no database: 503', async () => {
@@ -444,7 +444,7 @@ describe.skipIf(!databaseUrl)('with Postgres', () => {
       status: 422,
       body: { ok: false, code: 'possible_duplicate', error: 'Sudah ada.' },
     });
-    const issues = { 'lines.0.unit': 'Pilih unit.', validUntil: 'Isi tanggal.' };
+    const issues = { 'lines.0.unit': 'Choose a unit.', validUntil: 'Isi tanggal.' };
     expect(await send(answerWith({ ...invalid, issues }))).toEqual({
       status: 422,
       body: { ok: false, code: 'possible_duplicate', error: 'Sudah ada.', issues },
@@ -466,8 +466,8 @@ describe.skipIf(!databaseUrl)('with Postgres', () => {
   });
 
   describe('money', () => {
-    const stored = { title: 'Tayang', amount: 7_654_321, member: { name: 'Rina', defaultRate: 7_654_321, rateUnit: 'jam' } };
-    const visible = { title: 'Tayang', member: { name: 'Rina' } };
+    const stored = { title: 'Published', amount: 7_654_321, member: { name: 'Rina', defaultRate: 7_654_321, rateUnit: 'jam' } };
+    const visible = { title: 'Published', member: { name: 'Rina' } };
     const milestone = z.object({ title: z.string(), amount: z.number().nullable().optional() }).strict();
     const handler = vi.fn(async (): Promise<MutationResult<unknown>> => ({ ok: true, value: stored, replayed: false }));
     const options = { menu: 'insights', action: 'edit', schema: z.object({ input: milestone }).strict(), handler } as const;
@@ -480,23 +480,23 @@ describe.skipIf(!databaseUrl)('with Postgres', () => {
     it('leaves every answer unless the user has finance:view, without the route doing anything', async () => {
       const route = businessRoute(options);
       session.token = (await signInWith({ insights: { edit: true }, finance: { edit: true } })).token;
-      expect((await ask(route, { title: 'Tayang' })).body).toEqual({ ok: true, value: visible, replayed: false });
+      expect((await ask(route, { title: 'Published' })).body).toEqual({ ok: true, value: visible, replayed: false });
       handler.mockResolvedValueOnce({ ok: true, value: [stored], replayed: true });
-      expect((await ask(route, { title: 'Tayang' })).body).toEqual({ ok: true, value: [visible], replayed: true });
+      expect((await ask(route, { title: 'Published' })).body).toEqual({ ok: true, value: [visible], replayed: true });
       session.token = (await signInWith({ insights: { edit: true }, finance: { view: true } })).token;
-      expect((await ask(route, { title: 'Tayang', amount: 1 })).body.value).toEqual(stored);
+      expect((await ask(route, { title: 'Published', amount: 1 })).body.value).toEqual(stored);
     });
 
     it('is refused in a request before the handler runs, also when it would clear an amount', async () => {
       const route = businessRoute(options);
       session.token = (await signInWith({ insights: { edit: true } })).token;
       for (const amount of [1, null]) {
-        expect(await ask(route, { title: 'Tayang', amount })).toMatchObject({ status: 403, body: { ok: false, code: 'finance_required' } });
+        expect(await ask(route, { title: 'Published', amount })).toMatchObject({ status: 403, body: { ok: false, code: 'finance_required' } });
       }
       expect(handler).not.toHaveBeenCalled();
       // What the storage finds out later is the same refusal.
       handler.mockResolvedValueOnce({ ok: false, reason: 'invalid', code: 'finance_required', message: 'Butuh izin Finance.' });
-      expect(await ask(route, { title: 'Tayang' })).toEqual({
+      expect(await ask(route, { title: 'Published' })).toEqual({
         status: 403,
         body: { ok: false, code: 'finance_required', error: 'Butuh izin Finance.' },
       });
@@ -505,7 +505,7 @@ describe.skipIf(!databaseUrl)('with Postgres', () => {
     it('passes both ways where a route says that its amounts are open', async () => {
       const route = businessRoute({ ...options, openAmounts: true });
       session.token = (await signInWith({ insights: { edit: true } })).token;
-      expect(await ask(route, { title: 'Tayang', amount: 1 })).toMatchObject({ status: 200, body: { value: stored } });
+      expect(await ask(route, { title: 'Published', amount: 1 })).toMatchObject({ status: 200, body: { value: stored } });
     });
   });
 

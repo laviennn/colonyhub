@@ -48,13 +48,13 @@ describe('project rules', () => {
     const cards = [
       card('Zeta', null),
       card('alfa', null),
-      card('Nanti', '2027-02-01'),
-      card('Terlambat', '2026-12-01'),
+      card('Later', '2027-02-01'),
+      card('Overdue', '2026-12-01'),
       card('beta', '2027-01-20', 'b'),
       card('Beta', '2027-01-20', 'a'),
       card('Alfa', '2027-01-20'),
     ];
-    const expected = ['Terlambat', 'Alfa', 'a', 'b', 'Nanti', 'alfa', 'Zeta'];
+    const expected = ['Overdue', 'Alfa', 'a', 'b', 'Later', 'alfa', 'Zeta'];
     expect([...cards].sort(projectCardOrder).map(({ id }) => id)).toEqual(expected);
     expect([...cards].reverse().sort(projectCardOrder).map(({ id }) => id)).toEqual(expected);
   });
@@ -68,18 +68,18 @@ describe('project schemas', () => {
     expect(teamMemberInputSchema.parse(member)).toEqual(member);
     expect(reviewPointInputSchema.parse({ title: 'Tinjau', plannedOn: '2027-01-08' })).toBeTruthy();
     expect(projectLinkSchema.parse({ label: 'Figma', url: 'https://contoh.test/a' })).toBeTruthy();
-    expect(cycleInputSchema.parse({ period: '2027-01', focus: 'Iklan' })).toBeTruthy();
+    expect(cycleInputSchema.parse({ period: '2027-01', focus: 'Ads' })).toBeTruthy();
   });
 
   it('refuse fields they do not know', () => {
     for (const [schema, value] of [
       [projectInputSchema, project],
-      [projectPatchSchema, { name: 'Baru' }],
+      [projectPatchSchema, { name: 'New' }],
       [deliverableInputSchema, deliverable],
       [milestoneInputSchema, milestone],
       [reviewPointInputSchema, { title: 'Tinjau', plannedOn: '2027-01-08' }],
       [projectLinkSchema, { label: 'Figma', url: 'https://contoh.test' }],
-      [cycleInputSchema, { period: '2027-01', focus: 'Iklan' }],
+      [cycleInputSchema, { period: '2027-01', focus: 'Ads' }],
       [teamMemberInputSchema, member],
     ] as const) {
       expect(refused(schema, { ...value, asing: 1 })).toEqual(['asing']);
@@ -90,7 +90,7 @@ describe('project schemas', () => {
     for (const status of ['berjalan', 'jeda']) expect(refused(projectPatchSchema, { status })).toEqual([]);
     for (const status of ['selesai', 'batal']) expect(refused(projectPatchSchema, { status })).toEqual(['status']);
     expect(refused(projectPatchSchema, {})).toEqual(['']);
-    expect(refused(projectPatchSchema, { name: 'Baru', model: 'grow', clientId: ID, closedOn: '2027-01-08' })).toEqual([
+    expect(refused(projectPatchSchema, { name: 'New', model: 'grow', clientId: ID, closedOn: '2027-01-08' })).toEqual([
       'model',
       'clientId',
       'closedOn',
@@ -107,7 +107,7 @@ describe('project schemas', () => {
 
   it('confirm unfinished work by how much there is, never with a plain yes', () => {
     const confirmOpenItems = { deliverables: 2, milestones: 0 };
-    for (const [schema, input] of [[projectCloseSchema, {}], [projectCancelSchema, { reason: 'Klien berhenti' }]] as const) {
+    for (const [schema, input] of [[projectCloseSchema, {}], [projectCancelSchema, { reason: 'Client berhenti' }]] as const) {
       expect(refused(schema, input)).toEqual([]);
       expect(schema.parse({ ...input, confirmOpenItems })).toEqual({ ...input, confirmOpenItems });
       for (const wrong of [true, { deliverables: 2 }, { deliverables: -1, milestones: 0 }, { deliverables: 0.5, milestones: 0 }]) {

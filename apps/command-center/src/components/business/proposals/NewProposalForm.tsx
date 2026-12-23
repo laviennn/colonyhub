@@ -74,21 +74,21 @@ export function NewProposalForm({
 
   const form = useRecordForm<Values, { id: string }>({
     fields: {
-      clientId: { label: 'Klien' },
-      leadId: { label: 'Prospek' },
-      title: { label: 'Judul proposal' },
+      clientId: { label: 'Client' },
+      leadId: { label: 'Lead' },
+      title: { label: 'Proposal title' },
       model: { label: 'Model', show: labelOf(MODEL_LABELS) },
-      units: { label: 'Unit', show: labelOf(UNIT_LABELS) },
-      locale: { label: 'Bahasa proposal', show: labelOf(LOCALE_LABELS) },
+      units: { label: 'Units', show: labelOf(UNIT_LABELS) },
+      locale: { label: 'Proposal language', show: labelOf(LOCALE_LABELS) },
     },
     values: initial,
     url: '/api/business/proposals',
     prepare: async ({ clientId, title, units, locale }) => {
       const issues = {
-        ...(clientId ? {} : { clientId: 'Pilih kliennya dulu.' }),
-        ...(title.trim() ? {} : { title: 'Wajib diisi.' }),
+        ...(clientId ? {} : { clientId: 'Choose the client first.' }),
+        ...(title.trim() ? {} : { title: 'Required.' }),
       };
-      if (Object.keys(issues).length > 0) return refusal('incomplete', 'Periksa lagi isian yang ditandai.', { issues });
+      if (Object.keys(issues).length > 0) return refusal('incomplete', 'Check the marked fields again.', { issues });
       const key = JSON.stringify([units, locale]);
       if (rows.current?.key === key) return null;
       const published = await readPublished(units, locale);
@@ -115,17 +115,17 @@ export function NewProposalForm({
       <div className="cc-page-head cc-client-head">
         <div>
           <Link href="/proposals" className="cc-text-link">
-            Semua proposal
+            All proposals
           </Link>
-          <h1>Buat proposal</h1>
+          <h1>Create proposal</h1>
         </div>
       </div>
       <div className="cc-card cc-page-form">
         <RecordFormView
           form={form}
-          label="Buat proposal"
-          submitLabel="Buat draft"
-          busyLabel={isSaved ? 'Membuka proposal…' : undefined}
+          label="Create proposal"
+          submitLabel="Create draft"
+          busyLabel={isSaved ? 'Opening proposal…' : undefined}
         >
           <ClientPicker
             value={client}
@@ -145,9 +145,9 @@ export function NewProposalForm({
                 form={form}
                 name="leadId"
                 optional
-                empty={leads.length === 0 && !details.loading ? 'Klien ini belum punya prospek' : 'Tanpa prospek'}
+                empty={leads.length === 0 && !details.loading ? 'This client has no leads yet' : 'No lead'}
                 options={leads}
-                hint="Prospek ini pindah ke tahap Proposal saat proposalnya dikirim."
+                hint="This lead moves to the Proposal stage when the proposal is sent."
               />
             )
           ) : null}
@@ -161,10 +161,10 @@ export function NewProposalForm({
             }}
           />
           {clientLocale && clientLocale !== values.locale ? (
-            <p className="cc-ss-muted">Bahasa dokumen klien ini: {LOCALE_LABELS[clientLocale]}.</p>
+            <p className="cc-ss-muted">Document language of this client: {LOCALE_LABELS[clientLocale]}.</p>
           ) : null}
           <p className="cc-ss-muted">
-            Cakupan diisi dari halaman layanan colonyhub untuk unit yang dipilih. Semuanya masih bisa diubah.
+            The scope is filled in from the colonyhub service pages for the chosen units. You can still change all of it.
           </p>
         </RecordFormView>
       </div>

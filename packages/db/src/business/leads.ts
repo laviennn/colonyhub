@@ -183,7 +183,7 @@ export async function createQuickLead(
         await recordClientActivity(tx, clientId, today);
       } else {
         const contact = parseContact(input.contact);
-        if (!contact) return invalid('invalid_contact', 'Isi satu alamat email atau satu nomor WhatsApp.');
+        if (!contact) return invalid('invalid_contact', 'Enter one email address or one WhatsApp number.');
         const [client] = await tx
           .insert(clients)
           .values({
@@ -325,17 +325,17 @@ export async function updateLead(
       const stage = patch.stage ?? lead.stage;
       const isMoving = stage !== lead.stage;
       if (isMoving && !canMoveLead(lead.stage, stage)) {
-        return invalid('invalid_stage_move', 'Prospek yang sudah ditutup hanya bisa dibuka lagi ke Dihubungi.');
+        return invalid('invalid_stage_move', 'A closed lead can only be reopened to Contacted.');
       }
       if (stage !== 'kalah' && patch.lostReason !== undefined) {
-        return invalid('lost_reason_not_allowed', 'Alasan kalah hanya untuk prospek yang kalah.');
+        return invalid('lost_reason_not_allowed', 'A reason lost is only for a lost lead.');
       }
       const lostReason = stage === 'kalah' ? (patch.lostReason ?? lead.lostReason) : null;
       if (stage === 'kalah' && !lostReason) {
-        return invalid('lost_reason_required', 'Tulis alasan prospek ini kalah.');
+        return invalid('lost_reason_required', 'Write why this lead was lost.');
       }
       if (patch.receivedOn && patch.receivedOn > todayJakarta()) {
-        return invalid('date_in_future', 'Tanggal masuk paling lambat hari ini.');
+        return invalid('date_in_future', 'The date received can be today at the latest.');
       }
       const ownerId = storedId(patch.ownerId);
       if (ownerId && ownerId !== lead.ownerId) {
@@ -398,7 +398,7 @@ export async function addLeadActivity(
       if ('ok' in locked) return locked;
       // A date in the future would also keep the personal data longer than promised.
       if (happenedOn > todayJakarta()) {
-        return invalid('date_in_future', 'Tanggal aktivitas paling lambat hari ini. Rencana ditulis di tindak lanjut.');
+        return invalid('date_in_future', 'The activity date can be today at the latest. Write plans in the follow-up.');
       }
       const [activity] = await tx
         .insert(leadActivities)

@@ -23,20 +23,20 @@ export function CashflowChart({ series }: { series: CashflowMonth[] }) {
     <section className="cc-card cc-stack" aria-labelledby="finance-chart">
       <div className="cc-section-head">
         <h2 id="finance-chart" className="cc-card-title">
-          Masuk dan keluar, 12 bulan
+          In and out, 12 months
         </h2>
         <button type="button" className="cc-btn cc-btn--ghost cc-btn--sm" onClick={() => setIsTable(!isTable)}>
-          {isTable ? 'Lihat sebagai grafik' : 'Lihat sebagai tabel'}
+          {isTable ? 'Show as chart' : 'Show as table'}
         </button>
       </div>
       {isTable ? (
         <table className="cc-table">
           <thead>
             <tr>
-              <th scope="col">Bulan</th>
-              <th scope="col">Masuk</th>
-              <th scope="col">Keluar</th>
-              <th scope="col">Bersih</th>
+              <th scope="col">Month</th>
+              <th scope="col">Received</th>
+              <th scope="col">Out</th>
+              <th scope="col">Net</th>
             </tr>
           </thead>
           <tbody>
@@ -56,10 +56,10 @@ export function CashflowChart({ series }: { series: CashflowMonth[] }) {
         <>
           <ul className="cc-fin-legend">
             <li>
-              <span className="cc-fin-key cc-fin-key--in" /> Masuk
+              <span className="cc-fin-key cc-fin-key--in" /> Received
             </li>
             <li>
-              <span className="cc-fin-key cc-fin-key--out" /> Keluar
+              <span className="cc-fin-key cc-fin-key--out" /> Out
             </li>
           </ul>
           <div className="cc-fin-chart">
@@ -72,7 +72,7 @@ export function CashflowChart({ series }: { series: CashflowMonth[] }) {
               viewBox={`0 0 ${MONTH * series.length} ${HEIGHT}`}
               preserveAspectRatio="none"
               role="img"
-              aria-label={`Grafik batang uang masuk dan keluar dari ${formatPeriod(first.period)} sampai ${formatPeriod(last.period)}. Angkanya ada di tabel.`}
+              aria-label={`Bar chart of money in and out from ${formatPeriod(first.period)} to ${formatPeriod(last.period)}. The figures are in the table.`}
             >
               {[0, HEIGHT / 2, HEIGHT].map((y) => (
                 <line key={y} x1={0} x2={MONTH * series.length} y1={y} y2={y} className="cc-fin-grid" />
@@ -82,7 +82,7 @@ export function CashflowChart({ series }: { series: CashflowMonth[] }) {
                 return (
                   <g key={period}>
                     <title>
-                      {`${formatPeriod(period)}: masuk ${formatRupiah(income)}, keluar ${formatRupiah(expense)}`}
+                      {`${formatPeriod(period)}: in ${formatRupiah(income)}, out ${formatRupiah(expense)}`}
                     </title>
                     {/* The whole month reacts to the pointer, not only its bars. */}
                     <rect x={index * MONTH} y={0} width={MONTH} height={HEIGHT} fill="transparent" />

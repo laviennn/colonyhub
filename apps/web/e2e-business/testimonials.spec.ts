@@ -10,11 +10,11 @@ test('a quote is written by the client, shown with consent and gone when it is w
   const before = body(await service());
   const project = await data.addProject();
   await open(page, `/portfolio?tab=testimoni&project=${project.id}`);
-  const asking = page.getByRole('dialog', { name: 'Minta testimoni' });
+  const asking = page.getByRole('dialog', { name: 'Ask for testimonial' });
   await expect(asking.getByRole('checkbox', { name: 'Creative' })).toBeChecked();
-  await asking.getByRole('button', { name: 'Lanjut' }).click();
-  await page.getByRole('button', { name: 'Buat tautan', exact: true }).click();
-  const link = await page.getByRole('textbox', { name: 'Tautan untuk klien' }).inputValue();
+  await asking.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Create link', exact: true }).click();
+  const link = await page.getByRole('textbox', { name: 'Link for the client' }).inputValue();
 
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   const client = await context.newPage();
@@ -35,7 +35,7 @@ test('a quote is written by the client, shown with consent and gone when it is w
   await expectNoSidewaysScroll(client);
   const consent = answer.getByText('colonyhub boleh menampilkan kutipan ini');
   expect((await consent.boundingBox())!.width).toBeGreaterThan(150);
-  const quote = 'Kutipan contoh untuk pengujian, bukan dari klien sungguhan.';
+  const quote = 'Quote contoh untuk pengujian, bukan dari klien sungguhan.';
   await answer.getByLabel('Kutipan Anda').fill(quote);
   await answer.getByLabel('Jabatan Anda').fill('Direktur Contoh');
   await answer.getByRole('checkbox').check();
@@ -48,10 +48,10 @@ test('a quote is written by the client, shown with consent and gone when it is w
   await open(page, '/portfolio?tab=testimoni');
   await page.getByRole('link', { name: `Budi Contoh, ${project.clientName}` }).click();
   await expect(page.getByText(quote)).toBeVisible();
-  await page.getByRole('button', { name: 'Terbitkan…' }).click();
-  await page.getByLabel(/Terjemahan Inggris/).fill('A sample quote for the tests.');
-  await page.getByRole('button', { name: 'Terbitkan', exact: true }).click();
-  await expect(noticeOf(page)).toContainText('Testimoni terbit');
+  await page.getByRole('button', { name: 'Publish…' }).click();
+  await page.getByLabel(/English translation/).fill('A sample quote for the tests.');
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(noticeOf(page)).toContainText('Testimonial published');
   await expect.poll(() => service()).toContain('A sample quote for the tests.');
   const [english, indonesian] = [await service(), await service('/id')];
   for (const text of [quote, 'Translated from Indonesian', 'Budi Contoh', 'Direktur Contoh']) expect(english).toContain(text);
@@ -67,10 +67,10 @@ test('a quote is written by the client, shown with consent and gone when it is w
   }
   await context.close();
 
-  await page.getByRole('button', { name: 'Tarik dari situs' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Tarik dari situs' });
-  await dialog.getByLabel('Alasan').fill('Diminta klien');
-  await dialog.getByRole('button', { name: 'Tarik dari situs' }).click();
-  await expect(noticeOf(page)).toContainText('Testimoni ditarik');
+  await page.getByRole('button', { name: 'Take off the site' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Take off the site' });
+  await dialog.getByLabel('Reason').fill('Diminta klien');
+  await dialog.getByRole('button', { name: 'Take off the site' }).click();
+  await expect(noticeOf(page)).toContainText('Testimonial taken off the site');
   await expect.poll(async () => body(await service())).toBe(before);
 });

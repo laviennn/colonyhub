@@ -920,24 +920,24 @@ describe.skipIf(!databaseUrl)('projects', () => {
 
       const after = (await getProject(id))!;
       expect(after.project).toMatchObject({
-        name: 'Proyek terhapus',
+        name: 'Deleted project',
         notes: null,
-        cancelReason: 'Terhapus',
+        cancelReason: 'Deleted',
         status: 'batal',
         startOn: project.startOn,
         proposalVersionId: project.proposalVersionId,
       });
       expect(after.links.items).toEqual([]);
       const titles = detail.deliverables.items.map(({ title }) => title);
-      expect(after.deliverables.items.map(({ title }) => title)).toEqual([...titles, 'Deliverable terhapus']);
+      expect(after.deliverables.items.map(({ title }) => title)).toEqual([...titles, 'Deleted deliverable']);
       expect(after.deliverables.items[0]).toMatchObject({ title: item.title, linkUrl: null, clientNote: null });
-      expect(after.reviewPoints.items).toMatchObject([{ title: 'Titik review terhapus', plannedOn: '2027-01-20' }]);
+      expect(after.reviewPoints.items).toMatchObject([{ title: 'Deleted review point', plannedOn: '2027-01-20' }]);
       // What was approved stays to the letter, and of the added one everything but its title.
-      const cleared = { title: 'Milestone terhapus', revision: 2, updatedAt: expect.any(Date) };
+      const cleared = { title: 'Deleted milestone', revision: 2, updatedAt: expect.any(Date) };
       expect(await milestoneRows(id)).toEqual(milestones.map((row) => (row.id === added.id ? { ...row, ...cleared } : row)));
       expect(after.cycles.items).toMatchObject([{ period: cycle.period, focus: '', summary: null }]);
       const { proposal, clientName, ...rest } = after;
-      expect([proposal, clientName]).toEqual([expect.anything(), 'Klien terhapus']);
+      expect([proposal, clientName]).toEqual([expect.anything(), 'Deleted client']);
       expect(JSON.stringify([rest, await db().select().from(projectCycles)])).not.toMatch(/budi/i);
       const operations = await db().select().from(businessOperations);
       const uncleared = operations.filter(({ inputHash }) => inputHash !== 'anonymized').map(({ kind }) => kind);

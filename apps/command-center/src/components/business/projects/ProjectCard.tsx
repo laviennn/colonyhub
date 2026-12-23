@@ -42,7 +42,7 @@ export function ProjectCard({
         {MODEL_LABELS[model]} · {about}
       </p>
       <p className="cc-lead-meta">
-        {deliverables.total > 0 ? `${deliverables.done}/${deliverables.total} deliverable` : 'Belum ada deliverable'}
+        {deliverables.total > 0 ? `${deliverables.done}/${deliverables.total} deliverables` : 'No deliverables yet'}
         {card.leadMemberName ? ` · ${card.leadMemberName}` : ''}
       </p>
       {card.status === 'berjalan' ? null : (
@@ -52,9 +52,9 @@ export function ProjectCard({
       )}
       <div className="cc-lead-foot">
         {isOver ? (
-          <span className="cc-lead-meta">Ditutup {formatDate(card.closedOn!)}</span>
+          <span className="cc-lead-meta">Closed {formatDate(card.closedOn!)}</span>
         ) : (
-          <Due date={card.dueOn} today={today} empty="Tanpa tenggat" />
+          <Due date={card.dueOn} today={today} empty="No due date" />
         )}
         {onMove ? (
           <button
@@ -64,10 +64,10 @@ export function ProjectCard({
             aria-haspopup="dialog"
             onClick={() => onMove(card)}
           >
-            Pindahkan
+            Move
             <span className="cc-sr">
               {' '}
-              {card.name}, sekarang di {STAGE_LABELS[card.stage]}
+              {card.name}, now in {STAGE_LABELS[card.stage]}
             </span>
           </button>
         ) : null}

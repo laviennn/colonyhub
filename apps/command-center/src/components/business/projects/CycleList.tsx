@@ -31,11 +31,11 @@ export function CycleList({
   return (
     <ItemSection
       id="project-cycles"
-      title="Siklus bulanan"
-      noun="siklus"
+      title="Monthly cycles"
+      noun="cycle"
       items={cycles.items}
       limitReached={cycles.limitReached}
-      empty="Belum ada siklus bulanan."
+      empty="No monthly cycles yet."
       canAdd={access.create}
       nameOf={({ period }) => formatPeriod(period)}
       form={(props) => <CycleForm projectId={project.id} taken={taken} thisMonth={periodOf(today)} {...props} />}
@@ -44,7 +44,7 @@ export function CycleList({
         <>
           <div className="cc-list-main">
             <p className="cc-list-title">{formatPeriod(item.period)}</p>
-            <p className="cc-anywhere">{item.focus || 'Fokus bulan ini belum diisi.'}</p>
+            <p className="cc-anywhere">{item.focus || 'The focus of this month is not filled in yet.'}</p>
             <p className="cc-list-meta">
               <span className={`cc-badge ${item.status === 'selesai' ? 'cc-badge--published' : 'cc-badge--contacted'}`}>
                 {CYCLE_STATUS_LABELS[item.status]}
@@ -54,7 +54,7 @@ export function CycleList({
           </div>
           {access.edit ? (
             <button type="button" className="cc-btn cc-btn--ghost" onClick={() => edit(item)}>
-              Ubah<span className="cc-sr"> siklus {formatPeriod(item.period)}</span>
+              Edit<span className="cc-sr"> cycle {formatPeriod(item.period)}</span>
             </button>
           ) : null}
         </>
@@ -66,10 +66,10 @@ export function CycleList({
 type Values = { period: string; focus: string; status: string; summary: string };
 
 const FIELDS: Fields<Values> = {
-  period: { label: 'Bulan', show: (period) => formatPeriod(period as Period) },
+  period: { label: 'Month', show: (period) => formatPeriod(period as Period) },
   focus: { label: 'Fokus' },
   status: { label: 'Status', show: labelOf(CYCLE_STATUS_LABELS) },
-  summary: { label: 'Ringkasan' },
+  summary: { label: 'Summary' },
 };
 
 const valuesOf = ({ period, focus, status, summary }: CycleView): Values => ({
@@ -107,7 +107,7 @@ function CycleForm({
     onSaved,
   });
   return (
-    <RecordFormView form={form} label={item ? 'Ubah siklus' : 'Tambah siklus'} submitLabel="Simpan siklus" onCancel={onCancel}>
+    <RecordFormView form={form} label={item ? 'Edit cycle' : 'Add cycle'} submitLabel="Save cycle" onCancel={onCancel}>
       <SelectField form={form} name="period" options={months.map((period) => [period, formatPeriod(period)] as const)} />
       <TextField form={form} name="focus" autoFocus inputProps={{ maxLength: 300 }} />
       <SelectField form={form} name="status" options={optionsOf(CYCLE_STATUS_LABELS)} />

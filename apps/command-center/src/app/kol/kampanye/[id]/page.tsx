@@ -9,7 +9,7 @@ import { businessPage } from '@/lib/business-page';
 import { kolAccess } from '@/lib/kol-access';
 
 /** Never the name of the campaign or its client, as on the page of a creator. */
-export const metadata: Metadata = { title: 'Kampanye | colonyhub' };
+export const metadata: Metadata = { title: 'Campaign | colonyhub' };
 
 type Props = { params: Promise<{ id: string }> };
 

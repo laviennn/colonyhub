@@ -6,7 +6,7 @@ import { ReportList } from '@/components/business/reports/ReportList';
 import { BusinessScreen } from '@/components/business/shared';
 import { businessPage } from '@/lib/business-page';
 
-export const metadata: Metadata = { title: 'Laporan | colonyhub' };
+export const metadata: Metadata = { title: 'Report | colonyhub' };
 
 type Props = { searchParams: Promise<{ project?: string | string[] }> };
 

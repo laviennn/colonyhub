@@ -25,23 +25,23 @@ export function ProposalList({ initial, canCreate }: { initial: ListData<Proposa
   return (
     <>
       <div className="cc-page-head">
-        <h1>Proposal</h1>
+        <h1>Proposals</h1>
         {canCreate ? (
           <Link href="/proposals/new" className="cc-btn cc-btn--lime">
-            + Buat proposal
+            + New proposal
           </Link>
         ) : null}
       </div>
-      <div className="cc-toolbar" role="search" aria-label="Cari proposal">
+      <div className="cc-toolbar" role="search" aria-label="Search proposals">
         <SearchField
-          label="Cari proposal"
-          placeholder="Cari judul, nomor, klien"
+          label="Search proposals"
+          placeholder="Search title, number, client"
           value={filters.q}
           onChange={(value) => setFilter('q', value)}
         />
         <FilterSelect
-          label="Status proposal"
-          all="Semua status"
+          label="Proposal status"
+          all="All statuses"
           options={PROPOSAL_STATUS_LABELS}
           value={filters.status}
           onChange={(value) => setFilter('status', value)}
@@ -49,13 +49,13 @@ export function ProposalList({ initial, canCreate }: { initial: ListData<Proposa
       </div>
       <div aria-busy={list.loading} className="cc-stack">
         <p role="status" className="cc-sr">
-          {list.loading ? 'Memuat…' : list.isFiltered ? `${items.length} proposal cocok.` : ''}
+          {list.loading ? 'Loading…' : list.isFiltered ? `Proposals found: ${items.length}.` : ''}
         </p>
         {list.error ? (
           <RefusalAlert refusal={list.error} onRetry={list.reload} />
         ) : items.length === 0 ? (
           <EmptyState>
-            {list.loading ? 'Memuat…' : list.isFiltered ? 'Tidak ada proposal yang cocok.' : 'Belum ada proposal.'}
+            {list.loading ? 'Loading…' : list.isFiltered ? 'No proposals match.' : 'No proposals yet.'}
           </EmptyState>
         ) : (
           <ul className="cc-list">

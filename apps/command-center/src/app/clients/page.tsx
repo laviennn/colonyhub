@@ -13,7 +13,7 @@ import { BusinessScreen } from '@/components/business/shared';
 import { businessPage } from '@/lib/business-page';
 import { recentMonths } from '@/lib/periods';
 
-export const metadata: Metadata = { title: 'Prospek & Klien | colonyhub' };
+export const metadata: Metadata = { title: 'Leads & Clients | colonyhub' };
 
 type Props = { searchParams: Promise<{ bagian?: string | string[]; prospek?: string | string[] }> };
 type TabProps = { access: ClientAccess; leadId?: string };

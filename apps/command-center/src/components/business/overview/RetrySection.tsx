@@ -11,14 +11,14 @@ export function RetrySection({ title }: { title: string }) {
     <section className="cc-card cc-stack" aria-label={title}>
       <h2 className="cc-card-title">{title}</h2>
       <div role="alert" className="cc-alert cc-alert--error cc-refusal">
-        <p>Bagian ini tidak bisa dimuat.</p>
+        <p>This section could not be loaded.</p>
         <button
           type="button"
           className="cc-btn cc-btn--ghost cc-btn--sm"
           aria-disabled={isLoading}
           onClick={() => (isLoading ? undefined : startLoading(() => router.refresh()))}
         >
-          {isLoading ? 'Memuat…' : 'Coba lagi'}
+          {isLoading ? 'Loading…' : 'Try again'}
           <span className="cc-sr"> {title}</span>
         </button>
       </div>

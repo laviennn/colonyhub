@@ -26,14 +26,14 @@ export function BusinessScreen({ children }: { children: ReactNode }) {
 
   return (
     <NoticeContext value={notify}>
-      <div lang="id" className="cc-biz">
+      <div className="cc-biz">
         {children}
         <div role="status" className="cc-notice">
           {notice ? (
             <div className="cc-alert cc-alert--ok cc-notice-card">
               <span>{notice.text}</span>
               <button type="button" className="cc-notice-close" onClick={() => setNotice(null)}>
-                Tutup<span className="cc-sr"> pesan</span>
+                Close<span className="cc-sr"> message</span>
               </button>
             </div>
           ) : null}

@@ -24,12 +24,11 @@ export function LineRows({
   return (
     <div ref={list} className="cc-stack">
       <p className="cc-ss-muted">
-        Jasa dihitung sebagai pemasukan colonyhub. Budget klien (titipan) adalah uang yang diteruskan, misalnya untuk
-        iklan, dan tidak pernah dihitung sebagai pemasukan.
+        Services count as colonyhub income. Client funds (pass-through) are money that is passed on, for example for ads, and never count as income.
       </p>
       {issues.lines ? <p className="cc-ss-error">{issues.lines}</p> : null}
       {rows.map((row, index) => {
-        const name = `Baris ${index + 1}`;
+        const name = `Line ${index + 1}`;
         const at = (field: keyof LineRow) => ({ path: `lines.${index}.${field}`, error: issues[`lines.${index}.${field}`] });
         const set = (change: Partial<LineRow>) => onChange(changeLine(value, row.id, change));
         const amount = (field: 'unitPrice' | 'discount', label: string) => (
@@ -55,7 +54,7 @@ export function LineRows({
           <fieldset key={row.id} data-row={row.id} className="cc-row-card">
             <legend>{name}</legend>
             <div className="cc-row-fields cc-fin-line">
-              <RowField label="Uraian" {...at('description')}>
+              <RowField label="Description" {...at('description')}>
                 {(control) => (
                   <input
                     {...control}
@@ -67,7 +66,7 @@ export function LineRows({
                   />
                 )}
               </RowField>
-              <RowField label="Jenis" {...at('kind')}>
+              <RowField label="Type" {...at('kind')}>
                 {(control) => (
                   <select
                     {...control}
@@ -86,7 +85,7 @@ export function LineRows({
               <RowField label="Unit" {...at('unit')}>
                 {(control) => (
                   <select {...control} className="cc-select" value={row.unit} onChange={(event) => set({ unit: event.target.value })}>
-                    <option value="">{row.kind === 'jasa' ? 'Pilih unit' : 'Tanpa unit'}</option>
+                    <option value="">{row.kind === 'jasa' ? 'Choose a unit' : 'No unit'}</option>
                     {optionsOf(UNIT_LABELS).map(([unit, text]) => (
                       <option key={unit} value={unit}>
                         {text}
@@ -95,7 +94,7 @@ export function LineRows({
                   </select>
                 )}
               </RowField>
-              <RowField label="Jumlah" {...at('quantity')}>
+              <RowField label="Quantity" {...at('quantity')}>
                 {(control) => (
                   <input
                     {...control}
@@ -108,8 +107,8 @@ export function LineRows({
                   />
                 )}
               </RowField>
-              {amount('unitPrice', 'Harga satuan')}
-              {amount('discount', 'Potongan')}
+              {amount('unitPrice', 'Unit price')}
+              {amount('discount', 'Discount')}
             </div>
             {rows.length > 1 ? (
               <button
@@ -120,7 +119,7 @@ export function LineRows({
                   onChange(value.filter((_, other) => other !== index));
                 }}
               >
-                Hapus<span className="cc-sr"> {name}</span>
+                Delete<span className="cc-sr"> {name}</span>
               </button>
             ) : null}
           </fieldset>
@@ -137,17 +136,17 @@ export function LineRows({
             onChange([...value, JSON.stringify({ ...EMPTY_LINE, id, unit: rows.at(-1)?.unit ?? '' })]);
           }}
         >
-          + Tambah baris
+          + Add line
         </button>
       ) : null}
       <p role="status" className="cc-fin-total">
         {totals ? (
           <>
             Total <strong>{formatRupiah(totals.total)}</strong>
-            {totals.passthrough > 0 ? `, termasuk budget klien ${formatRupiah(totals.passthrough)}` : ''}
+            {totals.passthrough > 0 ? `, including client funds ${formatRupiah(totals.passthrough)}` : ''}
           </>
         ) : (
-          'Total belum bisa dihitung. Periksa jumlah, harga, dan potongan.'
+          'The total cannot be worked out yet. Check the quantity, price and discount.'
         )}
       </p>
     </div>

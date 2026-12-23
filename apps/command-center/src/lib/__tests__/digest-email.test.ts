@@ -6,7 +6,7 @@ import { getAdminUrl, getMailer } from '../mailer';
 const item = (more: Partial<AttentionItem> = {}): AttentionItem => ({
   kind: 'follow_up',
   state: 'hari_ini',
-  title: 'Tindak lanjut',
+  title: 'Follow-up',
   clientName: 'CV Contoh Dua',
   dueOn: '2027-01-06',
   href: '/clients',
@@ -20,12 +20,12 @@ describe('renderDigest', () => {
     const { subject, text, html } = render([
       item({ state: 'terlambat', dueOn: '2027-01-04', title: 'Invoice INV-2027-0001', clientName: 'PT Contoh Satu' }),
       item(),
-      item({ state: 'mendatang', dueOn: '2027-01-09', title: 'Domain contoh.id habis', clientName: null }),
+      item({ state: 'mendatang', dueOn: '2027-01-09', title: 'Domain contoh.id expires', clientName: null }),
     ]);
-    expect(subject).toBe('3 hal perlu ditangani, 6 Januari');
-    expect(text).toContain('Terlambat\n- Terlambat 2 hari: Invoice INV-2027-0001 · PT Contoh Satu');
-    expect(text).toContain('- Hari ini: Tindak lanjut · CV Contoh Dua');
-    expect(text).toContain('- 3 hari lagi: Domain contoh.id habis');
+    expect(subject).toBe('3 things to handle, 6 January');
+    expect(text).toContain("Overdue\n- 2 days overdue: Invoice INV-2027-0001 · PT Contoh Satu");
+    expect(text).toContain('- Today: Follow-up · CV Contoh Dua');
+    expect(text).toContain('- In 3 days: Domain contoh.id expires');
     expect(html.match(/href=/g)).toHaveLength(1);
     expect(text.match(/https:/g)).toHaveLength(1);
   });
@@ -33,7 +33,7 @@ describe('renderDigest', () => {
   it('escapes names, and leaves out amounts, numbers and addresses', () => {
     const { html, text } = render([
       item({ clientName: '<img src=x onerror="a()"> & Co' }),
-      item({ title: 'Deliverable Rp 7.654.321', clientName: 'Budi 0812-3456-7890 budi@contoh.test' }),
+      item({ title: 'Deliverables Rp 7.654.321', clientName: 'Budi 0812-3456-7890 budi@contoh.test' }),
     ]);
     expect(html).toContain('&lt;img src=x onerror=&quot;a()&quot;&gt; &amp; Co');
     expect(html).not.toContain('<img');
@@ -41,7 +41,7 @@ describe('renderDigest', () => {
   });
 
   it('stops after 40 lines and says how many are left', () => {
-    expect(render(Array(45).fill(item())).text).toContain('Dan 5 lagi di Command Center.');
+    expect(render(Array(45).fill(item())).text).toContain('And 5 more in the Command Center.');
   });
 });
 

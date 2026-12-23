@@ -30,7 +30,7 @@ export async function removeContentItems(tx: BusinessTx, clientId: string): Prom
 export async function clearCampaigns(tx: BusinessTx, clientId: string): Promise<string[]> {
   const cleared = await tx
     .update(kolCampaigns)
-    .set({ name: 'Kampanye terhapus', brief: '', revision: sql`${kolCampaigns.revision} + 1`, updatedAt: new Date() })
+    .set({ name: 'Deleted campaign', brief: '', revision: sql`${kolCampaigns.revision} + 1`, updatedAt: new Date() })
     .where(eq(kolCampaigns.clientId, clientId))
     .returning({ id: kolCampaigns.id });
   // A post names the brand.

@@ -35,15 +35,14 @@ export function RenewalList({
             {access.create ? <AddButton onClick={() => open({ panel: 'add' })} /> : null}
           </div>
           {contracts.length > 0 ? (
-            <section className="cc-stack" aria-label="Kontrak retainer">
-              <h2 className="cc-card-title">Kontrak retainer ({contracts.length})</h2>
+            <section className="cc-stack" aria-label="Retainer contracts">
+              <h2 className="cc-card-title">Retainer contracts ({contracts.length})</h2>
               <ContractRows items={contracts} today={today} showOwner />
             </section>
           ) : null}
           {items.length === 0 ? (
             <EmptyState>
-              Belum ada perpanjangan. Catat domain, hosting, lisensi, dan kontrak di sini supaya tidak ada yang lewat
-              tanggal.
+              No renewals yet. Record domains, hosting, licences and contracts here so that no date is missed.
             </EmptyState>
           ) : (
             groupRenewals(items, today).map(({ title, items: group }) => (
@@ -55,7 +54,7 @@ export function RenewalList({
               </section>
             ))
           )}
-          {limitReached ? <p className="cc-ss-muted">Hanya {items.length} perpanjangan pertama yang dimuat.</p> : null}
+          {limitReached ? <p className="cc-ss-muted">Only the first {items.length} renewals are loaded.</p> : null}
         </>
       )}
     </RenewalPanels>
@@ -82,12 +81,12 @@ export function RenewalSection({
         <section className="cc-card cc-stack" aria-labelledby="client-renewals">
           <div className="cc-section-head">
             <h2 id="client-renewals" className="cc-card-title">
-              Perpanjangan
+              Renewals
             </h2>
             {access.create ? <AddButton onClick={() => open({ panel: 'add' })} /> : null}
           </div>
           {items.length === 0 && contracts.length === 0 ? (
-            <EmptyState>Belum ada domain, hosting, atau kontrak yang dicatat.</EmptyState>
+            <EmptyState>No domains, hosting or contracts recorded yet.</EmptyState>
           ) : null}
           {items.length > 0 ? <RenewalRows items={items} today={today} access={access} onOpen={open} /> : null}
           {contracts.length > 0 ? <ContractRows items={contracts} today={today} /> : null}
@@ -100,7 +99,7 @@ export function RenewalSection({
 function AddButton({ onClick }: { onClick: () => void }) {
   return (
     <button type="button" className="cc-btn cc-btn--ghost" data-add-renewal onClick={onClick}>
-      + Tambah perpanjangan
+      + Add renewal
     </button>
   );
 }
@@ -142,7 +141,7 @@ function RenewalPanels({
       <SidePanel
         open={opened?.panel === 'add' || opened?.panel === 'edit'}
         onClose={close}
-        title={renewal ? 'Ubah perpanjangan' : 'Tambah perpanjangan'}
+        title={renewal ? 'Edit renewal' : 'Add renewal'}
       >
         {opened ? (
           <RenewalForm
@@ -151,18 +150,18 @@ function RenewalPanels({
             clientId={clientId}
             clientOptions={clientOptions}
             onCancel={close}
-            onSaved={finish('Perpanjangan tersimpan.')}
+            onSaved={finish('Renewal saved.')}
           />
         ) : null}
       </SidePanel>
-      <SidePanel open={opened?.panel === 'extend'} onClose={close} title="Sudah diperpanjang" variant="dialog">
+      <SidePanel open={opened?.panel === 'extend'} onClose={close} title="Renewed" variant="dialog">
         {renewal ? (
           <ExtendForm
             key={renewal.id}
             renewal={renewal}
             onCancel={close}
             onSaved={(extended) =>
-              finish(`${extended.name} sekarang berlaku sampai ${formatDate(extended.expiresOn)}.`)(extended)
+              finish(`${extended.name} is now valid until ${formatDate(extended.expiresOn)}.`)(extended)
             }
           />
         ) : null}
@@ -198,10 +197,10 @@ function RenewalRows({
             <p className="cc-list-meta">
               <Expiry renewal={renewal} today={today} />
               <span>
-                {renewal.cost === null ? 'Dibayar' : `${formatRupiah(renewal.cost)}, dibayar`}{' '}
+                {renewal.cost === null ? 'Paid' : `${formatRupiah(renewal.cost)}, paid`}{' '}
                 {renewal.payer}
               </span>
-              {renewal.autoRenew ? <span>Diperpanjang otomatis</span> : null}
+              {renewal.autoRenew ? <span>Renews automatically</span> : null}
             </p>
           </div>
           {access.edit ? (
@@ -212,11 +211,11 @@ function RenewalRows({
                   className="cc-btn cc-btn--ghost"
                   onClick={() => onOpen({ panel: 'extend', renewal })}
                 >
-                  Sudah diperpanjang<span className="cc-sr"> {renewal.name}</span>
+                  Renewed<span className="cc-sr"> {renewal.name}</span>
                 </button>
               ) : null}
               <button type="button" className="cc-btn cc-btn--ghost" onClick={() => onOpen({ panel: 'edit', renewal })}>
-                Ubah<span className="cc-sr"> {renewal.name}</span>
+                Edit<span className="cc-sr"> {renewal.name}</span>
               </button>
             </div>
           ) : null}
@@ -237,10 +236,10 @@ function ContractRows({ items, today, showOwner = false }: { items: ContractItem
             <div className="cc-list-main">
               <p className="cc-list-title">{name}</p>
               <p className="cc-anywhere">
-                Kontrak retainer
+                Retainer contracts
                 {showOwner ? (
                   <>
-                    {' untuk '}
+                    {' for '}
                     <Link href={`/clients/${clientId}`} className="cc-text-link">
                       {clientName}
                     </Link>
@@ -249,9 +248,9 @@ function ContractRows({ items, today, showOwner = false }: { items: ContractItem
               </p>
               <p className="cc-list-meta">
                 <span className={`cc-due cc-due--${state}`}>
-                  {state === 'late' ? `${text}, berakhir ${formatDate(expiresOn)}` : `Berakhir ${text}`}
+                  {state === 'late' ? `${text}, expired ${formatDate(expiresOn)}` : `Expires ${text}`}
                 </span>
-                <span>Tanggalnya diubah di Finance</span>
+                <span>The date is changed in Finance</span>
               </p>
             </div>
           </li>
@@ -265,7 +264,7 @@ function Owner({ renewal }: { renewal: RenewalItem }) {
   if (renewal.clientId === null) return <span className="cc-badge cc-own">colonyhub</span>;
   return (
     <>
-      {' untuk '}
+      {' for '}
       <Link href={`/clients/${renewal.clientId}`} className="cc-text-link">
         {renewal.clientName}
       </Link>
@@ -274,11 +273,11 @@ function Owner({ renewal }: { renewal: RenewalItem }) {
 }
 
 function Expiry({ renewal, today }: { renewal: RenewalItem; today: string }) {
-  if (renewal.status === 'dihentikan') return <span>Dihentikan, berlaku sampai {formatDate(renewal.expiresOn)}</span>;
+  if (renewal.status === 'dihentikan') return <span>Stopped, valid until {formatDate(renewal.expiresOn)}</span>;
   const { state, text } = dueState(renewal.expiresOn, today);
   return (
     <span className={`cc-due cc-due--${state}`}>
-      {state === 'late' ? `${text}, berakhir ${formatDate(renewal.expiresOn)}` : `Berakhir ${text}`}
+      {state === 'late' ? `${text}, expired ${formatDate(renewal.expiresOn)}` : `Expires ${text}`}
     </span>
   );
 }

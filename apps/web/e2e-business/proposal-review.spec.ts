@@ -360,7 +360,7 @@ test.describe('Answering', () => {
 
     await inCommandCenter(browser, async (admin) => {
       await open(admin, `/proposals/${proposal.id}`);
-      await expect(admin.locator('.cc-client-head .cc-badge')).toHaveText('Disetujui');
+      await expect(admin.locator('.cc-client-head .cc-badge')).toHaveText('Approved');
     });
     expect((await data.lead(lead.id))!.stage).toBe('menang');
     expect((await data.client(lead.clientId))!.client.stage).toBe('klien');
@@ -383,9 +383,9 @@ test.describe('Answering', () => {
     await expect(answer).toContainText('Diminta oleh <b>Budi</b>');
     await inCommandCenter(browser, async (admin) => {
       await open(admin, `/proposals/${proposal.id}`);
-      const shown = admin.getByRole('region', { name: 'Tautan dan jawaban klien' });
+      const shown = admin.getByRole('region', { name: 'Link and client answer' });
       await expect(shown).toContainText('<script>alert(1)</script> Tolong');
-      await expect(shown).toContainText('Minta revisi oleh <b>Budi</b>');
+      await expect(shown).toContainText('Changes requested by <b>Budi</b>');
     });
   });
 

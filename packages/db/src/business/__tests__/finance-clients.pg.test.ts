@@ -96,11 +96,11 @@ describe.skipIf(!databaseUrl)('clients with invoices', () => {
     await done(anonymize(client.id));
     const db = getPostgresDb();
     const after = await getInvoice(issued.id);
-    expect(after).toEqual({ ...before, clientName: 'Klien terhapus' });
+    expect(after).toEqual({ ...before, clientName: 'Deleted client' });
     expect(await db.select().from(payments).where(eq(payments.id, payment.id))).toMatchObject([{ reference: 'TRX 1' }]);
     expect(await db.select().from(storedFiles)).toMatchObject([{ ownerId: expense.id }]);
     expect(await db.select().from(invoices).where(eq(invoices.id, unsent.id))).toMatchObject([{ status: 'batal', number: null }]);
     expect(await db.select().from(projectMilestones)).toMatchObject([{ invoiceId: null }]);
-    expect(await db.select().from(retainers)).toMatchObject([{ id: waiting.id, name: 'Retainer terhapus', status: 'selesai' }]);
+    expect(await db.select().from(retainers)).toMatchObject([{ id: waiting.id, name: 'Deleted retainer', status: 'selesai' }]);
   });
 });

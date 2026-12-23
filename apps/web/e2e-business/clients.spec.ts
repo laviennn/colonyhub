@@ -18,16 +18,16 @@ import {
 import { SERVER_ENV } from './settings';
 
 const LEADS = '/api/business/leads';
-const addLeadButton = (page: Page) => page.getByRole('button', { name: '+ Catat prospek' });
-const saveLeadButton = (panel: Locator) => panel.getByRole('button', { name: 'Simpan prospek' });
+const addLeadButton = (page: Page) => page.getByRole('button', { name: '+ Add lead' });
+const saveLeadButton = (panel: Locator) => panel.getByRole('button', { name: 'Save lead' });
 const cardOf = (page: Page, name: string) => page.locator('.cc-lead-card').filter({ hasText: name });
 
 async function fillQuickLead(panel: Locator, { name, need = 'Website perusahaan' }: { name: string; need?: string }) {
-  await panel.getByLabel('Nama', { exact: true }).fill(name);
-  await panel.getByLabel('WhatsApp atau email').fill(uniqueWhatsapp());
+  await panel.getByLabel('Name', { exact: true }).fill(name);
+  await panel.getByLabel('WhatsApp or email').fill(uniqueWhatsapp());
   await panel.getByRole('radio', { name: 'Instagram' }).check();
   await panel.getByRole('checkbox', { name: 'Build' }).check();
-  await panel.getByLabel('Kebutuhan singkat').fill(need);
+  await panel.getByLabel('What they need, in short').fill(need);
 }
 
 /** The addresses of the changes the page sends from now on. */
@@ -46,44 +46,45 @@ test.describe('Leads', () => {
     await open(page, '/clients');
     await expectNoSidewaysScroll(page);
 
-    const form = await openPanel(page, addLeadButton(page), 'Catat prospek');
+    const form = await openPanel(page, addLeadButton(page), 'Add lead');
     await fillQuickLead(form, { name, need: 'Website dan SEO' });
     await expectNoSidewaysScroll(page);
     await saveLeadButton(form).click();
-    await expect(noticeOf(page)).toContainText(`Prospek ${name} tersimpan.`);
+    await expect(noticeOf(page)).toContainText(`Lead ${name} saved.`);
     await expectPanelClosed(page);
-    const stages = page.getByRole('group', { name: 'Tahap prospek' });
+    const stages = page.getByRole('group', { name: 'Lead stages' });
     const card = cardOf(page, name);
-    await stages.getByRole('button', { name: /^Baru \(/ }).click();
+    await stages.getByRole('button', { name: /^New \(/ }).click();
     await expect(card).toContainText('Website dan SEO');
     await expect(card).toContainText('Instagram · Build');
-    await expect(card).toContainText('besok');
+    await expect(card).toContainText('tomorrow');
 
-    const openMove = () => openPanel(page, card.getByRole('button', { name: 'Pindahkan' }), `Pindahkan ${name}`);
-    for (const stage of ['Dihubungi', 'Konsultasi', 'Proposal']) {
+    const openMove = () => openPanel(page, card.getByRole('button', { name: 'Move' }), `Move ${name}`);
+    const STAGE_KEYS = { Contacted: 'dihubungi', Consultation: 'konsultasi', Proposal: 'proposal' } as const;
+    for (const stage of ['Contacted', 'Consultation', 'Proposal'] as const) {
       const dialog = await openMove();
       // The next stage is already chosen, so the usual step takes one tap.
       await expect(dialog.getByRole('radio', { name: stage })).toBeChecked();
-      await dialog.getByRole('button', { name: 'Pindahkan' }).click();
-      await expect(noticeOf(page)).toContainText(`${name} dipindahkan ke ${stage}.`);
+      await dialog.getByRole('button', { name: 'Move' }).click();
+      await expect(noticeOf(page)).toContainText(`${name} moved to ${stage}.`);
       await expectPanelClosed(page);
       await stages.getByRole('button', { name: new RegExp(`^${stage} \\(`) }).click();
       await expect(card).toBeVisible();
-      await expect(page.locator(`[data-stage="${stage.toLowerCase()}"]`)).toContainText(name);
+      await expect(page.locator(`[data-stage="${STAGE_KEYS[stage]}"]`)).toContainText(name);
     }
 
     const dialog = await openMove();
-    await dialog.getByRole('radio', { name: 'Kalah' }).check();
-    await dialog.getByRole('button', { name: 'Pindahkan' }).click();
-    const reason = dialog.getByLabel('Alasan kalah');
-    await expect(dialog).toContainText('Wajib diisi.');
+    await dialog.getByRole('radio', { name: 'Lost' }).check();
+    await dialog.getByRole('button', { name: 'Move' }).click();
+    const reason = dialog.getByLabel('Reason lost');
+    await expect(dialog).toContainText('Required.');
     await expect(reason).toBeFocused();
     await reason.fill('Anggaran belum cocok');
-    await dialog.getByRole('button', { name: 'Pindahkan' }).click();
+    await dialog.getByRole('button', { name: 'Move' }).click();
     await expectPanelClosed(page);
-    await stages.getByRole('button', { name: /^Kalah \(/ }).click();
+    await stages.getByRole('button', { name: /^Lost \(/ }).click();
     await expect(card).toBeVisible();
-    await expect(card).toContainText('Alasan: Anggaran belum cocok');
+    await expect(card).toContainText('Reason: Anggaran belum cocok');
     await expectNoSidewaysScroll(page);
 
     const [stored, ...others] = await data.leadsNamed(name);
@@ -94,7 +95,7 @@ test.describe('Leads', () => {
   test('a client name with HTML in it is shown as text', async ({ page, data }) => {
     const name = `<img src=x onerror=alert(1)> ${uniqueName('Contoh')}`;
     await open(page, '/clients');
-    const form = await openPanel(page, addLeadButton(page), 'Catat prospek');
+    const form = await openPanel(page, addLeadButton(page), 'Add lead');
     await fillQuickLead(form, { name });
     await saveLeadButton(form).click();
     await expect(noticeOf(page)).toContainText(name);
@@ -102,7 +103,7 @@ test.describe('Leads', () => {
     await expect(cardOf(page, name).getByRole('heading')).toHaveText(name);
 
     const panel = await openPanel(page, page.getByRole('button', { name, exact: true }), name);
-    await panel.getByRole('link', { name: 'Buka data klien' }).click();
+    await panel.getByRole('link', { name: 'Open client record' }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
     await expect(page.locator('img[src="x"]')).toHaveCount(0);
     expect(await data.leadsNamed(name)).toHaveLength(1);
@@ -117,10 +118,10 @@ test.describe('Leads', () => {
       await route.continue();
     });
     const sent = watchChanges(page);
-    const form = await openPanel(page, addLeadButton(page), 'Catat prospek');
+    const form = await openPanel(page, addLeadButton(page), 'Add lead');
     await fillQuickLead(form, { name });
     await saveLeadButton(form).dblclick();
-    await expect(noticeOf(page)).toContainText(`Prospek ${name} tersimpan.`);
+    await expect(noticeOf(page)).toContainText(`Lead ${name} saved.`);
     await expectPanelClosed(page);
     await expect(cardOf(page, name)).toHaveCount(1);
     expect(sent).toHaveLength(1);
@@ -132,19 +133,19 @@ test.describe('Leads', () => {
     await open(page, '/clients');
     await loseNextAnswer(page, `**${LEADS}`);
     const sent = watchChanges(page);
-    const form = await openPanel(page, addLeadButton(page), 'Catat prospek');
+    const form = await openPanel(page, addLeadButton(page), 'Add lead');
     await fillQuickLead(form, { name, need: 'Isian pertama' });
     await saveLeadButton(form).click();
-    await expect(form.getByRole('alert')).toContainText('belum tentu tersimpan');
+    await expect(form.getByRole('alert')).toContainText('it may not be saved');
 
-    await form.getByLabel('Kebutuhan singkat').fill('Isian kedua');
+    await form.getByLabel('What they need, in short').fill('Isian kedua');
     await saveLeadButton(form).click();
-    await expect(form.getByRole('alert')).toContainText('Isian pertama sudah tersimpan');
-    await expect(form.getByLabel('Kebutuhan singkat')).toHaveValue('Isian kedua');
+    await expect(form.getByRole('alert')).toContainText('Your first input is already saved');
+    await expect(form.getByLabel('What they need, in short')).toHaveValue('Isian kedua');
     expect(sent).toHaveLength(2);
     expect((await data.leadsNamed(name)).map(({ title }) => title)).toEqual(['Isian pertama']);
 
-    await form.getByRole('button', { name: 'Muat ulang halaman' }).click();
+    await form.getByRole('button', { name: 'Reload page' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(cardOf(page, name)).toContainText('Isian pertama');
   });
@@ -153,22 +154,22 @@ test.describe('Leads', () => {
     const lead = await data.addLead();
     await open(page, '/clients');
     const panel = await openPanel(page, page.getByRole('button', { name: lead.clientName, exact: true }), lead.clientName);
-    await panel.getByRole('button', { name: 'Ubah' }).click();
-    const need = panel.getByLabel('Kebutuhan', { exact: true });
+    await panel.getByRole('button', { name: 'Edit' }).click();
+    const need = panel.getByLabel('Need', { exact: true });
     await need.fill('Isian saya');
-    await data.changeLead(lead.id, { title: 'Isian rekan', nextAction: 'Kirim contoh' });
+    await data.changeLead(lead.id, { title: 'Isian rekan', nextAction: 'Send contoh' });
 
-    await panel.getByRole('button', { name: 'Simpan perubahan' }).click();
+    await panel.getByRole('button', { name: 'Save changes' }).click();
     const conflict = panel.getByRole('alert');
-    await expect(conflict).toContainText('baru saja diubah orang lain');
+    await expect(conflict).toContainText('Someone else has just changed this record');
     await expect(conflict).toContainText('Isian rekan');
     await expect(need).toHaveValue('Isian saya');
-    await expect(panel.getByLabel(/^Tindak lanjut/)).toHaveValue('Kirim contoh');
+    await expect(panel.getByLabel(/^Follow-up(?! date)/)).toHaveValue('Send contoh');
     expect((await data.lead(lead.id))!.title).toBe('Isian rekan');
 
-    await panel.getByRole('button', { name: 'Simpan perubahan' }).click();
-    await expect(panel.getByRole('status').filter({ hasText: 'Perubahan tersimpan.' })).toBeVisible();
-    expect(await data.lead(lead.id)).toMatchObject({ title: 'Isian saya', nextAction: 'Kirim contoh' });
+    await panel.getByRole('button', { name: 'Save changes' }).click();
+    await expect(panel.getByRole('status').filter({ hasText: 'Changes saved.' })).toBeVisible();
+    expect(await data.lead(lead.id)).toMatchObject({ title: 'Isian saya', nextAction: 'Send contoh' });
   });
 });
 
@@ -178,8 +179,8 @@ test.describe('The side panel and the keyboard', () => {
     const opener = addLeadButton(page);
     await opener.focus();
     await page.keyboard.press('Enter');
-    const panel = page.getByRole('dialog', { name: 'Catat prospek' });
-    const name = panel.getByLabel('Nama', { exact: true });
+    const panel = page.getByRole('dialog', { name: 'Add lead' });
+    const name = panel.getByLabel('Name', { exact: true });
     await expect(name).toBeFocused();
     await expect(page.locator('.cc-shell')).toHaveAttribute('inert');
     const places: string[] = [];
@@ -206,14 +207,14 @@ test.describe('The side panel and the keyboard', () => {
   test('Escape asks before it drops what was typed', async ({ page }) => {
     await open(page, '/clients');
     const opener = addLeadButton(page);
-    const panel = await openPanel(page, opener, 'Catat prospek');
-    const contact = panel.getByLabel('WhatsApp atau email');
+    const panel = await openPanel(page, opener, 'Add lead');
+    const contact = panel.getByLabel('WhatsApp or email');
     await contact.fill('0812');
     await expect(contact).toBeFocused();
 
     await page.keyboard.press('Escape');
-    const question = panel.getByRole('alertdialog', { name: 'Isian belum disimpan' });
-    const goOn = question.getByRole('button', { name: 'Lanjut mengisi' });
+    const question = panel.getByRole('alertdialog', { name: 'Input not saved' });
+    const goOn = question.getByRole('button', { name: 'Keep editing' });
     await expect(goOn).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(question).toHaveCount(0);
@@ -221,7 +222,7 @@ test.describe('The side panel and the keyboard', () => {
     await expect(contact).toHaveValue('0812');
 
     await page.keyboard.press('Escape');
-    await question.getByRole('button', { name: 'Buang isian' }).click();
+    await question.getByRole('button', { name: 'Discard input' }).click();
     await expectPanelClosed(page);
     await expect(opener).toBeFocused();
   });
@@ -234,22 +235,22 @@ test.describe('Clients', () => {
     await open(page, `/clients/${lead.clientId}`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(lead.clientName);
 
-    const dialog = await openPanel(page, page.getByRole('button', { name: 'Hapus data pribadi' }), 'Hapus data pribadi');
+    const dialog = await openPanel(page, page.getByRole('button', { name: 'Delete personal data' }), 'Delete personal data');
     await expect(dialog).toContainText(lead.clientName);
-    const word = dialog.getByLabel('Ketik hapus untuk melanjutkan');
-    const confirm = dialog.getByRole('button', { name: 'Hapus data pribadi' });
+    const word = dialog.getByLabel('Type delete to continue');
+    const confirm = dialog.getByRole('button', { name: 'Delete personal data' });
     await confirm.click();
-    await expect(dialog).toContainText('Ketik kata hapus dulu.');
+    await expect(dialog).toContainText('Type the word delete first.');
     await expect(word).toBeFocused();
     expect((await data.client(lead.clientId))!.client.anonymizedAt).toBeNull();
 
-    await word.fill('hapus');
+    await word.fill('delete');
     await confirm.click();
-    await expect(noticeOf(page)).toContainText('Data pribadi sudah dihapus.');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Klien terhapus');
+    await expect(noticeOf(page)).toContainText('Personal data deleted.');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Deleted client');
     await expect(page.locator('main')).not.toContainText(lead.clientName);
     await expect(page.locator('main')).not.toContainText(/rahasia/i);
-    await expect(page.getByRole('button', { name: /Ubah|Tambah|Catat|Hapus/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^(Edit|\+|Log|Delete)/ })).toHaveCount(0);
     const stored = JSON.stringify(await data.client(lead.clientId));
     expect(stored).not.toContain(lead.clientName);
     expect(stored).not.toMatch(/rahasia/i);
@@ -259,34 +260,34 @@ test.describe('Clients', () => {
     const today = todayJakarta();
     const renewal = await data.addRenewal({ expiresOn: shiftDate(today, { days: -2 }) });
     await open(page, '/clients');
-    await page.getByRole('navigation', { name: 'Bagian Prospek & Klien' }).getByRole('link', { name: 'Perpanjangan' }).click();
+    await page.getByRole('navigation', { name: 'Leads & Clients sections' }).getByRole('link', { name: 'Renewals' }).click();
     const row = page.locator(`[data-renewal="${renewal.id}"]`);
-    await expect(row).toContainText('Terlambat 2 hari');
+    await expect(row).toContainText('2 days overdue');
 
     const dialog = await openPanel(
       page,
-      row.getByRole('button', { name: `Sudah diperpanjang ${renewal.name}` }),
-      'Sudah diperpanjang',
+      row.getByRole('button', { name: `Renewed ${renewal.name}` }),
+      'Renewed',
     );
-    const until = dialog.getByLabel('Berlaku sampai');
+    const until = dialog.getByLabel('Valid until');
     const nextYear = shiftDate(renewal.expiresOn, { months: 12 });
     await expect(until).toHaveValue(nextYear);
-    const save = dialog.getByRole('button', { name: 'Simpan tanggal baru' });
+    const save = dialog.getByRole('button', { name: 'Save new date' });
     await until.fill(renewal.expiresOn);
     await save.click();
-    await expect(dialog.getByRole('alert')).toContainText('harus lebih lambat dari tanggal lama');
+    await expect(dialog.getByRole('alert')).toContainText('must be later than the old date');
     await until.fill(nextYear);
     await save.click();
-    await expect(noticeOf(page)).toContainText(`${renewal.name} sekarang berlaku sampai`);
+    await expect(noticeOf(page)).toContainText(`${renewal.name} is now valid until`);
     await expectPanelClosed(page);
-    await expect(row).not.toContainText('Terlambat');
+    await expect(row).not.toContainText('Overdue');
     await expect(row).toBeFocused();
     expect((await data.renewal(renewal.id))!.expiresOn).toBe(nextYear);
   });
 });
 
 test.describe('Permissions', () => {
-  const CHANGE_BUTTONS = /Catat|Tambah|Ubah|Pindahkan|Hapus data|Sudah diperpanjang|dicabut/;
+  const CHANGE_BUTTONS = /Log activity|Record|Add|Edit|Move|Delete personal data|Renewed|[Rr]evoke/;
 
   type Records = Awaited<ReturnType<typeof addRecords>>;
   async function addRecords(data: Data) {
@@ -300,30 +301,30 @@ test.describe('Permissions', () => {
 
   /** Every screen with a text everyone may read and the buttons that change something, by their full name. */
   const screensOf = ({ clientId, clientName, renewal, contact, access }: Records) => [
-    { path: '/clients', text: clientName, buttons: ['+ Catat prospek', `Pindahkan ${clientName}`] },
-    { path: '/clients?bagian=klien', text: clientName, buttons: ['+ Catat prospek', '+ Tambah klien'] },
+    { path: '/clients', text: clientName, buttons: ['+ Add lead', `Move ${clientName}`] },
+    { path: '/clients?bagian=klien', text: clientName, buttons: ['+ Add lead', '+ Add client'] },
     {
       path: '/clients?bagian=perpanjangan',
       text: renewal.name,
-      buttons: ['+ Tambah perpanjangan', `Sudah diperpanjang ${renewal.name}`, `Ubah ${renewal.name}`],
+      buttons: ['+ Add renewal', `Renewed ${renewal.name}`, `Edit ${renewal.name}`],
     },
     {
       path: `/clients/${clientId}`,
       text: access.holderName,
       buttons: [
-        'Ubah klien',
-        '+ Tambah kontak',
-        `Ubah kontak ${contact.name}`,
-        '+ Tambah perpanjangan',
-        `Sudah diperpanjang ${renewal.name}`,
-        `Ubah ${renewal.name}`,
-        '+ Catat akses',
-        `Akses dicabut (${access.serviceName}, ${access.holderName})`,
-        'Hapus data pribadi',
+        'Edit client',
+        '+ Add contact',
+        `Edit contact ${contact.name}`,
+        '+ Add renewal',
+        `Renewed ${renewal.name}`,
+        `Edit ${renewal.name}`,
+        '+ Record access',
+        `Revoke access (${access.serviceName}, ${access.holderName})`,
+        'Delete personal data',
       ],
     },
   ];
-  const LEAD_BUTTONS = ['Catat aktivitas', 'Pindahkan', 'Ubah'];
+  const LEAD_BUTTONS = ['Log activity', 'Move', 'Edit'];
   const openLead = (page: Page, name: string) =>
     openPanel(page, page.getByRole('button', { name, exact: true }), name);
 
@@ -393,7 +394,7 @@ test.describe('Permissions', () => {
       }
       await open(page, '/clients');
       const panel = await openLead(page, records.clientName);
-      await expect(panel.getByRole('heading', { name: 'Aktivitas' })).toBeVisible();
+      await expect(panel.getByRole('heading', { name: 'Activities' })).toBeVisible();
       await expect(panel.getByRole('button', { name: CHANGE_BUTTONS })).toHaveCount(0);
     });
 
@@ -405,7 +406,7 @@ test.describe('Permissions', () => {
 
   test('view and create may add but not change; view and edit the other way round', async ({ data, as }) => {
     const lead = await data.addLead();
-    const rename = { title: 'Kebutuhan baru' };
+    const rename = { title: 'Need baru' };
     const [creator, editor] = [as('clientsCreate'), as('clientsEdit')];
     expect((await creator.create(LEADS, data.quickLead())).status).toBe(201);
     expect((await creator.change(`${LEADS}/${lead.id}`, lead.revision, rename)).status).toBe(403);
@@ -420,7 +421,7 @@ test.describe('Permissions', () => {
       await open(page, '/clients');
       await expect(addLeadButton(page)).toBeVisible();
       await expect(cardOf(page, lead.clientName)).toBeVisible();
-      await expect(page.getByRole('button', { name: /Pindahkan/ })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /Move/ })).toHaveCount(0);
     });
   });
 
@@ -429,7 +430,7 @@ test.describe('Permissions', () => {
     test('has the buttons to change and none to add', async ({ page, data }) => {
       const lead = await data.addLead();
       await open(page, '/clients');
-      await expect(cardOf(page, lead.clientName).getByRole('button', { name: 'Pindahkan' })).toBeVisible();
+      await expect(cardOf(page, lead.clientName).getByRole('button', { name: 'Move' })).toBeVisible();
       await expect(addLeadButton(page)).toHaveCount(0);
     });
   });
@@ -440,7 +441,7 @@ test.describe('Permissions', () => {
       const lead = await data.addLead();
       for (const path of ['/clients', `/clients/${lead.clientId}`]) {
         await open(page, path);
-        await expect(page.getByRole('heading', { name: 'Akses ditolak' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Access denied' })).toBeVisible();
         await expect(page.locator('body')).not.toContainText(lead.clientName);
       }
       await expect(page.locator('.cc-sidebar a[href="/clients"]')).toHaveCount(0);

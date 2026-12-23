@@ -1,5 +1,5 @@
 /** The tabs of /clients, by their value of `?bagian=`. */
-export const CLIENT_TABS = { prospek: 'Prospek', klien: 'Klien', perpanjangan: 'Perpanjangan' } as const;
+export const CLIENT_TABS = { prospek: 'Leads', klien: 'Clients', perpanjangan: 'Renewals' } as const;
 export type ClientTab = keyof typeof CLIENT_TABS;
 
 /** Anything unknown opens the first tab. */

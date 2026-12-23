@@ -34,7 +34,7 @@ export function ContentItemPanel({
         item={item}
         onCancel={() => setMode('read')}
         onSaved={(saved) =>
-          onDone(saved.needsResend ? 'Konten tersimpan. Isinya berubah, jadi kirim lagi ke klien.' : 'Konten tersimpan.')
+          onDone(saved.needsResend ? 'Content saved. It has changed, so send it to the client again.' : 'Content saved.')
         }
       />
     );
@@ -52,7 +52,7 @@ export function ContentItemPanel({
       url: `/api/business/content-items/${item.id}/move`,
       body: { expectedRevision: item.revision, status },
     });
-    if (answer?.ok) onDone(`Dipindahkan ke ${CONTENT_STATUS_LABELS[status]}.`);
+    if (answer?.ok) onDone(`Moved to ${CONTENT_STATUS_LABELS[status]}.`);
     else if (answer) setRefusal(answer);
   };
 
@@ -66,8 +66,7 @@ export function ContentItemPanel({
       </div>
       {item.needsResend ? (
         <p className="cc-alert cc-alert--error">
-          Klien tidak bisa menjawab konten ini: isinya berubah setelah dikirim, atau tautannya sudah tidak berlaku. Kirim
-          lagi lewat tombol Kirim untuk disetujui di kalender klien ini.
+          The client cannot answer this content: it changed after it was sent, or its link is no longer valid. Send it again with the Send for approval button in the calendar of this client.
         </p>
       ) : null}
       {refusal ? <RefusalAlert refusal={refusal} /> : null}
@@ -75,49 +74,49 @@ export function ContentItemPanel({
         {access.edit && item.status !== 'batal' ? (
           <>
             <button type="button" className="cc-btn cc-btn--navy" data-autofocus onClick={() => setMode('edit')}>
-              Ubah
+              Edit
             </button>
             {steps.map((status) => (
               <button key={status} type="button" className="cc-btn cc-btn--ghost" aria-disabled={busy} onClick={() => go(status)}>
-                {status === 'dijadwalkan' && item.status === 'tayang' ? 'Batalkan status tayang' : MOVE_LABELS[status]}
+                {status === 'dijadwalkan' && item.status === 'tayang' ? 'Undo published status' : MOVE_LABELS[status]}
               </button>
             ))}
           </>
         ) : null}
         {access.delete && canMoveContent(item.status, 'batal') ? (
           <button type="button" className="cc-btn cc-btn--danger" onClick={() => go('batal')}>
-            Batalkan konten
+            Cancel content
           </button>
         ) : null}
       </div>
       {item.clientNote ? (
         <div className="cc-answer">
-          <p className="cc-section-title">Pesan klien</p>
+          <p className="cc-section-title">Message from the client</p>
           <p className="cc-multiline">{item.clientNote}</p>
         </div>
       ) : null}
       <dl className="cc-facts">
-        <Fact term="Klien">{item.clientName}</Fact>
-        <Fact term="Kanal dan format">{placeOf(item)}</Fact>
-        <Fact term="Rencana tayang" empty="Belum dijadwalkan">
+        <Fact term="Client">{item.clientName}</Fact>
+        <Fact term="Channel and format">{placeOf(item)}</Fact>
+        <Fact term="Planned for" empty="Not scheduled">
           {item.plannedOn
-            ? `${formatDate(item.plannedOn)}${item.plannedTime ? `, ${item.plannedTime.replace(':', '.')} WIB` : ''}`
+            ? `${formatDate(item.plannedOn)}${item.plannedTime ? `, ${item.plannedTime} WIB` : ''}`
             : null}
         </Fact>
         <Fact term="Caption">{item.caption}</Fact>
-        <Fact term="Aset">{item.assetUrl ? <Outside href={item.assetUrl} /> : null}</Fact>
+        <Fact term="Asset">{item.assetUrl ? <Outside href={item.assetUrl} /> : null}</Fact>
         {item.publishedUrl ? (
-          <Fact term="Sudah tayang di">
+          <Fact term="Published at">
             <Outside href={item.publishedUrl} />
           </Fact>
         ) : null}
-        <Fact term="Proyek" empty="Tanpa proyek">
+        <Fact term="Project" empty="No project">
           {item.projectName}
         </Fact>
-        <Fact term="Penanggung jawab" empty="Belum ada">
+        <Fact term="Owner" empty="None yet">
           {item.assigneeName}
         </Fact>
-        <Fact term="Brief untuk tim">{item.brief}</Fact>
+        <Fact term="Brief for the team">{item.brief}</Fact>
       </dl>
     </div>
   );
@@ -126,7 +125,7 @@ export function ContentItemPanel({
 const Outside = ({ href }: { href: string }) => (
   <a href={href} target="_blank" rel="noreferrer" className="cc-text-link">
     {href}
-    <span className="cc-sr"> (tab baru)</span>
+    <span className="cc-sr"> (new tab)</span>
   </a>
 );
 
@@ -167,24 +166,23 @@ function MoveForm({
             },
           },
     );
-    if (answer?.ok) onDone(isCancelling ? 'Konten dibatalkan.' : `Dipindahkan ke ${CONTENT_STATUS_LABELS[to]}.`);
+    if (answer?.ok) onDone(isCancelling ? 'Content cancelled.' : `Moved to ${CONTENT_STATUS_LABELS[to]}.`);
     else if (answer) setRefusal(answer);
   };
 
   return (
-    <form className="cc-form" noValidate onSubmit={submit} aria-label={isCancelling ? 'Batalkan konten' : MOVE_LABELS[to]}>
+    <form className="cc-form" noValidate onSubmit={submit} aria-label={isCancelling ? 'Cancel content' : MOVE_LABELS[to]}>
       <p className="cc-lead-title">{item.title}</p>
-      {isCancelling ? <p>Konten ini hilang dari kalender dan tidak bisa dipakai lagi.</p> : null}
+      {isCancelling ? <p>This content disappears from the calendar and cannot be used again.</p> : null}
       {isSkipping ? (
         <p>
-          <strong>Klien belum menyetujui konten ini.</strong> Jika dilanjutkan, riwayat mencatat bahwa Anda melewati
-          persetujuan klien{item.status === 'menunggu_klien' ? ', dan klien tidak bisa menjawabnya lagi' : ''}.
+          <strong>The client has not approved this content yet.</strong> If you continue, the history records that you skipped client approval{item.status === 'menunggu_klien' ? ', and the client can no longer answer it' : ''}.
         </p>
       ) : null}
       {refusal && !issue ? <RefusalAlert refusal={refusal} /> : null}
       {to === 'tayang' ? (
         <div className="cc-field">
-          <label htmlFor={id}>Tautan konten yang tayang</label>
+          <label htmlFor={id}>Link to the published content</label>
           <input
             id={id}
             type="url"
@@ -214,10 +212,10 @@ function MoveForm({
           autoFocus={to !== 'tayang'}
           aria-disabled={busy}
         >
-          {busy ? 'Sebentar…' : isCancelling ? 'Batalkan konten' : isSkipping ? 'Lanjut tanpa persetujuan' : 'Simpan'}
+          {busy ? 'One moment…' : isCancelling ? 'Cancel content' : isSkipping ? 'Continue without approval' : 'Save'}
         </button>
         <button type="button" className="cc-btn cc-btn--ghost" aria-disabled={busy} onClick={() => (busy ? undefined : onCancel())}>
-          Kembali
+          Back
         </button>
       </div>
     </form>

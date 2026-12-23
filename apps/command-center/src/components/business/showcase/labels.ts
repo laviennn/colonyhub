@@ -2,9 +2,9 @@ import type { TestimonialStatus, WorkKind, WorkStatus } from '@colonyhub/content
 
 export const WORK_STATUS_LABELS: Record<WorkStatus, string> = {
   draft: 'Draft',
-  review: 'Izin klien',
-  published: 'Terbit',
-  archived: 'Ditarik',
+  review: 'Client permission',
+  published: 'Published',
+  archived: 'Taken off',
 };
 
 export const WORK_STATUS_BADGES: Record<WorkStatus, string> = {
@@ -15,16 +15,16 @@ export const WORK_STATUS_BADGES: Record<WorkStatus, string> = {
 };
 
 export const WORK_KIND_LABELS: Record<WorkKind, string> = {
-  client: 'Klien',
-  internal: 'Internal colonyhub',
-  concept: 'Konsep',
+  client: 'Client',
+  internal: 'colonyhub internal',
+  concept: 'Concept',
 };
 
 export const TESTIMONIAL_STATUS_LABELS: Record<TestimonialStatus, string> = {
-  diminta: 'Menunggu klien',
-  diterima: 'Siap terbit',
-  terbit: 'Terbit',
-  ditarik: 'Ditarik',
+  diminta: 'Waiting for client',
+  diterima: 'Ready to publish',
+  terbit: 'Published',
+  ditarik: 'Taken off',
 };
 
 export const TESTIMONIAL_STATUS_BADGES: Record<TestimonialStatus, string> = {

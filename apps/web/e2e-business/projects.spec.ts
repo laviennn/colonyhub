@@ -29,33 +29,33 @@ test('a proposal becomes a project, and the client asks for a revision of a resu
   await open(page, '/projects');
   const column = (name: string) => page.getByRole('region', { name: new RegExp(`^${name} \\(`) });
   await expect(column('Discover').getByRole('link', { name: title })).toBeVisible();
-  await page.getByRole('button', { name: `Pindahkan ${title}, sekarang di Discover` }).focus();
+  await page.getByRole('button', { name: `Move ${title}, now in Discover` }).focus();
   await page.keyboard.press('Enter');
-  const move = page.getByRole('dialog', { name: `Pindahkan ${title}` });
+  const move = page.getByRole('dialog', { name: `Move ${title}` });
   await expect(move.getByRole('button', { name: 'Define', exact: true })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(column('Define').getByRole('link', { name: title })).toBeVisible();
-  await expect(noticeOf(page)).toContainText(`${title} dipindahkan ke Define.`);
-  await expect(page.getByRole('button', { name: `Pindahkan ${title}, sekarang di Define` })).toBeFocused();
+  await expect(noticeOf(page)).toContainText(`${title} moved to Define.`);
+  await expect(page.getByRole('button', { name: `Move ${title}, now in Define` })).toBeFocused();
   const [project] = await data.projectsNamed(title);
   expect(project).toMatchObject({ stage: 'define' });
 
   // A result needs its link before the client can be asked.
   await column('Define').getByRole('link', { name: title }).click();
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Minta persetujuan/ })).toHaveCount(0);
-  const edit = await openPanel(page, page.getByRole('button', { name: 'Ubah Desain halaman utama' }), 'Ubah deliverable');
+  await expect(page.getByRole('button', { name: /^Ask for approval/ })).toHaveCount(0);
+  const edit = await openPanel(page, page.getByRole('button', { name: 'Edit Desain halaman utama' }), 'Edit deliverable');
   await edit.getByLabel('Status').selectOption('dikerjakan');
-  await edit.getByLabel(/^Tautan hasil/).fill('https://contoh.test/hasil');
-  await edit.getByRole('button', { name: 'Simpan deliverable' }).click();
+  await edit.getByLabel(/^Link to result/).fill('https://contoh.test/hasil');
+  await edit.getByRole('button', { name: 'Save deliverable' }).click();
   await expectPanelClosed(page);
   const ask = await openPanel(
     page,
-    page.getByRole('button', { name: 'Minta persetujuan Desain halaman utama' }),
-    'Minta persetujuan klien',
+    page.getByRole('button', { name: 'Ask for approval Desain halaman utama' }),
+    'Ask client for approval',
   );
-  await ask.getByRole('button', { name: 'Buat tautan', exact: true }).click();
-  const link = await ask.getByLabel('Tautan untuk klien').inputValue();
+  await ask.getByRole('button', { name: 'Create link', exact: true }).click();
+  const link = await ask.getByLabel('Link for the client').inputValue();
   expect(link).toMatch(/\/review\/[\w-]{43}$/);
 
   await open(client, `${WEB_URL}/review/${link.split('/').at(-1)}`);
@@ -70,7 +70,7 @@ test('a proposal becomes a project, and the client asks for a revision of a resu
 
   await open(page, `/projects/${project!.id}`);
   await expect(page.locator('main')).toContainText('Warnanya lebih gelap');
-  await expect(page.locator('main')).toContainText('Minta revisi oleh Budi Contoh');
+  await expect(page.locator('main')).toContainText('Changes requested by Budi Contoh');
 });
 
 test('a refused move goes back, with the reason', async ({ page, data, as }) => {
@@ -79,12 +79,12 @@ test('a refused move goes back, with the reason', async ({ page, data, as }) => 
   expect((await as('superadmin').change(`/api/business/projects/${project.id}`, 1, { notes: 'Lain' })).status).toBe(200);
   const move = await openPanel(
     page,
-    page.getByRole('button', { name: `Pindahkan ${project.name}, sekarang di Discover` }),
-    `Pindahkan ${project.name}`,
+    page.getByRole('button', { name: `Move ${project.name}, now in Discover` }),
+    `Move ${project.name}`,
   );
   await move.getByRole('button', { name: 'Create', exact: true }).click();
-  await expect(page.getByRole('alert').filter({ hasText: `${project.name} kembali ke tahap semula.` })).toBeVisible();
-  await expect(page.getByRole('button', { name: `Pindahkan ${project.name}, sekarang di Discover` })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: `${project.name} went back to its previous stage.` })).toBeVisible();
+  await expect(page.getByRole('button', { name: `Move ${project.name}, now in Discover` })).toBeVisible();
   expect((await data.project(project.id))!.project.stage).toBe('discover');
 });
 
@@ -92,19 +92,19 @@ test('finishing with open work asks once more, and the project can be opened aga
   const project = await data.addProject();
   await data.addDeliverable(project.id);
   await open(page, `/projects/${project.id}`);
-  const close = await openPanel(page, page.getByRole('button', { name: 'Selesaikan', exact: true }), 'Selesaikan proyek');
-  await close.getByRole('button', { name: 'Selesaikan proyek', exact: true }).click();
-  await expect(close.getByRole('alert')).toContainText('1 deliverable dan 0 milestone');
-  await close.getByRole('button', { name: 'Tetap selesaikan proyek' }).click();
+  const close = await openPanel(page, page.getByRole('button', { name: 'Finish', exact: true }), 'Finish project');
+  await close.getByRole('button', { name: 'Finish project', exact: true }).click();
+  await expect(close.getByRole('alert')).toContainText('1 deliverable and 0 milestones');
+  await close.getByRole('button', { name: 'Finish project anyway' }).click();
   await expectPanelClosed(page);
-  await expect(page.getByRole('button', { name: /^Ubah / })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Edit / })).toHaveCount(0);
 
   await open(page, '/projects');
-  await page.getByRole('button', { name: 'Selesai', exact: true }).click();
+  await page.getByRole('button', { name: 'Finished', exact: true }).click();
   await expect(page.getByRole('link', { name: project.name })).toBeVisible();
   await open(page, `/projects/${project.id}`);
-  const again = await openPanel(page, page.getByRole('button', { name: 'Buka lagi', exact: true }), 'Buka lagi proyek');
-  await again.getByRole('button', { name: 'Buka lagi', exact: true }).click();
+  const again = await openPanel(page, page.getByRole('button', { name: 'Reopen', exact: true }), 'Reopen project');
+  await again.getByRole('button', { name: 'Reopen', exact: true }).click();
   await expectPanelClosed(page);
   expect((await data.project(project.id))!.project.status).toBe('berjalan');
 });
@@ -124,12 +124,12 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('region', { name: /^Discover \(/ })).toBeHidden();
     await expectNoSidewaysScroll(page);
     await open(page, `/projects/${project.id}`);
-    await expect(page.getByRole('button', { name: 'Siklus bulanan' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Monthly cycles' })).toBeVisible();
     await expectNoSidewaysScroll(page);
-    const edit = await openPanel(page, page.getByRole('button', { name: /^Ubah Logo/ }), 'Ubah deliverable');
-    await expect(edit.getByLabel(/^Dikerjakan oleh/)).toContainText(`${member.name} · 1 dari 1, penuh`);
+    const edit = await openPanel(page, page.getByRole('button', { name: /^Edit Logo/ }), 'Edit deliverable');
+    await expect(edit.getByLabel(/^Assigned to/)).toContainText(`${member.name} · 1 of 1, full`);
     await open(page, '/team');
-    await expect(page.getByRole('listitem').filter({ hasText: member.name })).toContainText('1 dari 1 aktif, penuh');
+    await expect(page.getByRole('listitem').filter({ hasText: member.name })).toContainText('1 of 1 active, full');
     await expectNoSidewaysScroll(page);
   });
 });

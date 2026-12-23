@@ -10,7 +10,7 @@ import { CLIENT_TABS, type ClientTab } from './tabs';
 export function ClientsHead({ canCreate }: { canCreate: boolean }) {
   return (
     <div className="cc-page-head">
-      <h1>Prospek &amp; Klien</h1>
+      <h1>Leads &amp; Clients</h1>
       {canCreate ? <QuickLeadButton /> : null}
     </div>
   );
@@ -23,9 +23,9 @@ export function QuickLeadButton() {
   return (
     <>
       <button type="button" className="cc-btn cc-btn--lime" onClick={() => setIsOpen(true)}>
-        + Catat prospek
+        + Add lead
       </button>
-      <SidePanel open={isOpen} onClose={() => setIsOpen(false)} title="Catat prospek">
+      <SidePanel open={isOpen} onClose={() => setIsOpen(false)} title="Add lead">
         <QuickLeadForm
           onCancel={() => setIsOpen(false)}
           onDone={(notice) => {
@@ -40,7 +40,7 @@ export function QuickLeadButton() {
 
 export function ClientTabs({ current }: { current: ClientTab }) {
   return (
-    <nav aria-label="Bagian Prospek & Klien" className="cc-filters">
+    <nav aria-label="Leads & Clients sections" className="cc-filters">
       {Object.entries(CLIENT_TABS).map(([tab, label]) => (
         <Link
           key={tab}

@@ -16,8 +16,8 @@ import {
 
 const ID = '7f1d3a52-0c1b-4c53-9a35-2f3f5e0f8a11';
 const item = { clientId: ID, channel: 'instagram', format: 'reels', title: 'Proses produksi' };
-const kol = { name: 'Kreator Contoh', platforms: [], niches: [] };
-const result = { metric: 'Tayangan', value: '12.400', source: 'Insight Instagram, tangkapan layar KOL', recordedOn: '2027-01-08' };
+const kol = { name: 'Creators Contoh', platforms: [], niches: [] };
+const result = { metric: 'Tayangan', value: '12.400', source: 'Instagram Insights, screenshot KOL', recordedOn: '2027-01-08' };
 
 /** The fields a schema complains about; empty when it accepts the value. */
 function refused(schema: z.ZodTypeAny, value: unknown): string[] {

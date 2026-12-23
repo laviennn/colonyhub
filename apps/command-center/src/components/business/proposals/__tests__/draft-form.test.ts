@@ -9,23 +9,23 @@ const draft: ProposalDraft = {
   model: 'seed',
   locale: 'id',
   units: ['creative', 'web-development'],
-  summary: 'Baris satu\nBaris dua',
+  summary: "Line satu\nLine dua",
   scope: [{ id: id(1), unit: 'creative', text: 'Desain' }],
   exclusions: [{ id: id(2), text: 'Foto produk' }],
   lines: [
     { id: id(3), unit: 'creative', kind: 'jasa', billing: 'sekali', description: 'Desain', amount: 10_000_000 },
-    { id: id(4), unit: null, kind: 'titipan', billing: 'sekali', description: 'Lisensi', amount: 500_000 },
-    { id: id(5), unit: null, kind: 'titipan', billing: 'bulanan', description: 'Iklan', amount: 3_000_000 },
-    { id: id(6), unit: 'creative', kind: 'jasa', billing: 'sekali', description: 'Konsultasi', amount: 0 },
+    { id: id(4), unit: null, kind: 'titipan', billing: 'sekali', description: 'Licence', amount: 500_000 },
+    { id: id(5), unit: null, kind: 'titipan', billing: 'bulanan', description: 'Ads', amount: 3_000_000 },
+    { id: id(6), unit: 'creative', kind: 'jasa', billing: 'sekali', description: 'Consultation', amount: 0 },
   ],
-  milestones: [{ id: id(7), title: 'Tayang', dueOn: '2027-03-01' }],
+  milestones: [{ id: id(7), title: 'Published', dueOn: '2027-03-01' }],
   installments: [
     { id: id(8), label: 'Awal', amount: 5_000_000, milestoneId: null, dueOn: null },
-    { id: id(9), label: 'Tayang', amount: 3_000_000, milestoneId: id(7), dueOn: null },
+    { id: id(9), label: 'Published', amount: 3_000_000, milestoneId: id(7), dueOn: null },
     { id: id(10), label: 'Akhir', amount: 1_000_000, milestoneId: null, dueOn: '2027-04-01' },
   ],
   monthly: { startsOn: null, months: 6, issueDay: 5 },
-  assumptions: 'Klien menyiapkan teks.',
+  assumptions: 'Client menyiapkan teks.',
 };
 const values = (overrides: Partial<EditorValues> = {}): EditorValues => ({
   ...valuesOf({ draft, leadId: null, validUntil: '2027-01-31' }),
@@ -88,7 +88,7 @@ it('reads a draft at any moment for the checks before sending', () => {
 it('bills an installment on approval when its milestone is removed, and says which', () => {
   const result = removeMilestone(values(), id(7));
   expect(rowsOf('milestones', result.milestones)).toEqual([]);
-  expect(result.released).toEqual(['Tayang']);
+  expect(result.released).toEqual(['Published']);
   expect(proposalInputSchema.safeParse(toInput({ ...values(), ...result }, clientId)).success).toBe(true);
   expect(rowsOf('installments', result.installments)[1]).toMatchObject({ when: '', amount: '3.000.000' });
 });

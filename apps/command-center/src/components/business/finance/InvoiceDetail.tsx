@@ -103,42 +103,40 @@ export function InvoiceDetail({
         <div className="cc-actions">
           {isIssued && invoice.remaining > 0 && access.publish ? (
             <button type="button" className="cc-btn cc-btn--lime" onClick={() => setDialog({ kind: 'pay' })}>
-              Catat pembayaran
+              Record payment
             </button>
           ) : null}
           {isDraft && !isEditable && askIssue ? (
             <button type="button" className="cc-btn cc-btn--lime" onClick={() => askIssue(revision)}>
-              Terbitkan…
+              Issue…
             </button>
           ) : null}
           {invoice.status === 'batal' && access.create ? (
             <button type="button" className="cc-btn cc-btn--navy" aria-disabled={busy} onClick={duplicate}>
-              Duplikat sebagai draft
+              Duplicate as draft
             </button>
           ) : null}
           <Link href={`/finance/invoices/${invoice.id}/print`} className="cc-btn cc-btn--ghost">
-            {isDraft ? 'Lihat contoh cetak' : 'Cetak atau PDF'}
+            {isDraft ? 'Print preview' : 'Print or PDF'}
           </Link>
         </div>
       </div>
 
       {refusal ? <RefusalAlert refusal={refusal} /> : null}
-      {isAnonymized ? <p className="cc-alert">Data pribadi klien ini sudah dihapus. Invoicenya hanya bisa dibaca.</p> : null}
+      {isAnonymized ? <p className="cc-alert">The personal data of this client has been deleted. The invoice can only be read.</p> : null}
       {isDraft && hasToCheck ? (
         <p className="cc-alert">
-          <strong>Periksa barisnya.</strong> Tidak ada proposal untuk membagi nominal milestone ini, jadi semuanya masuk
-          ke satu baris dengan unit pertama proyek.
+          <strong>Check the lines.</strong> There is no proposal to split the amount of this milestone, so all of it is on one line under the first unit of the project.
         </p>
       ) : null}
       {invoice.status === 'batal' ? (
         <p className="cc-alert">
-          Invoice ini dibatalkan{invoice.number ? ' dan nomornya tidak dipakai lagi' : ''}. Alasan: {invoice.voidReason}
+          This invoice is cancelled{invoice.number ? ' and its number is not used again' : ''}. Reason: {invoice.voidReason}
         </p>
       ) : null}
       {invoice.writtenOffAmount > 0 ? (
         <p className="cc-alert">
-          Sisa {formatRupiah(invoice.writtenOffAmount)} dihapus pada {formatDate(invoice.writtenOffOn!)} dan tidak dihitung
-          sebagai pemasukan. Alasan: {invoice.writeOffReason}
+          The remaining {formatRupiah(invoice.writtenOffAmount)} was written off on {formatDate(invoice.writtenOffOn!)} and does not count as income. Reason: {invoice.writeOffReason}
         </p>
       ) : null}
 
@@ -154,29 +152,29 @@ export function InvoiceDetail({
         <>
           <section className="cc-card cc-stack" aria-labelledby="invoice-summary">
             <h2 id="invoice-summary" className="cc-card-title">
-              Ringkasan
+              Summary
             </h2>
             <dl className="cc-facts cc-facts--wide">
-              <Fact term="Proyek" empty="Tanpa proyek">
+              <Fact term="Project" empty="No project">
                 {projectName}
               </Fact>
-              <Fact term="Terbit" empty="Belum terbit">
+              <Fact term="Issued" empty="Not issued">
                 {invoice.issueOn ? formatDate(invoice.issueOn) : null}
               </Fact>
-              <Fact term="Jatuh tempo" empty="Belum ada">
+              <Fact term="Due" empty="None yet">
                 {invoice.dueOn ? formatDate(invoice.dueOn) : null}
               </Fact>
-              {invoice.retainerPeriod ? <Fact term="Untuk bulan">{formatPeriod(invoice.retainerPeriod)}</Fact> : null}
-              <Fact term="Model" empty="Tanpa model">
+              {invoice.retainerPeriod ? <Fact term="For month">{formatPeriod(invoice.retainerPeriod)}</Fact> : null}
+              <Fact term="Model" empty="No model">
                 {modelName(invoice.model)}
               </Fact>
-              <Fact term="Bahasa">{LOCALE_LABELS[invoice.locale]}</Fact>
-              {invoice.notes ? <Fact term="Catatan">{invoice.notes}</Fact> : null}
+              <Fact term="Language">{LOCALE_LABELS[invoice.locale]}</Fact>
+              {invoice.notes ? <Fact term="Notes">{invoice.notes}</Fact> : null}
             </dl>
           </section>
           <section className="cc-card cc-stack" aria-labelledby="invoice-lines">
             <h2 id="invoice-lines" className="cc-card-title">
-              Yang ditagih
+              What is billed
             </h2>
             <ul className="cc-price-rows">
               {invoice.lines.map((line) => (
@@ -188,7 +186,7 @@ export function InvoiceDetail({
                         line.unit && UNIT_LABELS[line.unit],
                         LINE_KIND_LABELS[line.kind],
                         line.quantity > 1 && `${line.quantity} × ${formatRupiah(line.unitPrice)}`,
-                        line.discount > 0 && `potongan ${formatRupiah(line.discount)}`,
+                        line.discount > 0 && `discount ${formatRupiah(line.discount)}`,
                       ]
                         .filter(Boolean)
                         .join(', ')}
@@ -202,10 +200,10 @@ export function InvoiceDetail({
               <Sum term="Total" amount={invoice.total} />
               {isIssued ? (
                 <>
-                  <Sum term="Uang diterima" amount={invoice.cashPaid} />
-                  {invoice.withheld > 0 ? <Sum term="Pajak dipotong klien" amount={invoice.withheld} /> : null}
-                  {invoice.writtenOffAmount > 0 ? <Sum term="Sisa yang dihapus" amount={invoice.writtenOffAmount} /> : null}
-                  <Sum term="Sisa tagihan" amount={invoice.remaining} isMain />
+                  <Sum term="Money received" amount={invoice.cashPaid} />
+                  {invoice.withheld > 0 ? <Sum term="Tax withheld by client" amount={invoice.withheld} /> : null}
+                  {invoice.writtenOffAmount > 0 ? <Sum term="Written off" amount={invoice.writtenOffAmount} /> : null}
+                  <Sum term="Amount due" amount={invoice.remaining} isMain />
                 </>
               ) : null}
             </dl>
@@ -216,10 +214,10 @@ export function InvoiceDetail({
       {isDraft ? null : (
         <section className="cc-card cc-stack" aria-labelledby="invoice-payments">
           <h2 id="invoice-payments" className="cc-card-title">
-            Pembayaran
+            Payments
           </h2>
           {payments.length === 0 ? (
-            <EmptyState>Belum ada pembayaran.</EmptyState>
+            <EmptyState>No payments yet.</EmptyState>
           ) : (
             <ul className="cc-list">
               {payments.map((payment) => (
@@ -227,20 +225,20 @@ export function InvoiceDetail({
                   <div className="cc-list-main">
                     <p className="cc-list-title">
                       {formatRupiah(payment.cashAmount)}
-                      {payment.withheldAmount > 0 ? ` + pajak dipotong ${formatRupiah(payment.withheldAmount)}` : ''}
+                      {payment.withheldAmount > 0 ? ` + tax withheld ${formatRupiah(payment.withheldAmount)}` : ''}
                     </p>
                     <p className="cc-list-meta">
-                      {payment.status === 'batal' ? <span className="cc-badge cc-badge--archived">Dibatalkan</span> : null}
+                      {payment.status === 'batal' ? <span className="cc-badge cc-badge--archived">Cancelled</span> : null}
                       <span>{formatDate(payment.receivedOn)}</span>
                       <span>{METHOD_LABELS[payment.method]}</span>
                       {payment.reference ? <span className="cc-anywhere">{payment.reference}</span> : null}
                       {payment.proofFileId ? (
                         <a href={`/api/business/files/${payment.proofFileId}`} target="_blank" rel="noreferrer" className="cc-text-link">
-                          Lihat bukti<span className="cc-sr"> (tab baru)</span>
+                          View proof<span className="cc-sr"> (new tab)</span>
                         </a>
                       ) : null}
                     </p>
-                    {payment.voidReason ? <p className="cc-ss-muted">Alasan: {payment.voidReason}</p> : null}
+                    {payment.voidReason ? <p className="cc-ss-muted">Reason: {payment.voidReason}</p> : null}
                   </div>
                   {payment.status === 'sah' && access.delete ? (
                     <button
@@ -248,7 +246,7 @@ export function InvoiceDetail({
                       className="cc-btn cc-btn--ghost"
                       onClick={() => setDialog({ kind: 'void-payment', payment })}
                     >
-                      Batalkan<span className="cc-sr"> pembayaran {formatRupiah(payment.cashAmount)}</span>
+                      Cancel<span className="cc-sr"> payment {formatRupiah(payment.cashAmount)}</span>
                     </button>
                   ) : null}
                 </li>
@@ -261,25 +259,25 @@ export function InvoiceDetail({
       {access.delete && invoice.status !== 'batal' ? (
         <section className="cc-card cc-stack" aria-labelledby="invoice-more">
           <h2 id="invoice-more" className="cc-card-title">
-            Tindakan lain
+            Other actions
           </h2>
           {hasPayments ? (
-            <p className="cc-ss-muted">Invoice yang punya pembayaran baru bisa dibatalkan setelah pembayarannya dibatalkan.</p>
+            <p className="cc-ss-muted">An invoice with payments can only be cancelled after its payments are cancelled.</p>
           ) : null}
           <div className="cc-actions">
             {isIssued && invoice.remaining > 0 ? (
               <button type="button" className="cc-btn cc-btn--ghost" onClick={() => setDialog({ kind: 'write-off' })}>
-                Hapus sisa tagihan
+                Write off the rest
               </button>
             ) : null}
             {invoice.writtenOffAmount > 0 ? (
               <button type="button" className="cc-btn cc-btn--ghost" onClick={() => setDialog({ kind: 'undo-write-off' })}>
-                Tagih lagi sisanya
+                Bill the rest again
               </button>
             ) : null}
             {hasPayments ? null : (
               <button type="button" className="cc-btn cc-btn--danger" onClick={() => setDialog({ kind: 'void' })}>
-                {isDraft ? 'Batalkan draft' : 'Batalkan invoice'}
+                {isDraft ? 'Cancel draft' : 'Cancel invoice'}
               </button>
             )}
           </div>
@@ -288,9 +286,9 @@ export function InvoiceDetail({
 
       <ActionDialog
         open={dialog?.kind === 'issue'}
-        title="Terbitkan invoice"
-        submitLabel="Terbitkan"
-        fields={{ issueOn: { label: 'Tanggal terbit', type: 'date' }, dueOn: { label: 'Jatuh tempo', type: 'date' } }}
+        title="Issue invoice"
+        submitLabel="Issue"
+        fields={{ issueOn: { label: 'Issue date', type: 'date' }, dueOn: { label: 'Due', type: 'date' } }}
         values={{ issueOn: today, dueOn: shiftDate(today, { days: termOf(invoice) }) }}
         mutation={(patch) => ({
           method: 'POST',
@@ -299,38 +297,37 @@ export function InvoiceDetail({
           body: { expectedRevision: dialog?.kind === 'issue' ? dialog.revision : revision, patch },
         })}
         onClose={close}
-        onDone={finish('Invoice terbit.')}
+        onDone={finish('Invoice issued.')}
       >
         <p>
-          Invoice untuk <strong className="cc-anywhere">{clientName}</strong> mendapat nomor, dan isinya tidak bisa diubah
-          lagi. colonyhub tidak mengirimnya sendiri: cetak ke PDF, lalu kirim ke klien.
+          The invoice for <strong className="cc-anywhere">{clientName}</strong> gets a number, and its content can no longer be changed. colonyhub does not send it by itself: print it to PDF, then send it to the client.
         </p>
       </ActionDialog>
-      <SidePanel open={dialog?.kind === 'pay'} onClose={close} title="Catat pembayaran">
+      <SidePanel open={dialog?.kind === 'pay'} onClose={close} title="Record payment">
         <PaymentForm
           invoiceId={invoice.id}
           remaining={invoice.remaining}
           onCancel={close}
-          onSaved={finish('Pembayaran tersimpan.')}
+          onSaved={finish('Payment saved.')}
         />
       </SidePanel>
       <ActionDialog
         open={dialog?.kind === 'void'}
-        title={isDraft ? 'Batalkan draft' : 'Batalkan invoice'}
-        submitLabel={isDraft ? 'Batalkan draft' : 'Batalkan invoice'}
-        fields={{ reason: { label: 'Alasan' } }}
+        title={isDraft ? 'Cancel draft' : 'Cancel invoice'}
+        submitLabel={isDraft ? 'Cancel draft' : 'Cancel invoice'}
+        fields={{ reason: { label: 'Reason' } }}
         values={{ reason: '' }}
         mutation={({ reason }) => ({ method: 'POST', url: `${url}/void`, body: { expectedRevision: revision, reason } })}
         onClose={close}
-        onDone={finish(isDraft ? 'Draft dibatalkan.' : 'Invoice dibatalkan.')}
+        onDone={finish(isDraft ? 'Draft cancelled.' : 'Invoice cancelled.')}
       >
-        <p>Invoicenya tetap tersimpan dan bisa diduplikat sebagai draft baru.{isDraft ? '' : ' Nomornya tidak dipakai lagi.'}</p>
+        <p>The invoice is kept and can be duplicated as a new draft.{isDraft ? '' : ' Its number is not used again.'}</p>
       </ActionDialog>
       <ActionDialog
         open={dialog?.kind === 'void-payment'}
-        title="Batalkan pembayaran"
-        submitLabel="Batalkan pembayaran"
-        fields={{ reason: { label: 'Alasan' } }}
+        title="Cancel payment"
+        submitLabel="Cancel payment"
+        fields={{ reason: { label: 'Reason' } }}
         values={{ reason: '' }}
         mutation={({ reason }) => ({
           method: 'POST',
@@ -338,9 +335,9 @@ export function InvoiceDetail({
           body: { reason },
         })}
         onClose={close}
-        onDone={finish('Pembayaran dibatalkan.')}
+        onDone={finish('Payment cancelled.')}
       >
-        <p>Pembayaran ini keluar dari semua laporan dan sisa tagihannya kembali. Catatannya tetap terlihat di sini.</p>
+        <p>This payment leaves all reports and the amount due goes back up. Its record stays visible here.</p>
       </ActionDialog>
       <WriteOffDialog
         open={dialog?.kind === 'write-off'}
@@ -348,17 +345,17 @@ export function InvoiceDetail({
         revision={revision}
         remaining={invoice.remaining}
         onClose={close}
-        onDone={finish('Sisa tagihan dihapus.')}
+        onDone={finish('The rest is written off.')}
       />
       <ConfirmDialog
         open={dialog?.kind === 'undo-write-off'}
-        title="Tagih lagi sisanya"
-        submitLabel="Tagih lagi"
+        title="Bill the rest again"
+        submitLabel="Bill again"
         mutation={{ method: 'POST', url: `${url}/write-off`, body: { expectedRevision: revision, writeOff: null } }}
         onClose={close}
-        onDone={finish('Sisa tagihan dibuka lagi.')}
+        onDone={finish('The amount due is open again.')}
       >
-        <p>{formatRupiah(invoice.writtenOffAmount)} kembali menjadi sisa tagihan invoice ini.</p>
+        <p>{formatRupiah(invoice.writtenOffAmount)} becomes an amount due on this invoice again.</p>
       </ConfirmDialog>
     </>
   );

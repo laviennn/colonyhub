@@ -12,9 +12,9 @@ import {
 
 const words = (count: number) => Array(count).fill('kata').join(' ');
 const content = (overrides: Partial<ReportContent> = {}): ReportContent => ({
-  metrics: [{ label: 'Pengunjung', value: '1.200', previous: '900', source: 'GA4, 1 sampai 31 Januari 2027' }],
+  metrics: [{ label: 'Pengunjung', value: '1.200', previous: '900', source: 'GA4, 1 to 31 January 2027' }],
   result: 'Pengunjung naik.',
-  cause: 'Artikel baru.',
+  cause: 'Article baru.',
   nextSteps: ['Tulis dua artikel lagi'],
   ...overrides,
 });
@@ -44,7 +44,7 @@ describe('reports', () => {
 });
 
 describe('portfolio', () => {
-  const text = { title: 'Judul', summary: 'Ringkas', challenge: 'a', approach: 'b', execution: 'c', outcomes: [{ text: 'Naik', source: 'GA4' }] };
+  const text = { title: 'Title', summary: 'Show less', challenge: 'a', approach: 'b', execution: 'c', outcomes: [{ text: 'Naik', source: 'GA4' }] };
   const image = { fileId: '3f0d7e52-6d0f-4c0e-9c5b-1b8f6a1f0c11', src: 'https://a.test/x.jpg', width: 1600, height: 900, alt: { en: 'A', id: 'A' } };
   const draft = (overrides: Partial<PortfolioDraft> = {}): PortfolioDraft => ({
     slug: 'work-abc123',
@@ -62,7 +62,7 @@ describe('portfolio', () => {
     expect(portfolioProblems(draft())).toBeNull();
     expect(portfolioProblems(draft({ body: { en: { ...text, approach: '' }, id: text } }))).toMatchObject({
       code: 'locale_incomplete',
-      issues: { 'body.en.approach': 'Wajib diisi.' },
+      issues: { 'body.en.approach': 'Required.' },
     });
     const noSource = { ...text, outcomes: [{ text: 'Naik', source: '' }] };
     expect(portfolioProblems(draft({ body: { en: noSource, id: text } }))?.code).toBe('outcome_source_missing');
@@ -70,7 +70,7 @@ describe('portfolio', () => {
     expect(portfolioProblems(draft({ heroImage: null }))).toMatchObject({ code: 'image_missing', issues: { heroImage: expect.any(String) } });
     expect(portfolioProblems(draft({ gallery: [{ ...image, fileId: null, src: '' }] }))).toEqual({
       code: 'image_missing',
-      issues: { 'gallery.0': 'Unggah ulang gambar ini.' },
+      issues: { 'gallery.0': 'Upload this image again.' },
     });
     expect(portfolioProblems(draft({ serviceSlugs: [] }))?.code).toBe('portfolio_incomplete');
   });
