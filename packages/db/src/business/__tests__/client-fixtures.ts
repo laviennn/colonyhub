@@ -93,32 +93,38 @@ export function useClientDatabase() {
      * Holds the row of the client, starts the given writes one after the other, each when the one
      * before it waits, then lets go. So they really overlap and arrive in this order.
      */
-    async overlap<T extends unknown[]>(
-      clientId: string,
-      ...starts: { [K in keyof T]: () => Promise<T[K]> }
-    ): Promise<T> {
-      const { sql } = state;
-      const holder = await sql.reserve();
-      const running: Promise<unknown>[] = [];
-      try {
-        await holder`BEGIN`;
-        await holder`SELECT 1 FROM clients WHERE id = ${clientId} FOR UPDATE`;
-        for (const start of starts) {
-          running.push(start());
-          await expect
-            .poll(async () => {
-              const [row] = await sql`
-                SELECT count(*)::int AS waiting FROM pg_stat_activity
-                WHERE datname = current_database() AND wait_event_type = 'Lock'`;
-              return row!.waiting;
-            }, { timeout: 5_000 })
-            .toBe(running.length);
-        }
-      } finally {
-        await holder`COMMIT`;
-        holder.release();
-      }
-      return (await Promise.all(running)) as T;
-    },
+    overlap: <T extends unknown[]>(clientId: string, ...starts: { [K in keyof T]: () => Promise<T[K]> }): Promise<T> =>
+      overlapOn<T>('clients', clientId, ...starts),
+    /** The same, holding one row of another table. */
+    overlapOn,
   };
+
+  async function overlapOn<T extends unknown[]>(
+    table: 'clients' | 'team_members' | 'users',
+    id: string,
+    ...starts: { [K in keyof T]: () => Promise<T[K]> }
+  ): Promise<T> {
+    const { sql } = state;
+    const holder = await sql.reserve();
+    const running: Promise<unknown>[] = [];
+    try {
+      await holder`BEGIN`;
+      await holder`SELECT 1 FROM ${sql(table)} WHERE id = ${id} FOR UPDATE`;
+      for (const start of starts) {
+        running.push(start());
+        await expect
+          .poll(async () => {
+            const [row] = await sql`
+              SELECT count(*)::int AS waiting FROM pg_stat_activity
+              WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+            return row!.waiting;
+          }, { timeout: 5_000 })
+          .toBe(running.length);
+      }
+    } finally {
+      await holder`COMMIT`;
+      holder.release();
+    }
+    return (await Promise.all(running)) as T;
+  }
 }

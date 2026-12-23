@@ -81,6 +81,13 @@ export function shiftDate(date: IsoDate, by: { days: number } | { months: number
   return new Date(Date.parse(date) + by.days * DAY_MS).toISOString().slice(0, 10);
 }
 
+/** The Monday and the Sunday of the week this day is in. */
+export function weekOf(date: IsoDate): { start: IsoDate; end: IsoDate } {
+  assertIsoDate(date);
+  const sinceMonday = (new Date(date).getUTCDay() + 6) % 7;
+  return { start: shiftDate(date, { days: -sinceMonday }), end: shiftDate(date, { days: 6 - sinceMonday }) };
+}
+
 /** Negative when `to` is earlier than `from`. */
 export function daysBetween(from: IsoDate, to: IsoDate): number {
   assertIsoDate(from);

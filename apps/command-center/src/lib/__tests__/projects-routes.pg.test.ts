@@ -35,6 +35,7 @@ import * as removePoint from '@/app/api/business/projects/[id]/review-points/[po
 import * as point from '@/app/api/business/projects/[id]/review-points/[pointId]/route';
 import * as points from '@/app/api/business/projects/[id]/review-points/route';
 import * as project from '@/app/api/business/projects/[id]/route';
+import * as assignees from '@/app/api/business/projects/assignees/route';
 import * as clientNames from '@/app/api/business/projects/clients/route';
 import * as board from '@/app/api/business/projects/route';
 import type { RouteHandler } from '@/lib/business-route';
@@ -272,6 +273,7 @@ describe.skipIf(!databaseUrl)('project routes', () => {
       const step = { params: { id, milestoneId: priced.id } };
       await ask(board.GET, {}, 200);
       await ask(clientNames.GET, {}, 200);
+      await ask(assignees.GET, {}, 200);
       await ask(project.GET, { params: { id } }, 200);
       await askAgain(board.POST, { body: { input: input() } }, [201, 201]);
       await askAgain(project.PATCH, { params: { id }, body: { expectedRevision: 1, patch: { name: 'Baru' } } }, [200, 409]);

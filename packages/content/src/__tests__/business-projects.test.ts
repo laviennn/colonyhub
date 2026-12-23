@@ -12,7 +12,9 @@ import {
   projectPatchSchema,
   reviewPointInputSchema,
   teamLoadState,
+  needsNewAssignee,
   teamMemberInputSchema,
+  weekOf,
   type ProjectCard,
   type z,
 } from '../business';
@@ -154,4 +156,14 @@ describe('project schemas', () => {
     // Only the storage knows whether there is a unit already.
     expect(refused(teamMemberInputSchema, { ...member, defaultRate: 100_000 })).toEqual([]);
   });
+});
+
+it('weekOf goes from Monday to Sunday, also over a new year', () => {
+  for (const day of ['2026-12-28', '2026-12-31', '2027-01-03']) expect(weekOf(day)).toEqual({ start: '2026-12-28', end: '2027-01-03' });
+  expect(weekOf('2027-01-04').start).toBe('2027-01-04');
+});
+
+it('needsNewAssignee marks unfinished work of someone who stopped', () => {
+  expect(needsNewAssignee('nonaktif', 'belum')).toBe(true);
+  expect([needsNewAssignee('nonaktif', 'selesai'), needsNewAssignee('aktif', 'belum'), needsNewAssignee(null, 'belum')]).toEqual([false, false, false]);
 });
