@@ -1,6 +1,7 @@
-import { listSessions } from '@colonyhub/db';
+import { hasDatabaseUrl, isBusinessSuiteEnabled, isDigestEnabled, listSessions } from '@colonyhub/db';
 import { AccountClient } from '@/components/AccountClient';
 import { AppShell } from '@/components/AppShell';
+import { getMailer } from '@/lib/mailer';
 import { getSessionToken, requireUser } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
@@ -10,6 +11,7 @@ export default async function AccountPage() {
   const sessions = user.mustChangePassword
     ? []
     : await listSessions(user.id, (await getSessionToken()) ?? '');
+  const hasDigest = isBusinessSuiteEnabled() && hasDatabaseUrl();
 
   return (
     <AppShell user={user}>
@@ -26,6 +28,7 @@ export default async function AccountPage() {
         email={user.email}
         mustChangePassword={user.mustChangePassword}
         sessions={sessions}
+        digest={hasDigest ? { enabled: await isDigestEnabled(user.id), isMailReady: getMailer() !== null } : null}
       />
     </AppShell>
   );

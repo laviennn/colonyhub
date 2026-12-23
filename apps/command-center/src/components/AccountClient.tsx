@@ -209,19 +209,69 @@ function DeviceList({ sessions }: { sessions: SessionRecord[] }) {
   );
 }
 
+/** In Indonesian, like the email itself and the business screens it is about. */
+function DigestOption({ enabled, isMailReady }: { enabled: boolean; isMailReady: boolean }) {
+  const [checked, setChecked] = useState(enabled);
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+
+  const change = async (next: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    setFeedback(null);
+    setChecked(next);
+    const result = await send('/api/account/digest', 'PUT', { enabled: next });
+    setBusy(false);
+    if (!result.ok) setChecked(!next);
+    setFeedback(
+      result.ok
+        ? { tone: 'ok', text: next ? 'Ringkasan pagi aktif.' : 'Ringkasan pagi dimatikan.' }
+        : { tone: 'error', text: result.error },
+    );
+  };
+
+  return (
+    <section lang="id" className="cc-card cc-account-section" aria-labelledby="account-digest">
+      <h2 id="account-digest" className="cc-card-title">
+        Ringkasan pagi
+      </h2>
+      <label className="cc-ss-radio">
+        <input
+          type="checkbox"
+          checked={checked}
+          aria-disabled={busy}
+          aria-describedby="account-digest-about"
+          onChange={(e) => change(e.target.checked)}
+        />
+        <span>Kirim ringkasan pagi</span>
+      </label>
+      <p id="account-digest-about" className="cc-ss-muted">
+        Satu email setiap pagi berisi hal yang perlu Anda tangani, tanpa nominal dan kontak klien. Tidak ada email bila
+        tidak ada yang perlu ditangani.
+        {isMailReady ? '' : ' Layanan email belum terpasang, jadi email baru terkirim setelah pemilik memasangnya.'}
+      </p>
+      <FeedbackAlert feedback={feedback} />
+    </section>
+  );
+}
+
 export function AccountClient({
   email,
   mustChangePassword,
   sessions,
+  digest,
 }: {
   email: string;
   mustChangePassword: boolean;
   sessions: SessionRecord[];
+  /** Null while the business Command Center is off. */
+  digest: { enabled: boolean; isMailReady: boolean } | null;
 }) {
   return (
     <div className="cc-account-grid">
       <PasswordForm email={email} mustChangePassword={mustChangePassword} />
       {mustChangePassword ? null : <DeviceList sessions={sessions} />}
+      {digest && !mustChangePassword ? <DigestOption {...digest} /> : null}
     </div>
   );
 }

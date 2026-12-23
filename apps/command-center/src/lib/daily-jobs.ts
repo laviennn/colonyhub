@@ -7,9 +7,12 @@ import {
   removeExpiredFiles,
   removeOldRateLimits,
   removeOldWorkerRuns,
+  sendDailyDigests,
   withTimeLimit,
 } from '@colonyhub/db';
+import { renderDigest } from './digest-email';
 import { getFileStore } from './file-store';
+import { getAdminUrl, getMailer } from './mailer';
 
 type JobCounts = Record<string, number>;
 
@@ -52,6 +55,16 @@ export const DAILY_JOBS: readonly DailyJob[] = [
     name: 'retainer-drafts',
     kind: 'business',
     run: ({ now }) => generateRetainerDrafts(todayJakarta(now)),
+  },
+  {
+    // After the two above, because it tells about their drafts and expired proposals.
+    name: 'morning-digest',
+    kind: 'business',
+    run: async ({ now }) => {
+      const mailer = getMailer();
+      if (!mailer) return { sent: 0 };
+      return sendDailyDigests({ today: todayJakarta(now), now, mailer, adminUrl: getAdminUrl(), render: renderDigest });
+    },
   },
   { name: 'rate-limits', kind: 'cleanup', run: async ({ now }) => ({ removed: await removeOldRateLimits(now) }) },
   { name: 'worker-runs', kind: 'cleanup', run: async ({ now }) => ({ removed: await removeOldWorkerRuns(now) }) },

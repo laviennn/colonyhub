@@ -796,3 +796,22 @@ export const expenses = pgTable(
     uniqueIndex('expenses_replaces_uidx').on(t.replacesId),
   ],
 );
+
+/** The morning email (phase 8), one row per person per day. `mengirim` is written before it is sent. */
+export const dailyDigests = pgTable(
+  'daily_digests',
+  {
+    digestOn: date('digest_on').notNull(),
+    recipientId: uuid('recipient_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    status: text('status').$type<'mengirim' | 'terkirim' | 'gagal' | 'kosong'>().notNull(),
+    attempts: integer('attempts').notNull().default(1),
+    /** What the email service calls it. */
+    providerId: text('provider_id'),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.digestOn, t.recipientId] })],
+);
