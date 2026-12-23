@@ -186,7 +186,7 @@ describe.skipIf(!databaseUrl)('proposal and client link routes', () => {
   });
 
   it('revokes a link and makes a new one', async () => {
-    const { linkId, rawToken } = await makeSent();
+    const { id, linkId, rawToken } = await makeSent();
     expect(await call(revoke.POST, { id: linkId, body: {} })).toMatchObject({ status: 200, body: { value: { linkId } } });
     expect((await getReviewByToken(rawToken))!.state).toBe('dicabut');
     const again = await call(reissue.POST, { id: linkId, body: {} });
@@ -198,6 +198,10 @@ describe.skipIf(!databaseUrl)('proposal and client link routes', () => {
     for (const route of [revoke, reissue]) {
       expect(await call(route.POST, { id: linkId, body: {} })).toMatchObject({ status: 422, body: { code: 'link_decided' } });
     }
+    expect((await call(revoke.POST, { id: linkId, body: { confirmDecided: false } })).status).toBe(400);
+    expect(await call(revoke.POST, { id: linkId, body: { confirmDecided: true } })).toMatchObject({ status: 200, body: { value: { linkId } } });
+    const detail = (await call(proposal.GET, { id })).body.value;
+    expect(detail).toMatchObject({ proposal: { status: 'disetujui' }, links: [{ state: 'dicabut', decisions: [{ decidedByName: name }] }] });
     for (const route of [revoke, reissue]) {
       expect((await call(route.POST, { id: crypto.randomUUID(), body: {} })).status).toBe(404);
       expect((await call(route.POST, { id: 'x', body: {} })).status).toBe(404);

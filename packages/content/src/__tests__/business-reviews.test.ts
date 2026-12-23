@@ -34,6 +34,12 @@ describe('reviewSubmissionSchema', () => {
     }
   });
 
+  it('writes the accents of a name in one way', () => {
+    const nameOf = (name: string) => reviewSubmissionSchema.parse(submission({ name })).name;
+    for (const name of ['Rene\u0301', 'Ren\u00e9', 'Rene\u200b\u0301']) expect(nameOf(name)).toBe('Ren\u00e9');
+    expect(nameOf('e\u0301'.repeat(120))).toBe('\u00e9'.repeat(120));
+  });
+
   it('needs a note for a revision and a rejection, not for an approval', () => {
     for (const decision of ['revisi', 'tolak']) {
       for (const note of [null, ' \n ']) {

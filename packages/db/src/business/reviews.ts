@@ -227,13 +227,15 @@ export async function getReviewLinkKind(id: string): Promise<ReviewKind | null> 
  * Closes a link of any kind. It succeeds when the link is closed already, so it can be repeated without
  * an operation id. The first moment stands, and a link that was replaced stays replaced.
  *
- * A link whose every item was answered is refused with `link_decided`: it could never be opened again,
- * and the client would lose the document it agreed to.
+ * A link whose every item was answered is refused with `link_decided`, because the client would lose the
+ * document it agreed to and no new link can be made. `confirmDecided` closes it all the same, for a link
+ * that got into the wrong hands. The answers and the record they belong to stay as they are.
  */
 export async function revokeReviewLink(
   id: string,
   reason: ReviewRevokeReason,
   actor: Actor,
+  { confirmDecided = false }: { confirmDecided?: boolean } = {},
 ): Promise<{ ok: true; value: { linkId: string } } | MutationFailure> {
   const found = await findLink(getBusinessDb(), id);
   if (!found) return NOT_FOUND;
@@ -245,8 +247,12 @@ export async function revokeReviewLink(
     if (link.revokeReason === 'diganti' || link.revokeReason === reason) return closed;
     const now = new Date();
     const itemRefs = KIND_RULES[link.kind]?.itemRefs(link);
-    if (reviewState({ ...link, revokedAt: null }, await decisionsOf(tx, link.id), now, itemRefs) === 'diputuskan') {
-      return invalid('link_decided', 'Klien sudah menjawab lewat tautan ini, jadi tautannya tetap bisa dibuka oleh klien.');
+    const state = reviewState({ ...link, revokedAt: null }, await decisionsOf(tx, link.id), now, itemRefs);
+    if (state === 'diputuskan' && !confirmDecided) {
+      return invalid(
+        'link_decided',
+        'Klien sudah menjawab lewat tautan ini. Jika ditutup, klien tidak bisa membuka dokumennya lagi. Muat ulang halaman, lalu pilih Tutup tautan.',
+      );
     }
     await tx
       .update(reviewLinks)

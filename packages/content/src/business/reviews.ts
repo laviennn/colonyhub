@@ -30,10 +30,17 @@ export type ProposalSnapshot = {
   content: ProposalDraft;
 };
 
+const composed = (text: string) => text.normalize('NFC');
+/**
+ * Phones and computers write the same accent as one character or as two. Once more at the end, because
+ * taking out a character without a width can bring a letter and its accent together.
+ */
+const deciderNameSchema = z.string().transform(composed).pipe(requiredLine(120)).transform(composed);
+
 /** What a client sends: who answers, and one answer per item. */
 export const reviewSubmissionSchema = z
   .object({
-    name: requiredLine(120),
+    name: deciderNameSchema,
     decisions: z
       .array(
         z

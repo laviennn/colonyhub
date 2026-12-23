@@ -11,10 +11,12 @@ import {
   getClient,
   getLead,
   getPostgresDb,
+  getProposal,
   getReviewByToken,
   getReviewLinkKind,
   leadSourceFunnel,
   markReviewOpened,
+  proposalVersions,
   reissueReviewLink,
   reviewDecisions,
   reviewLinks,
@@ -31,6 +33,7 @@ describe.skipIf(!databaseUrl)('client links', () => {
   const db = () => getPostgresDb();
   const linkRow = async (id: string) => (await db().select().from(reviewLinks).where(eq(reviewLinks.id, id)))[0]!;
   const decisionRows = () => db().select().from(reviewDecisions).orderBy(asc(reviewDecisions.createdAt));
+  const versionRows = () => db().select().from(proposalVersions).orderBy(asc(proposalVersions.sentAt));
   const reissue = (id: string, operationId = op()) => reissueReviewLink(id, state.actor, operationId);
   const stateOf = async (rawToken: string) => (await getReviewByToken(rawToken))?.state ?? null;
   const NOT_FOUND = { ok: false, reason: 'not_found' };
@@ -163,6 +166,14 @@ describe.skipIf(!databaseUrl)('client links', () => {
         expect(await other).toEqual(answered('already_decided'));
       }
       expect([await proposalNow(proposal.id), await decisionRows()]).toEqual(before);
+    });
+
+    it('takes a name with composed and with separate accents as the same name', async () => {
+      const { rawToken } = await addSent();
+      expect(await decide(rawToken, 'setuju', {}, 'Rene\u0301 Contoh')).toEqual(stored());
+      expect(await decide(rawToken, 'setuju', {}, 'Ren\u00e9 Contoh')).toEqual(answered('diulang'));
+      expect(await decide(rawToken, 'setuju', {}, 'Rene Contoh')).toEqual(answered('already_decided'));
+      expect(await decisionRows()).toMatchObject([{ decidedByName: 'Ren\u00e9 Contoh' }]);
     });
 
     it('stores one answer when it arrives twice at the same moment', async () => {
@@ -402,6 +413,29 @@ describe.skipIf(!databaseUrl)('client links', () => {
         expect(await revokeReviewLink(linkId, 'manual', state.actor)).toEqual(refused('link_decided'));
         expect(await linkRow(linkId)).toEqual(before);
         expect(await stateOf(rawToken)).toBe('diputuskan');
+      }
+    });
+
+    it('closes an answered link once that is confirmed, and keeps the answer', async () => {
+      for (const decision of ['setuju', 'revisi', 'tolak'] as const) {
+        const { linkId, rawToken, proposal } = await addSent();
+        await decide(rawToken, decision);
+        const before = [await proposalNow(proposal.id), await decisionRows(), await versionRows()];
+        const link = await linkRow(linkId);
+        const confirmed = { confirmDecided: true };
+        expect(await revokeReviewLink(linkId, 'manual', state.actor, confirmed)).toEqual({ ok: true, value: { linkId } });
+        const closed = await linkRow(linkId);
+        expect(closed).toEqual({ ...link, revokedAt: expect.any(Date), revokeReason: 'manual', updatedAt: expect.any(Date) });
+        expect(await getReviewByToken(rawToken)).toMatchObject({ state: 'dicabut', link: { snapshot: null }, decisions: [] });
+        expect(await decide(rawToken, decision)).toEqual(CLOSED);
+        expect(await reissue(linkId)).toEqual(refused('link_decided'));
+
+        expect(await revokeReviewLink(linkId, 'manual', state.other, confirmed)).toEqual({ ok: true, value: { linkId } });
+        expect(await linkRow(linkId)).toEqual(closed);
+        expect([await proposalNow(proposal.id), await decisionRows(), await versionRows()]).toEqual(before);
+        expect((await getProposal(proposal.id))!.links).toMatchObject([
+          { id: linkId, state: 'dicabut', decisions: [{ decision, decidedByName: 'Budi Contoh' }] },
+        ]);
       }
     });
 

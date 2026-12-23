@@ -18,6 +18,8 @@ export const POST = businessRoute({
     return kind ? ACCESS[kind] : null;
   },
   // The screens send an operation id with every change. This one can be repeated without it.
-  schema: z.object({ operationId: operationIdSchema }).strict(),
-  handler: async ({ params, actor }) => revokeReviewLink(params.id!, 'manual', actor),
+  // `confirmDecided` says that the person knows the client has answered through this link.
+  schema: z.object({ operationId: operationIdSchema, confirmDecided: z.literal(true).optional() }).strict(),
+  handler: async ({ params, input, actor }) =>
+    revokeReviewLink(params.id!, 'manual', actor, { confirmDecided: input.confirmDecided }),
 });
