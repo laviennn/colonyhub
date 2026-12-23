@@ -13,6 +13,7 @@ import { MAIN_ITEM, shiftDate, todayJakarta } from '@colonyhub/content/business'
 import {
   businessProfile,
   cancelProject,
+  createPortfolioFromProject,
   createProject,
   createQuickLead,
   getBusinessProfile,
@@ -21,15 +22,19 @@ import {
   getPostgresDb,
   getProposal,
   getRenewal,
+  hasPublishedWork,
   listClients,
   listLeads,
   listProjectBoard,
   listProposals,
   listRenewals,
+  publishPortfolio,
+  registerFile,
   revokeReviewLink,
   saveAccessRecord,
   saveBusinessProfile,
   saveClient,
+  savePortfolio,
   saveProposal,
   saveRenewal,
   sendProposal,
@@ -41,6 +46,7 @@ import {
   type ProposalRecord,
 } from '@colonyhub/db';
 import { accountOf, type Role } from './roles';
+import { WEB_URL } from './settings';
 
 /**
  * Fictional records, written by the functions of the app itself. Quicker than the API, and they do not
@@ -128,6 +134,26 @@ export const data = {
   },
   cancelProject: ({ id, revision }: { id: string; revision: number }) =>
     done(cancelProject(id, { reason: 'Uji', confirmOpenItems: { deliverables: 0, milestones: 0 } }, revision, actorOf('superadmin'), newOperation())),
+
+  /** A portfolio page with every field filled in. Its image has a row, but no object in the store. */
+  async addWork({ id: projectId }: { id: string }, title: string) {
+    const actor = actorOf('superadmin');
+    const { id, slug } = await done(createPortfolioFromProject(projectId, actor, newOperation()));
+    const file = { operationId: newOperation(), store: 'public', originalName: 'contoh.jpg', contentType: 'image/jpeg', byteSize: 1, sha256: 'x' } as const;
+    const { id: fileId } = await done(registerFile(file, actor));
+    const text = { title, summary: 'Contoh', challenge: 'Contoh', approach: 'Contoh', execution: 'Contoh', outcomes: [] };
+    const heroImage = { fileId, width: 1600, height: 900, alt: { en: 'Sample', id: 'Contoh' } };
+    const input = {
+      slug, clientName: null, year: 2026, serviceSlugs: ['creative' as const], heroImage, gallery: [],
+      body: { en: text, id: text }, permissionNote: 'Izin contoh untuk pengujian',
+    };
+    return done(savePortfolio(id, input, 1, actor, newOperation(), { sources: { [fileId]: `${WEB_URL}/icon.svg` } }));
+  },
+  async addPublishedWork(project: { id: string }, title: string) {
+    const { id, revision } = await data.addWork(project, title);
+    return done(publishPortfolio(id, revision, actorOf('superadmin'), newOperation()));
+  },
+  hasPublishedWork,
 
   /** Complete, so it can be sent as it is. */
   proposalDraft: (overrides: Partial<ProposalDraft> = {}): ProposalDraft => ({

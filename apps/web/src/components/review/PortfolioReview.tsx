@@ -47,7 +47,7 @@ export function PortfolioReview({
         <div className="rv-head">
           <p className="rv-for">{copy.eyebrow}</p>
           <h1>{work.body[locale].title}</h1>
-          <p>{copy.intro}</p>
+          <p className="rv-intro">{copy.intro}</p>
           <dl className="rv-facts">
             {facts.map(({ term, text: value }) => (
               <div key={term}>
@@ -73,7 +73,7 @@ export function PortfolioReview({
               ))}
             </Section>
           ) : null}
-          <section className="rv-body" lang={other} aria-labelledby="other-language">
+          <section className="rv-other" lang={other} aria-labelledby="other-language">
             <div>
               <p className="rv-detail" lang={locale}>
                 {copy.otherLanguage}

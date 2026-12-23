@@ -459,7 +459,7 @@ function Extra({ field, error }: { field: ExtraField; error: string | undefined 
   const describedBy = [field.hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined;
   if (field.kind === 'consent') {
     return (
-      <div className="rv-field">
+      <div className="rv-consent">
         <label className="rv-choice">
           <input type="checkbox" name={name} value="true" required aria-invalid={Boolean(error)} aria-describedby={describedBy} />
           <span>

@@ -173,7 +173,7 @@ export async function WorkDetailPageView({ locale, slug }: { locale: Locale; slu
                   </Link>
                 ))}
               </div>
-              <Link className="link-quiet" href={localePath(locale, '/work')}>
+              <Link className="link-quiet link-quiet--dark" href={localePath(locale, '/work')}>
                 {copy.allWork}
               </Link>
             </div>

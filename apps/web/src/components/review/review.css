@@ -216,6 +216,9 @@
 
 /* A portfolio page, and what an approval asks along with it. */
 .rv-image { display: block; width: 100%; height: auto; border-radius: 16px; background: var(--mist); }
+.rv-intro { max-width: 68ch; margin-bottom: 24px; }
+.rv-other { display: grid; gap: 40px; min-width: 0; }
+.rv-consent { display: grid; gap: 6px; }
 .rv-other-title { font-size: 1.5rem; line-height: 1.2; }
 .rv-extras > div { display: grid; gap: 20px; }
 /* The gap of the form stays when this is closed. */
