@@ -3,6 +3,9 @@ import { UNIT_SLUGS } from './common';
 
 /* The fields the business schemas are made of. */
 
+/** The id of a record that someone picked. */
+export const idSchema = z.string().uuid('Data yang dipilih tidak valid.');
+
 export const emailSchema = z.string().trim().toLowerCase().max(254).email();
 
 /** Control characters, and halves of an emoji, which Postgres refuses inside jsonb. */

@@ -16,23 +16,33 @@ import {
 } from 'drizzle-orm/pg-core';
 import type {
   BankAccount,
+  BillWhen,
   BusinessProfile,
   ClientKind,
   ClientLocale,
   ClientStage,
+  CycleStatus,
+  DeliverableStatus,
   LeadChannel,
   LeadSource,
   LeadStage,
+  MilestoneStatus,
   Model,
   OpenLeadStage,
+  Period,
+  ProjectStage,
+  ProjectStatus,
   ProposalDraft,
   ProposalStatus,
+  RateUnit,
   RenewalKind,
   RenewalPayer,
   RenewalStatus,
   ReviewDecision,
   ReviewKind,
   ReviewRevokeReason,
+  TeamKind,
+  TeamStatus,
   UnitSlug,
 } from '@colonyhub/content/business';
 import { users } from '../schema';
@@ -400,4 +410,171 @@ export const reviewDecisions = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('review_decisions_item_uidx').on(t.linkId, t.itemRef)],
+);
+
+/**
+ * Projects and team (phase 4). The CHECK constraints are in 0008_projects_team.sql. `defaultRate`,
+ * `rateUnit` and the `amount` of a milestone are for people with `finance:view`: see money-access.ts.
+ */
+export const teamMembers = pgTable(
+  'team_members',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    name: text('name').notNull(),
+    kind: text('kind').$type<TeamKind>().notNull(),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'restrict' }),
+    units: text('units').array().$type<UnitSlug[]>().notNull().default([]),
+    maxActive: integer('max_active').notNull().default(5),
+    /** Never without `rateUnit`. */
+    defaultRate: bigint('default_rate', { mode: 'number' }),
+    rateUnit: text('rate_unit').$type<RateUnit>(),
+    email: text('email'),
+    whatsappDigits: text('whatsapp_digits'),
+    status: text('status').$type<TeamStatus>().notNull().default('aktif'),
+    revision: integer('revision').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex('team_members_user_uidx').on(t.userId)],
+);
+
+/** The work for a client. The table `projects` is the public portfolio. */
+export const clientProjects = pgTable(
+  'client_projects',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => clients.id, { onDelete: 'restrict' }),
+    leadId: uuid('lead_id').references(() => leads.id, { onDelete: 'restrict' }),
+    /** The version that the client approved. Null for a project that was made by hand. */
+    proposalVersionId: uuid('proposal_version_id').references(() => proposalVersions.id, { onDelete: 'restrict' }),
+    name: text('name').notNull(),
+    model: text('model').$type<Model>().notNull(),
+    units: text('units').array().$type<UnitSlug[]>().notNull(),
+    stage: text('stage').$type<ProjectStage>().notNull(),
+    status: text('status').$type<ProjectStatus>().notNull().default('berjalan'),
+    leadMemberId: uuid('lead_member_id').references(() => teamMembers.id, { onDelete: 'restrict' }),
+    startOn: date('start_on').notNull(),
+    dueOn: date('due_on'),
+    /** Set when, and only when, the status is `selesai` or `batal`. */
+    closedOn: date('closed_on'),
+    /** Set when, and only when, the status is `batal`. */
+    cancelReason: text('cancel_reason'),
+    notes: text('notes'),
+    revision: integer('revision').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('client_projects_proposal_version_uidx').on(t.proposalVersionId),
+    index('client_projects_status_stage_idx').on(t.status, t.stage),
+    index('client_projects_client_idx').on(t.clientId),
+  ],
+);
+
+export const projectDeliverables = pgTable(
+  'project_deliverables',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => clientProjects.id, { onDelete: 'restrict' }),
+    unit: text('unit').$type<UnitSlug>().notNull(),
+    title: text('title').notNull(),
+    status: text('status').$type<DeliverableStatus>().notNull().default('belum'),
+    assigneeId: uuid('assignee_id').references(() => teamMembers.id, { onDelete: 'restrict' }),
+    dueOn: date('due_on'),
+    linkUrl: text('link_url'),
+    sort: integer('sort').notNull(),
+    /** The id of its row in the scope of the approved proposal. */
+    sourceScopeId: uuid('source_scope_id'),
+    /** What the client asked for when it did not approve. */
+    clientNote: text('client_note'),
+    revision: integer('revision').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index('project_deliverables_assignee_status_idx').on(t.assigneeId, t.status),
+    index('project_deliverables_project_sort_idx').on(t.projectId, t.sort),
+  ],
+);
+
+/** Steps of the work and moments to bill. */
+export const projectMilestones = pgTable(
+  'project_milestones',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => clientProjects.id, { onDelete: 'restrict' }),
+    title: text('title').notNull(),
+    dueOn: date('due_on'),
+    amount: bigint('amount', { mode: 'number' }),
+    /** With `tanggal` there is always a `dueOn`. */
+    billWhen: text('bill_when').$type<BillWhen>().notNull().default('selesai'),
+    status: text('status').$type<MilestoneStatus>().notNull().default('belum'),
+    completedOn: date('completed_on'),
+    sort: integer('sort').notNull(),
+    /** The id of the installment in the approved proposal that the amount comes from. */
+    sourceInstallmentId: uuid('source_installment_id'),
+    revision: integer('revision').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('project_milestones_project_sort_idx').on(t.projectId, t.sort)],
+);
+
+/** When the client is asked to look at the work. */
+export const projectReviewPoints = pgTable(
+  'project_review_points',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => clientProjects.id, { onDelete: 'restrict' }),
+    title: text('title').notNull(),
+    plannedOn: date('planned_on').notNull(),
+    doneOn: date('done_on'),
+    reviewLinkId: uuid('review_link_id').references(() => reviewLinks.id, { onDelete: 'restrict' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('project_review_points_project_planned_idx').on(t.projectId, t.plannedOn)],
+);
+
+export const projectLinks = pgTable(
+  'project_links',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => clientProjects.id, { onDelete: 'restrict' }),
+    label: text('label').notNull(),
+    url: text('url').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('project_links_project_idx').on(t.projectId)],
+);
+
+/** One month of a project that continues. */
+export const projectCycles = pgTable(
+  'project_cycles',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    projectId: uuid('project_id')
+      .notNull()
+      .references(() => clientProjects.id, { onDelete: 'restrict' }),
+    period: text('period').$type<Period>().notNull(),
+    /** Empty until someone has decided on it: the first month of Grow is made by the approval. */
+    focus: text('focus').notNull(),
+    status: text('status').$type<CycleStatus>().notNull().default('berjalan'),
+    summary: text('summary'),
+    revision: integer('revision').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex('project_cycles_period_uidx').on(t.projectId, t.period)],
 );

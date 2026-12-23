@@ -8,7 +8,7 @@ import {
   type LeadSource,
   type UnitSlug,
 } from './common';
-import { clearable, emailSchema, line, paragraph, requiredLine, requiredParagraph, unitsSchema } from './fields';
+import { clearable, emailSchema, idSchema, line, paragraph, requiredLine, requiredParagraph, unitsSchema } from './fields';
 import { rupiahSchema } from './money';
 
 export const CLIENT_KINDS = ['perusahaan', 'perorangan'] as const;
@@ -113,8 +113,6 @@ function parsedWith(parse: (input: string) => string | null, message: string) {
     return z.NEVER;
   });
 }
-
-const idSchema = z.string().uuid('Data yang dipilih tidak valid.');
 
 const NEED_MAX = 200;
 

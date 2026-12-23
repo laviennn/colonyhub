@@ -6,6 +6,7 @@ export * from './clients';
 export * from './common';
 export * from './money';
 export * from './profile';
+export * from './projects';
 export * from './proposal-document';
 export * from './proposal-draft';
 export * from './proposals';
