@@ -69,7 +69,7 @@ Work/portfolio, client logos, testimonials and metrics stay hidden (decision log
 ## 5. Components and interaction specs
 
 ### Header and navigation
-- Floating non-full-width **Restrained Glassmorphism** pill (`max-width: 1080 px` desktop, `760 px` tablet, inset with `--pad` margin on phones; `rgba(246, 244, 238, 0.78)` + `blur(18px) saturate(145%)`, subtle specular edge and outer hairline, solid Cloud White fallback when `backdrop-filter` is unsupported). Nav text uses `rgba(11, 18, 48, 0.78)` so contrast stays ≥ 4.5:1 even over dark Hub Navy sections.
+- Floating non-full-width **Restrained Glassmorphism** pill (`max-width: 1080 px` desktop, `760 px` tablet, inset with `--pad` margin on phones; `rgba(246, 244, 238, 0.84)` + `blur(18px) saturate(145%)`, subtle specular edge and outer hairline, solid Cloud White fallback when `backdrop-filter` is unsupported). Nav text uses `rgba(11, 18, 48, 0.78)` so contrast stays ≥ 4.5:1 even over dark Hub Navy sections.
 - Desktop (> 1100 px): Services opens a frosted navy mega menu on hover (160 ms close delay) or click; Escape and outside click close it; focus leaving closes it.
 - Mobile menu (≤ 1100 px):
   - Panel stays in the DOM (`position: fixed; inset: 0;` behind the floating pill), toggled with a class plus `inert` (never `hidden`, which pops).
@@ -87,8 +87,8 @@ Work/portfolio, client logos, testimonials and metrics stay hidden (decision log
 - Intro 2.2 s: nodes start scattered and small, converge staggered (40 ms each), melt together (`k` 0 → 0.075) and grow bridges (0 → 0.028) in the second half.
 - Idle: nodes breathe and bob slightly; six lime "colonists" travel the chain from the lime tip toward the hub.
 - Pointer/touch within the colony's reach becomes a cloud-white drop that merges into the mark (smin k 0.14); it never wanders over the copy.
-- Performance: static SVG mark renders first (LCP); three.js loads after `load` + idle; render scale 0.8 × DPR (0.5 on phones), 40 march steps (32 on phones), bounding-circle early discard, phones capped at ~30 fps, auto-downscale when the first second after the intro averages < 40 fps (< 24 on phones); paused off-screen and in hidden tabs; disposed on `pagehide`.
-- Skipped (static mark only) for reduced motion, Save-Data / 2G, ≤ 2 CPU cores, no WebGL2.
+- Performance: static SVG mark renders first (LCP); the colony (WebGL2 without a library since 2026-12-24, same shader and timing) loads after `load` + idle; render scale 0.8 × DPR (0.5 on phones), 40 march steps (32 on phones), bounding-circle early discard, phones capped at ~30 fps, auto-downscale when the first second after the intro averages < 40 fps (< 24 on phones); paused off-screen and in hidden tabs; disposed on `pagehide`.
+- Skipped (static mark only) for reduced motion, Save-Data / 2G, ≤ 2 CPU cores, no WebGL2, no graphics chip (the browser would draw on the processor).
 
 ### Network map (Services)
 - SVG 1200 × 600; six lines with 45° bends from the hub at (600, 300); stops evenly placed on each outer segment; labels rotated −32° above (top and middle lines) or +32° below (bottom lines); terminus label in Sora 26.
@@ -104,7 +104,7 @@ Work/portfolio, client logos, testimonials and metrics stay hidden (decision log
 - Closed panels are `inert`. Rows show a faint press state.
 
 ### Statement (type moment)
-- Words are wrapped as spans; with motion allowed they start at `#C9CBD6` and light to navy as the section crosses the viewport; key words light to indigo. The heading keeps an `aria-label` with the full sentence. Reduced motion shows the final state.
+- Words are wrapped as spans; with motion allowed they start at 73% Slate on Cloud (3:1, until 2026-12-24 `#C9CBD6`) and light to navy as the section crosses the viewport; key words light to indigo. The heading keeps an `aria-label` with the full sentence. Reduced motion shows the final state.
 
 ### Route, tickets, insights, about, CTA, footer
 - Route: 7 px navy line, last quarter lime; stop nodes 41 px rings; outputs in mono under a hairline. Mobile: vertical line on the left.

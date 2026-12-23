@@ -37,6 +37,8 @@ const nextConfig: NextConfig = {
   transpilePackages: ['@colonyhub/ui', '@colonyhub/content', '@colonyhub/db'],
   trailingSlash: false,
   poweredByHeader: false,
+  // Title and description always in the head: streamed into the body, many readers of a page miss them.
+  htmlLimitedBots: /.*/,
   experimental: {
     // Multiple root layouts ((en), (id)): unmatched URLs need a document-level 404.
     globalNotFound: true,

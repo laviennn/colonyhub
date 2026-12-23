@@ -130,10 +130,10 @@ test.describe('Desktop interactions & keyboard', () => {
     await expect(page.locator('.stop-tip')).toBeVisible();
     await expect(page.locator('.tip-unit')).toHaveText('Strategy Unit');
 
-    // Statement armed unlit color matches prototype baseline (#C9CBD6 => rgb(201, 203, 214)) and lights to navy on scroll
+    // Words not reached yet are 73% Slate on Cloud (3:1), and light to navy on scroll
     await expect(page.locator('.st-text.is-armed .w:not(.is-lit)').first()).toHaveCSS(
       'color',
-      'rgb(201, 203, 214)',
+      'color(srgb 0.518118 0.536039 0.595529)',
     );
     await page.locator('#st-title').scrollIntoViewIfNeeded();
     await expect(page.locator('.st-text.is-armed .w.is-lit').first()).toBeVisible();

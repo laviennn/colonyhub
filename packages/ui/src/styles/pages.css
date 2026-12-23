@@ -1153,6 +1153,8 @@ main > article {
 }
 
 /* ---------- Cookie Consent Banner & Modal ---------- */
+/* Set in the head when a choice was already made, so the banner never flashes. */
+html[data-consent] .consent-banner { display: none; }
 .consent-banner {
   position: fixed;
   left: 16px;

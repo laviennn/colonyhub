@@ -14,7 +14,7 @@
   display: flex; align-items: center; gap: 20px;
   border-radius: 999px;
   color: var(--navy);
-  background: rgba(246, 244, 238, 0.78);
+  background: rgba(246, 244, 238, 0.84); /* the indigo of the wordmark stays 4.6:1 over navy */
   backdrop-filter: blur(18px) saturate(145%);
   -webkit-backdrop-filter: blur(18px) saturate(145%);
   border: 1px solid rgba(255, 255, 255, 0.62);
@@ -273,7 +273,7 @@ body.menu-open .header-inner :focus-visible { outline-color: var(--lime); }
 .statement { padding-block: clamp(96px, 14vw, 200px); background: var(--cloud); }
 .st-text { grid-column: 4 / -1; font-size: clamp(1.75rem, 3.7vw, 3.5rem); line-height: 1.12; letter-spacing: -0.035em; font-weight: 600; }
 .st-text .w { transition: color 420ms var(--ease); }
-.st-text.is-armed .w { color: #C9CBD6; } /* decorative pre-scroll stage per baseline §5; final state is full navy */
+.st-text.is-armed .w { color: var(--slate); color: color-mix(in srgb, var(--slate) 73%, var(--cloud)); } /* pre-scroll stage per baseline §5, 3:1 on cloud; final state is full navy */
 .st-text.is-armed .w.is-lit { color: var(--navy); }
 .st-text .w.key.is-lit,
 .st-text:not(.is-armed) .w.key { color: var(--indigo); }

@@ -1,5 +1,6 @@
 import {
   PRODUCTION_ORIGIN,
+  canonicalUrl,
   getDictionary,
   getRssFeedPath,
   getRssFeedTitle,
@@ -7,11 +8,13 @@ import {
 } from '@colonyhub/content';
 import { getTrackingSettings } from '@colonyhub/db';
 import { HubMarkDefs, PageRules } from '@colonyhub/ui';
+import { AgentTools } from '@/components/AgentTools';
 import { AnalyticsBridge } from '@/components/AnalyticsBridge';
 import { CookieConsent } from '@/components/CookieConsent';
 import { PublicSettingsProvider } from '@/components/PublicSettingsProvider';
 import { RouteProgressBar } from '@/components/RouteProgressBar';
 import { TrackingScripts } from '@/components/TrackingScripts';
+import { CONSENT_HEAD_SCRIPT } from '@/lib/consent';
 import { getPublicSettings, toClientSettings } from '@/lib/public-settings';
 import { siteHasWork } from '@/lib/work';
 import '@fontsource/sora/400.css';
@@ -38,9 +41,13 @@ export async function LocaleShell({
   const [tracking, settings, hasWork] = await Promise.all([getTrackingSettings(), getPublicSettings(), siteHasWork()]);
 
   return (
-    <html lang={locale}>
+    <html lang={locale} suppressHydrationWarning>
       {/* eslint-disable-next-line @next/next/no-head-element */}
       <head>
+        <script dangerouslySetInnerHTML={{ __html: CONSENT_HEAD_SCRIPT }} />
+        <noscript>
+          <style>{'.consent-banner{display:none}'}</style>
+        </noscript>
         <link
           rel="alternate"
           type="application/rss+xml"
@@ -66,6 +73,9 @@ export async function LocaleShell({
         <AnalyticsBridge locale={locale} />
         <PublicSettingsProvider value={toClientSettings(settings, locale, hasWork)}>{children}</PublicSettingsProvider>
         <CookieConsent locale={locale} />
+        <AgentTools
+          contact={{ email: settings.contact.email, whatsapp: settings.contact.whatsappDisplay, page: canonicalUrl(locale, '/contact') }}
+        />
       </body>
     </html>
   );

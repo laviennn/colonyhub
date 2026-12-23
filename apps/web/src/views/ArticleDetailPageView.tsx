@@ -293,6 +293,7 @@ export async function ArticleDetailPageView({ locale, slug }: { locale: Locale; 
                   alt={cover.alt[locale]}
                   width={cover.heroWebp.width}
                   height={cover.heroWebp.height}
+                  fetchPriority="high"
                   style={{ objectPosition: cover.focalPoint.cssPosition }}
                 />
               </figure>

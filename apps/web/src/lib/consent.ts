@@ -10,6 +10,9 @@ export type ConsentPreferences = {
   updatedAt: string;
 };
 
+/** Runs in the head, before anything is painted. The full check follows in CookieConsent. */
+export const CONSENT_HEAD_SCRIPT = `try{if(localStorage.getItem('${CONSENT_STORAGE_KEY}'))document.documentElement.dataset.consent='saved'}catch(e){}`;
+
 export function readConsent(): ConsentPreferences | null {
   if (typeof window === 'undefined') return null;
   try {

@@ -96,7 +96,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   padding-top: 0.6em;
 }
 .col-label--dark { color: #C2401F; } /* 4.7:1 on cloud, 5.2:1 on white */
-.tickets .col-label--dark { color: #A8351A; } /* >= 4.5:1 on mist */
+.tickets .col-label--dark,
+.band--mist .col-label--dark { color: #A8351A; } /* >= 4.5:1 on mist */
 
 /* Buttons & links */
 .btn {

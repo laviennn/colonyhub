@@ -36,7 +36,7 @@ Brand rules always override generic skills or style preferences (e.g. anti-slop 
 - No portfolio yet: Work section, client logos, testimonials and metrics stay hidden until real content exists. Never fabricate clients, numbers, quotes or awards.
 - "Free consultation" / "Konsultasi Gratis" is a real offer and may be the primary CTA.
 - Six official service names: Strategy Unit, Creative Unit, Build Unit, Growth Unit, Social Unit, Data Unit. Packages: Seed, Grow, Scale (no published prices).
-- three.js only for the hero "living colony" (raymarched SDF), as progressive enhancement over a static SVG, lighter on phones (see decision log).
+- WebGL (without three.js since 2026-12-24) only for the hero "living colony" (raymarched SDF), as progressive enhancement over a static SVG, lighter on phones (see decision log).
 - Mobile floating chat opens WhatsApp with a default message; the business number is still pending (O-006).
 - Command Center RBAC is **Superadmin-managed Dynamic Menu-Based RBAC** (`technical-guidelines.md` §2.1): every admin menu must be registered in one central `ADMIN_MENUS` registry so adding a new menu automatically registers its RBAC permissions (accessible to `superadmin`, fail-closed/deny by default for custom roles until granted).
 

@@ -50,7 +50,8 @@ const COPY = {
 
 export function CookieConsent({ locale }: { locale: Locale }) {
   const copy = COPY[locale];
-  const [visible, setVisible] = useState(false);
+  // Part of the first paint: waiting for the scripts would make the banner the last thing to appear.
+  const [visible, setVisible] = useState(true);
   const [showCustom, setShowCustom] = useState(false);
   const [analytics, setAnalytics] = useState(false);
   const [marketing, setMarketing] = useState(false);
@@ -58,8 +59,9 @@ export function CookieConsent({ locale }: { locale: Locale }) {
   useEffect(() => {
     const existing = readConsent();
     if (!existing) {
-      setVisible(true);
+      delete document.documentElement.dataset.consent;
     } else {
+      setVisible(false);
       setAnalytics(existing.analytics);
       setMarketing(existing.marketing);
     }
@@ -68,6 +70,7 @@ export function CookieConsent({ locale }: { locale: Locale }) {
       const current = readConsent();
       setAnalytics(Boolean(current?.analytics));
       setMarketing(Boolean(current?.marketing));
+      delete document.documentElement.dataset.consent;
       setShowCustom(true);
       setVisible(true);
     };
@@ -87,7 +90,7 @@ export function CookieConsent({ locale }: { locale: Locale }) {
   };
 
   return (
-    <aside
+    <div
       className="consent-banner"
       role="dialog"
       aria-label={copy.bannerTitle}
@@ -187,6 +190,6 @@ export function CookieConsent({ locale }: { locale: Locale }) {
           )}
         </div>
       </div>
-    </aside>
+    </div>
   );
 }

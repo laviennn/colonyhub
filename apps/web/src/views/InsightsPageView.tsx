@@ -215,7 +215,8 @@ export async function InsightsPageView({
                                 alt=""
                                 width={cover.cardWebp.width}
                                 height={cover.cardWebp.height}
-                                loading="lazy"
+                                loading={idx === 0 ? undefined : 'lazy'}
+                                fetchPriority={idx === 0 ? 'high' : undefined}
                                 style={{ objectPosition: cover.focalPoint.cssPosition }}
                               />
                             </span>
@@ -253,7 +254,8 @@ export async function InsightsPageView({
                               alt=""
                               width={cover.cardWebp.width}
                               height={cover.cardWebp.height}
-                              loading="lazy"
+                              loading={idx === 0 ? undefined : 'lazy'}
+                              fetchPriority={idx === 0 ? 'high' : undefined}
                               style={{ objectPosition: cover.focalPoint.cssPosition }}
                             />
                           </span>
