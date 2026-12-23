@@ -6,16 +6,25 @@ const STORAGE_KEY = 'colonyhub_cc_theme';
 
 type Theme = 'light' | 'dark';
 
-function readInitialTheme(): Theme {
-  if (typeof document === 'undefined') return 'light';
-  return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+/** The script in the layout has set the theme. React drops it when it has to draw the whole page again. */
+function restoreTheme(): Theme {
+  const root = document.documentElement;
+  if (!root.dataset.theme) {
+    try {
+      const stored = window.localStorage.getItem(STORAGE_KEY);
+      if (stored === 'dark' || stored === 'light') root.dataset.theme = stored;
+    } catch {
+      // Ignore storage errors in private browsing
+    }
+  }
+  return root.dataset.theme === 'dark' ? 'dark' : 'light';
 }
 
 export function ThemeToggle({ compact = false }: { compact?: boolean }) {
   const [theme, setTheme] = useState<Theme>('light');
 
   useEffect(() => {
-    setTheme(readInitialTheme());
+    setTheme(restoreTheme());
   }, []);
 
   const toggle = () => {
