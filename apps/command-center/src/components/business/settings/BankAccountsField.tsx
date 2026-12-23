@@ -3,6 +3,8 @@
 import { useEffect, useId, useRef } from 'react';
 import type { BankAccount } from '@colonyhub/content/business';
 import { usePanel } from '../shared';
+import { BankLogo } from '../shared/BankLogo';
+import { BANK_NAMES, bankLogoOf } from '../shared/bank-logos';
 import { accountsToText, textToAccounts } from './bank-accounts';
 
 const MAX_ACCOUNTS = 10;
@@ -49,14 +51,21 @@ export function BankAccountsField({
         Accounts<span className="cc-optional"> optional</span>
       </legend>
       <p id={`${id}-hint`} className="cc-ss-muted">
-        Clients pay to these accounts. Changes are shown once more before they are saved.
+        Clients pay to these accounts. Changes are shown once more before they are saved. For
+        a known bank, the logo is added to your invoices.
       </p>
+      <datalist id={`${id}-banks`}>
+        {BANK_NAMES.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
       {accounts.map((account, index) => (
         <fieldset key={index} className="cc-account-fields">
           <legend>Account {index + 1}</legend>
           {COLUMNS.map(({ name, label, maxLength, inputMode }) => {
             const inputId = `${id}-${index}-${name}`;
             const error = issues[`bankAccounts.${index}.${name}`];
+            const logo = name === 'bank' ? bankLogoOf(account.bank) : null;
             return (
               <div key={name} className="cc-field">
                 <label htmlFor={inputId}>{label}</label>
@@ -70,11 +79,17 @@ export function BankAccountsField({
                   data-first={name === 'bank' || undefined}
                   maxLength={maxLength}
                   inputMode={inputMode}
+                  list={name === 'bank' ? `${id}-banks` : undefined}
                   value={account[name]}
                   onChange={(event) =>
                     replace(accounts.map((row, i) => (i === index ? { ...row, [name]: event.target.value } : row)))
                   }
                 />
+                {logo ? (
+                  <span className="cc-bank-plate">
+                    <BankLogo logo={logo} alt={`Logo of ${logo.name}`} />
+                  </span>
+                ) : null}
                 {error ? (
                   <p id={`${inputId}-error`} className="cc-ss-error">
                     {error}

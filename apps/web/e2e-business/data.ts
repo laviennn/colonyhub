@@ -85,6 +85,8 @@ import { WEB_URL } from './settings';
  * Fictional records, written by the functions of the app itself. Quicker than the API, and they do not
  * count for the 60 changes a minute that one account may make. A new phase adds its records here.
  */
+/** The heading of `proposalDraft`. An id has to be unique within one draft only. */
+const FIRST_HEADING = '33333333-3333-4333-8333-333333333333';
 const newOperation = () => crypto.randomUUID();
 
 export function actorOf(role: Role): Actor {
@@ -188,7 +190,8 @@ export const data = {
     locale: 'id',
     units: ['creative'],
     summary: 'Website baru untuk PT Contoh.',
-    scope: [{ id: newOperation(), unit: 'creative', text: 'Desain halaman utama' }],
+    headings: [{ id: FIRST_HEADING, title: 'Desain', unit: 'creative' }],
+    scope: [{ id: newOperation(), headingId: FIRST_HEADING, text: 'Desain halaman utama' }],
     exclusions: [{ id: newOperation(), text: 'Foto produk' }],
     lines: [
       {

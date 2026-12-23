@@ -148,7 +148,7 @@ export async function getBreakdown(period: Period, by: Breakdown): Promise<Break
     from ${INCOME} ${joins} where ${month(sql`p.received_on`)} group by 1, 2`;
   const clientJoin = sql`join clients c on c.id = i.client_id left join leads d on d.id = i.lead_id`;
   const queries: Record<Breakdown, () => SQL> = {
-    unit: () => income(sql`l.unit`, sql`l.unit`),
+    unit: () => income(sql`coalesce(l.unit, 'tanpa-unit')`, sql`coalesce(l.unit, 'tanpa-unit')`),
     klien: () => income(sql`c.id::text`, sql`c.name`, clientJoin),
     model: () => income(sql`coalesce(i.model, 'tanpa-model')`, sql`coalesce(i.model, 'tanpa-model')`),
     asal: () => income(sql`coalesce(d.source, c.first_source)`, sql`coalesce(d.source, c.first_source)`, clientJoin),

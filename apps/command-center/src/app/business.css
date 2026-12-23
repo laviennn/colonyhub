@@ -810,6 +810,21 @@ html[data-theme='dark'] .cc-panel :focus-visible {
   outline: none;
 }
 
+.cc-bank-logo {
+  display: block;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+/* Logos are made for white, so they keep it in the dark theme. */
+.cc-bank-plate {
+  justify-self: start;
+  padding: 10px 14px;
+  border: 1px solid var(--cc-border);
+  border-radius: var(--cc-r-sm);
+  background: #fff;
+}
+
 /* ---------- Proposals ---------- */
 .cc-list-meta .cc-text-link {
   font-size: inherit;
@@ -954,8 +969,42 @@ html[data-theme='dark'] .cc-panel :focus-visible {
   align-items: start;
 }
 
-.cc-text-row > .cc-field:last-child {
-  grid-column: 1 / -1;
+
+.cc-row-tools,
+.cc-row-tools-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cc-row-tools-end {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+.cc-row-tools > .cc-row-tools-end {
+  margin-left: auto;
+}
+
+.cc-row-move {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+.cc-row-move svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cc-row-move[aria-disabled='true'] {
+  opacity: 0.4;
 }
 
 /* Grows with its text where the browser can; elsewhere `rows` comes close. */
@@ -1143,6 +1192,14 @@ html:has(.cc-biz .cc-form-actions) {
   .cc-row-fields > .cc-field,
   .cc-row-card .cc-row-fields > .cc-field:first-child {
     grid-column: 1 / -1;
+  }
+
+  .cc-text-row--movable {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cc-text-row--movable > .cc-row-tools-end {
+    justify-self: end;
   }
 }
 

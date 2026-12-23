@@ -7,6 +7,7 @@ import {
   type DeliverableSnapshot,
   type PortfolioReviewSnapshot,
   type TestimonialSnapshot,
+  readProposalSnapshot,
   type ProposalSnapshot,
   type ReportSnapshot,
   type ReviewDecision,
@@ -126,7 +127,8 @@ export async function getReviewByToken(
   const state = reviewState(link, decisions, new Date(), KIND_RULES[link.kind]?.itemRefs(link));
   const isReadable = state === 'aktif' || state === 'diputuskan';
   const { id, kind, locale, expiresAt, firstOpenedAt, createdAt } = link;
-  const snapshot = isReadable ? link.snapshotJson : null;
+  const stored = isReadable ? link.snapshotJson : null;
+  const snapshot = stored && kind === 'proposal' ? readProposalSnapshot(stored as ProposalSnapshot) : stored;
   return {
     state,
     link: { id, kind, locale, expiresAt, firstOpenedAt, createdAt, snapshot } as ReviewLinkRecord,

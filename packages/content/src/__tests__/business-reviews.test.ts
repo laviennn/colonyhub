@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildProposalDraft, proposalInputSchema, reviewSubmissionSchema } from '../business';
+import { proposalInputSchema, reviewSubmissionSchema, type ProposalDraft } from '../business';
 
 const answer = (more: Record<string, unknown> = {}) => ({
   itemRef: 'utama',
@@ -63,7 +63,22 @@ describe('reviewSubmissionSchema', () => {
 
 describe('proposalInputSchema', () => {
   const clientId = '11111111-1111-4111-8111-11111111111A';
-  const draft = buildProposalDraft({ title: 'Contoh', model: 'seed', units: ['strategy'], locale: 'id' });
+  const heading = { id: '22222222-2222-4222-8222-222222222222', title: 'Strategi', unit: 'strategy' as const };
+  const draft: ProposalDraft = {
+    title: 'Contoh',
+    model: 'seed',
+    locale: 'id',
+    units: ['strategy'],
+    summary: '',
+    headings: [heading],
+    scope: [{ id: '33333333-3333-4333-8333-333333333333', headingId: heading.id, text: 'Riset' }],
+    exclusions: [],
+    lines: [],
+    milestones: [],
+    installments: [],
+    monthly: null,
+    assumptions: '',
+  };
   it('names the client, the lead and the date, also when there are none', () => {
     const input = { clientId, leadId: null, draft, validUntil: null };
     expect(proposalInputSchema.parse(input)).toEqual(input);

@@ -9,11 +9,14 @@ const full: ProposalDraft = {
   locale: 'id',
   units: ['creative', 'growth'],
   summary: 'Satu.\n\nDua.',
-  // Not in the order of the units.
+  headings: [
+    { id: 'h1', title: 'Identitas', unit: 'creative' },
+    { id: 'h2', title: 'Pendampingan', unit: null },
+  ],
   scope: [
-    { id: 's1', unit: 'growth', text: 'Kampanye' },
-    { id: 's2', unit: 'creative', text: 'Logo' },
-    { id: 's3', unit: 'growth', text: 'Laporan' },
+    { id: 's1', headingId: 'h2', text: 'Kampanye' },
+    { id: 's2', headingId: 'h1', text: 'Logo' },
+    { id: 's3', headingId: 'h2', text: 'Laporan' },
   ],
   exclusions: [{ id: 'e1', text: 'Foto produk' }],
   lines: [
@@ -59,15 +62,15 @@ describe('proposalDocument', () => {
       validUntil: { term: 'Berlaku sampai', text: '31 Januari 2027, pukul 24.00 WIB' },
       summary: 'Satu.\n\nDua.',
       scope: [
-        { unit: 'Creative Unit', items: ['Logo'] },
-        { unit: 'Growth Unit', items: ['Kampanye', 'Laporan'] },
+        { title: 'Identitas', items: ['Logo'] },
+        { title: 'Pendampingan', items: ['Kampanye', 'Laporan'] },
       ],
       exclusions: ['Foto produk'],
       prices: [
         {
           title: 'Biaya sekali bayar',
           rows: [
-            { title: 'Desain', detail: 'Creative Unit', value: 'Rp24.500.000' },
+            { title: 'Desain', detail: null, value: 'Rp24.500.000' },
             { title: 'Domain', detail: 'Dana titipan', value: 'Rp1.500.000' },
           ],
           total: { title: 'Total sekali bayar', detail: 'termasuk dana titipan Rp1.500.000', value: 'Rp26.000.000' },
@@ -75,8 +78,8 @@ describe('proposalDocument', () => {
         {
           title: 'Biaya bulanan',
           rows: [
-            { title: 'Anggaran iklan', detail: 'Growth Unit · Dana titipan', value: 'Rp5.000.000' },
-            { title: 'Iklan', detail: 'Growth Unit', value: 'Rp7.000.000' },
+            { title: 'Anggaran iklan', detail: 'Dana titipan', value: 'Rp5.000.000' },
+            { title: 'Iklan', detail: null, value: 'Rp7.000.000' },
           ],
           total: { title: 'Total per bulan', detail: 'termasuk dana titipan Rp5.000.000', value: 'Rp12.000.000' },
         },

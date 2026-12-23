@@ -5,37 +5,37 @@ import {
   formatRupiah,
   monthlyDuration,
   ON_APPROVAL,
-  type Model,
+  plural,
   type ProposalStatus,
-  type UnitSlug,
 } from '@colonyhub/content/business';
 import type { ProposalRecord } from '@colonyhub/db';
 import {
   CheckField,
+  ChoiceField,
   LeaveGuard,
   labelOf,
+  optionsOf,
   LOCALE_LABELS,
   RecordFormView,
   SelectField,
   TextAreaField,
   TextField,
-  UNIT_LABELS,
   useNotice,
   useRecordForm,
   type Fields,
 } from '../shared';
-import { ChangeBasisDialog, type BasisChange } from './ChangeBasisDialog';
 import { ConfirmDialog } from './ConfirmDialog';
+import { FillFromUnitsDialog } from './FillFromUnitsDialog';
 import { moneyOf, toInput, valuesOf, type EditorValues } from './draft-form';
 import { MODEL_LABELS } from './labels';
 import { goToField, ProblemList } from './ProblemList';
+import { addPublished } from './published';
 import { PLACES, sendProblems } from './problems';
 import { EditorSection, ExclusionRows, InstallmentRows, MilestoneRows, PriceRows, ScopeRows, type RowsProps } from './rows';
 import { leftText, TotalsCard } from './TotalsCard';
 import type { AsJson, ClientExtras, ProposalView } from './types';
 
 type Proposal = ProposalView['proposal'];
-type Notes = { messages: string[]; undo?: { before: BasisChange; after: BasisChange } };
 
 /** Why a proposal can never be changed again. */
 const FINAL: Partial<Record<ProposalStatus, string>> = {
@@ -94,8 +94,7 @@ export function ProposalEditor({
   onStop: () => void;
 }) {
   const notify = useNotice();
-  const [dialog, setDialog] = useState<'basis' | 'aware' | 'stop' | null>(null);
-  const [notes, setNotes] = useState<Notes>({ messages: [] });
+  const [dialog, setDialog] = useState<'fill' | 'aware' | 'stop' | null>(null);
   const [asked, setAsked] = useState(0);
   const isSending = useRef(false);
   // The version whose link may be closed. A later one is another promise to the client.
@@ -111,9 +110,9 @@ export function ProposalEditor({
     leadId: { label: 'Lead', show: labelOf(leadTitles) },
     validUntil: { label: 'Valid until' },
     model: { label: 'Model', show: labelOf(MODEL_LABELS) },
-    units: { label: 'Units', show: labelOf(UNIT_LABELS) },
     locale: { label: 'Language', show: labelOf(LOCALE_LABELS) },
     summary: { label: 'Summary for the client' },
+    headings: { label: 'Scope headings', ...ROWS },
     scope: { label: PLACES.scope!, ...ROWS },
     exclusions: { label: PLACES.exclusions!, ...ROWS },
     lines: { label: PLACES.lines!, ...ROWS },
@@ -192,18 +191,6 @@ export function ProposalEditor({
 
   const set: RowsProps['set'] = (name, value) => form.set(name, value);
   const rows: RowsProps = { values, issues, set };
-  const applyBasis = (change: BasisChange) => {
-    for (const [name, value] of Object.entries(change)) form.set(name as keyof BasisChange, value);
-  };
-  const basisNow: BasisChange = {
-    model: values.model,
-    units: values.units,
-    locale: values.locale,
-    scope: values.scope,
-    exclusions: values.exclusions,
-  };
-  const { undo } = notes;
-  const canUndo = undo !== undefined && Object.entries(undo.after).every(([name, value]) => isSame(value, values[name as keyof BasisChange]));
 
   return (
     <>
@@ -259,46 +246,18 @@ export function ProposalEditor({
                   />
                 ) : null}
               </div>
-              <div className="cc-basis">
-                <p>
-                  Model {MODEL_LABELS[values.model as Model]}, language {LOCALE_LABELS[values.locale as 'id' | 'en']}.{' '}
-                  {values.units.length > 0
-                    ? `Units: ${values.units.map((unit) => UNIT_LABELS[unit as UnitSlug]).join(', ')}.`
-                    : 'No units yet.'}
-                </p>
-                <button type="button" className="cc-btn cc-btn--ghost" onClick={() => setDialog('basis')}>
-                  Change model or units
-                </button>
-              </div>
-              {['units', 'model', 'locale'].map((name) =>
-                issues[name] ? (
-                  <p key={name} className="cc-ss-error">
-                    {issues[name]}
-                  </p>
-                ) : null,
-              )}
-              <div role="status" className={notes.messages.length > 0 ? 'cc-alert cc-basis-notes' : 'cc-sr'}>
-                {notes.messages.map((message) => (
-                  <p key={message}>{message}</p>
-                ))}
-                {canUndo ? (
-                  <button
-                    type="button"
-                    className="cc-btn cc-btn--ghost cc-btn--sm"
-                    onClick={() => {
-                      applyBasis(undo.before);
-                      setNotes({ messages: ['The change of model, units and language is undone.'] });
-                    }}
-                  >
-                    Undo
-                  </button>
-                ) : null}
-              </div>
+              <ChoiceField form={shownForm} name="model" options={optionsOf(MODEL_LABELS)} />
+              <ChoiceField
+                form={shownForm}
+                name="locale"
+                options={optionsOf(LOCALE_LABELS)}
+                hint="Changes the fixed texts and dates of the document. What you write is never translated."
+              />
             </section>
             <EditorSection part="summary">
               <TextAreaField form={shownForm} name="summary" optional rows={5} />
             </EditorSection>
-            <ScopeRows {...rows} />
+            <ScopeRows {...rows} onFill={() => setDialog('fill')} />
             <ExclusionRows {...rows} />
             <PriceRows {...rows} />
             <MilestoneRows
@@ -349,18 +308,18 @@ export function ProposalEditor({
         </div>
       </RecordFormView>
 
-      <ChangeBasisDialog
-        open={dialog === 'basis'}
-        values={values}
+      <FillFromUnitsDialog
+        open={dialog === 'fill'}
+        locale={values.locale}
         onClose={() => setDialog(null)}
-        onApply={(change, messages) => {
+        onFill={(published) => {
           setDialog(null);
-          if (isSame(change, basisNow)) return;
-          applyBasis(change);
-          setNotes({
-            messages: ['Model, units or language changed. Save the draft to use it.', ...messages],
-            undo: { before: basisNow, after: change },
-          });
+          const filled = addPublished(values, published);
+          const count = filled.scope.length - values.scope.length;
+          set('headings', filled.headings);
+          set('scope', filled.scope);
+          set('exclusions', filled.exclusions);
+          notify(count > 0 ? `${plural(count, 'row')} added to the scope.` : 'These rows are in the scope already.');
         }}
       />
       <EditSentDialog

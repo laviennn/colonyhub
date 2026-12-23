@@ -7,11 +7,13 @@ import {
   createInvoiceFromMilestone,
   createProject,
   duplicateInvoice,
+  getBreakdown,
   getInvoice,
   getPostgresDb,
   invoices,
   issueInvoice,
   listInvoices,
+  projectDeliverables,
   projectMilestones,
   reopenMilestone,
   saveClient,
@@ -140,6 +142,26 @@ describe.skipIf(!databaseUrl)('invoices', () => {
         ['web-development', 2_000_000],
       ]);
       expect(await done(bill(second!.id))).toMatchObject({ kind: 'pelunasan' });
+    });
+
+    it('bills and earns without any unit when the proposal had only headings of its own', async () => {
+      const id = randomUuid();
+      const project = await approve({
+        units: [],
+        headings: [{ id, title: 'Pendampingan acara', unit: null }],
+        scope: [{ id: randomUuid(), headingId: id, text: 'Rapat mingguan' }],
+        lines: [{ ...priced('creative', 10_000_000), unit: null }],
+      });
+      expect(project.units).toEqual([]);
+      const work = await getPostgresDb().select().from(projectDeliverables).where(eq(projectDeliverables.projectId, project.id));
+      expect(work).toMatchObject([{ title: 'Rapat mingguan', unit: null }]);
+      const [first] = await milestonesOf(project.id);
+      const made = await done(bill(first!.id));
+      expect(made.lines).toMatchObject([{ kind: 'jasa', unit: null, amount: 5_000_000 }]);
+      await saveProfile();
+      const issued = await done(issue(made, '2027-03-05', '2027-03-19'));
+      await done(pay(issued.id, '2027-03-05', 5_000_000));
+      expect(await getBreakdown('2027-03', 'unit')).toMatchObject([{ key: 'tanpa-unit', amount: 5_000_000 }]);
     });
 
     it('keeps client money as such, to the last Rupiah', async () => {

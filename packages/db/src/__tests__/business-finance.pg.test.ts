@@ -78,7 +78,8 @@ describe.skipIf(!databaseUrl)('migration 0009', () => {
     const id = await invoice();
     const line = { invoice_id: id, sort: 0, kind: 'jasa', unit: 'creative', description: 'x', quantity: 2, unit_price: 60 };
     await expect(insert('invoice_lines', { ...line, discount: 20, amount: 101 })).rejects.toThrow(/invoice_lines_product_check/);
-    await expect(insert('invoice_lines', { ...line, unit: null, amount: 120 })).rejects.toThrow(/invoice_lines_service_unit_check/);
+    // A service may belong to no unit.
+    await insert('invoice_lines', { ...line, unit: null, amount: 120 });
     await insert('invoice_lines', { ...line, discount: 20, amount: 100 });
     const payment = { invoice_id: id, received_on: '2027-01-08', method: 'transfer', created_by: userId };
     await expect(insert('payments', { ...payment, cash_amount: 0 })).rejects.toThrow(/payments_amount_check/);

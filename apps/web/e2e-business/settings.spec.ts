@@ -97,6 +97,32 @@ test.describe('Business profile', () => {
     expect(confirmations).toEqual([undefined, true, true]);
   });
 
+  test('a known bank gets its own logo, in the form and on the invoice', async ({ page, data }) => {
+    const holder = 'PT Contoh Satu';
+    await data.fillProfile({
+      bankAccounts: [
+        { bank: 'Bank Contoh', number: '1234567890', holder },
+        { bank: 'Bank Central Asia', number: '9876543210', holder },
+      ],
+    });
+    await open(page, '/settings');
+    const panel = await openForm(page);
+    const first = panel.getByRole('group', { name: 'Account 1' });
+    await expect(first.getByRole('img')).toHaveCount(0);
+    await first.getByLabel('Bank').fill('mandiri');
+    await expect(first.getByRole('img', { name: 'Logo of Bank Mandiri' })).toBeVisible();
+    await expect(panel.getByRole('group', { name: 'Account 2' }).getByRole('img', { name: 'Logo of BCA' })).toBeVisible();
+
+    const { id } = await data.addInvoice();
+    await open(page, `/finance/invoices/${id}/print`);
+    const logo = page.locator('.pd-account img');
+    await expect(logo).toHaveCount(1);
+    await expect(logo).toHaveAttribute('src', '/banks/bca.svg');
+    await expect(page.locator('.pd-account').last()).toContainText('Bank Central Asia');
+    expect(await logo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    await expect(page.locator('.pd-account').first()).toContainText('Bank Contoh');
+  });
+
   test('the API refuses another bank account without the confirmation', async ({ data, api }) => {
     const { revision, ...input } = await data.fillProfile();
     const bankAccounts = [{ ...input.bankAccounts[0]!, number: '1234567899' }];

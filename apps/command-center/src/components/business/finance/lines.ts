@@ -56,7 +56,6 @@ export function lineIssues(texts: readonly string[]): Record<string, string> {
   const issues: Record<string, string> = {};
   readLines(texts).forEach((row, index) => {
     if (!row.description.trim()) issues[`lines.${index}.description`] = 'Required.';
-    if (row.kind === 'jasa' && !row.unit) issues[`lines.${index}.unit`] = 'Choose a unit for this service line.';
     if (!quantityOf(row.quantity)) issues[`lines.${index}.quantity`] = 'Enter a number from 1.';
     if (amountOf(row.unitPrice) === null) issues[`lines.${index}.unitPrice`] = AMOUNT_HELP;
     if (amountOf(row.discount) === null) issues[`lines.${index}.discount`] = AMOUNT_HELP;

@@ -1,6 +1,6 @@
 import { clientDate, clientPeriod, REPORT_TEXT, type ClientLocale, type ReportSnapshot } from '@colonyhub/content/business';
 import type { Letterhead } from '../print/letterhead';
-import { PrintDocument, PrintFacts, PrintList, PrintSection, PrintTable } from '../print/PrintDocument';
+import { PrintDocument, PrintList, PrintSection, PrintTable } from '../print/PrintDocument';
 
 /** A report on paper, with the same parts and words as the page that the client opens. */
 export function ReportPrint({
@@ -17,22 +17,22 @@ export function ReportPrint({
   const text = REPORT_TEXT[locale];
   const month = clientPeriod(period, locale);
   return (
-    <PrintDocument name={`${text.title} ${month}`} locale={locale} letterhead={letterhead}>
-      <div className="pd-title">
-        {isDraft ? <p className="pd-mark">{text.draft}</p> : null}
-        <p>
+    <PrintDocument
+      name={`${text.title} ${month}`}
+      locale={locale}
+      letterhead={letterhead}
+      mark={isDraft ? text.draft : null}
+      intro={
+        <>
           {text.preparedFor} <span className="pd-strong">{clientName}</span>
-        </p>
-        <h1>
-          {text.title} {month}
-        </h1>
-        <PrintFacts
-          facts={[
-            { term: text.project, text: projectName },
-            ...(sharedOn ? [{ term: text.sharedOn, text: clientDate(sharedOn, locale) }] : []),
-          ]}
-        />
-      </div>
+        </>
+      }
+      title={`${text.title} ${month}`}
+      facts={[
+        { term: text.project, text: projectName },
+        ...(sharedOn ? [{ term: text.sharedOn, text: clientDate(sharedOn, locale) }] : []),
+      ]}
+    >
       {content.metrics.length > 0 ? (
         <PrintSection title={text.metrics}>
           <PrintTable

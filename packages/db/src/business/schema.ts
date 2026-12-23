@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  customType,
   date,
   index,
   integer,
@@ -67,7 +68,15 @@ import type {
   PlacementStatus,
   PlatformAccount,
 } from '@colonyhub/content/business';
+import { readStoredDraft } from '@colonyhub/content/business';
 import { users } from '../schema';
+
+/** What a proposal says. One from before its scope had headings is read as if it had them. */
+const proposalContent = customType<{ data: ProposalDraft; driverData: string }>({
+  dataType: () => 'jsonb',
+  toDriver: (draft) => JSON.stringify(draft),
+  fromDriver: (stored: unknown) => readStoredDraft((typeof stored === 'string' ? JSON.parse(stored) : stored) as ProposalDraft),
+});
 
 /**
  * Business Command Center foundation (Track 07).
@@ -340,7 +349,7 @@ export const proposals = pgTable(
     model: text('model').$type<Model>().notNull(),
     locale: text('locale').$type<ClientLocale>().notNull(),
     status: text('status').$type<ProposalStatus>().notNull().default('draft'),
-    draftJson: jsonb('draft_json').$type<ProposalDraft>().notNull(),
+    draftJson: proposalContent('draft_json').notNull(),
     /** The `versionNo` that was sent last, 0 before the first time. */
     currentVersion: integer('current_version').notNull().default(0),
     validUntil: date('valid_until'),
@@ -366,7 +375,7 @@ export const proposalVersions = pgTable(
       .notNull()
       .references(() => proposals.id, { onDelete: 'restrict' }),
     versionNo: integer('version_no').notNull(),
-    contentJson: jsonb('content_json').$type<ProposalDraft>().notNull(),
+    contentJson: proposalContent('content_json').notNull(),
     contentHash: text('content_hash').notNull(),
     onceTotal: bigint('once_total', { mode: 'number' }).notNull(),
     monthlyTotal: bigint('monthly_total', { mode: 'number' }).notNull(),
@@ -502,7 +511,7 @@ export const projectDeliverables = pgTable(
     projectId: uuid('project_id')
       .notNull()
       .references(() => clientProjects.id, { onDelete: 'restrict' }),
-    unit: text('unit').$type<UnitSlug>().notNull(),
+    unit: text('unit').$type<UnitSlug>(),
     title: text('title').notNull(),
     status: text('status').$type<DeliverableStatus>().notNull().default('belum'),
     assigneeId: uuid('assignee_id').references(() => teamMembers.id, { onDelete: 'restrict' }),

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { proposalInputSchema, type ProposalDraft } from '@colonyhub/content/business';
-import { changeRow, moneyOf, packRows, readDraft, removeMilestone, rowsOf, toInput, valuesOf, type EditorValues } from '../draft-form';
+import { changeRow, moneyOf, moveRow, packRows, readDraft, removeHeading, removeMilestone, rowsOf, toInput, valuesOf, type EditorValues } from '../draft-form';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const clientId = id(900);
@@ -8,9 +8,17 @@ const draft: ProposalDraft = {
   title: 'Website perusahaan',
   model: 'seed',
   locale: 'id',
-  units: ['creative', 'web-development'],
+  units: ['creative'],
   summary: "Line satu\nLine dua",
-  scope: [{ id: id(1), unit: 'creative', text: 'Desain' }],
+  headings: [
+    { id: id(20), title: 'Desain', unit: 'creative' },
+    { id: id(21), title: 'Lainnya', unit: null },
+  ],
+  scope: [
+    { id: id(1), headingId: id(20), text: 'Desain' },
+    { id: id(22), headingId: id(21), text: 'Rapat' },
+    { id: id(23), headingId: id(20), text: 'Logo' },
+  ],
   exclusions: [{ id: id(2), text: 'Foto produk' }],
   lines: [
     { id: id(3), unit: 'creative', kind: 'jasa', billing: 'sekali', description: 'Desain', amount: 10_000_000 },
@@ -96,4 +104,23 @@ it('bills an installment on approval when its milestone is removed, and says whi
 it('changes one row and no other', () => {
   const texts = packRows([{ id: 'a', text: 'x' }, { id: 'b', text: 'y' }]);
   expect(changeRow(texts, 'b', { text: 'z' })).toEqual(packRows([{ id: 'a', text: 'x' }, { id: 'b', text: 'z' }]));
+});
+
+it('moves a heading past the next one, and a row past the next one under the same heading', () => {
+  const idsOf = (texts: string[]) => texts.map((text) => JSON.parse(text).id);
+  const { headings, scope } = values();
+  expect(idsOf(moveRow(headings, id(20), 1))).toEqual([id(21), id(20)]);
+  expect(idsOf(moveRow(scope, id(1), 1, 'headingId'))).toEqual([id(23), id(22), id(1)]);
+  expect(idsOf(moveRow(scope, id(23), -1, 'headingId'))).toEqual([id(23), id(22), id(1)]);
+  // At an end, or under another heading only: it stays.
+  expect(moveRow(headings, id(20), -1)).toEqual(headings);
+  expect(moveRow(scope, id(22), 1, 'headingId')).toEqual(scope);
+});
+
+it('takes the rows of a heading along when it is deleted, and no others', () => {
+  const left = removeHeading(values(), id(20));
+  expect(rowsOf('headings', left.headings).map((row) => row.id)).toEqual([id(21)]);
+  expect(rowsOf('scope', left.scope).map((row) => row.id)).toEqual([id(22)]);
+  expect(toInput(values(left), clientId).draft.units).toEqual(['creative']);
+  expect(toInput(values({ ...left, lines: [] }), clientId).draft.units).toEqual([]);
 });

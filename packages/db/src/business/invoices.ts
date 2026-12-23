@@ -354,7 +354,7 @@ function milestoneLines(
 ): { lines: InvoiceLineInput[]; warning: MilestoneInvoice['warning'] } {
   const line = { quantity: 1, discount: 0 };
   if (!content || amount! > proposalTotals(content).once) {
-    return { lines: [{ ...line, kind: 'jasa', unit: units[0]!, description: title, unitPrice: amount! }], warning: 'periksa_baris' };
+    return { lines: [{ ...line, kind: 'jasa', unit: units[0] ?? null, description: title, unitPrice: amount! }], warning: 'periksa_baris' };
   }
   const priced = content.lines.filter(({ billing }) => billing === 'sekali');
   const parts = allocateProRata(priced.map((row) => row.amount), amount!);

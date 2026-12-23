@@ -85,7 +85,7 @@ export function LineRows({
               <RowField label="Unit" {...at('unit')}>
                 {(control) => (
                   <select {...control} className="cc-select" value={row.unit} onChange={(event) => set({ unit: event.target.value })}>
-                    <option value="">{row.kind === 'jasa' ? 'Choose a unit' : 'No unit'}</option>
+                    <option value="">No unit</option>
                     {optionsOf(UNIT_LABELS).map(([unit, text]) => (
                       <option key={unit} value={unit}>
                         {text}

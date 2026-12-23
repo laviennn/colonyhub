@@ -87,25 +87,27 @@ test.describe('Making and sending', () => {
     await button(page, 'Create draft').click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
     await expect(page).toHaveTitle('Proposal | colonyhub');
-    await expect(page.getByRole('group', { name: 'Scope Creative' }).getByRole('textbox').first()).not.toHaveValue('');
 
     // Everything that is missing at once, each leading to its place.
     await button(page, 'Send…').click();
     const problems = page.getByRole('group', { name: /Cannot be sent yet/ });
     await expect(problems).toBeFocused();
-    await expect(problems.getByRole('button')).toHaveText([/^Valid until/, /^Prices/]);
+    await expect(problems.getByRole('button')).toHaveText([/^Valid until/, /^Scope/, /^Prices/]);
     await problems.getByRole('button', { name: /^Prices/ }).click();
     await expect(page.getByRole('heading', { name: 'Prices', exact: true })).toBeFocused();
     await problems.getByRole('button', { name: /^Valid until/ }).click();
     await expect(page.getByLabel('Valid until')).toBeFocused();
     await page.getByLabel('Valid until').fill(shiftDate(todayJakarta(), { days: 14 }));
 
+    await button(page, '+ Add heading').click();
+    await page.getByLabel('Heading', { exact: true }).fill('Website');
+    await page.getByLabel('Website, row 1').fill('Desain dan pembuatan halaman');
     const price = await addRow(page, '+ Add price', 'Price 1');
     await price.getByLabel('Description').fill('Desain dan pembuatan');
     await price.getByLabel('Amount (Rp)').fill('12500000');
     await expect(totals(page)).toContainText('Rp12.500.000');
-    await price.getByLabel('Unit').focus();
-    await price.getByLabel('Unit').selectOption('Creative');
+    await price.getByLabel('Unit (optional)').focus();
+    await price.getByLabel('Unit (optional)').selectOption('Creative');
     await expect(price.getByLabel('Amount (Rp)')).toHaveValue('12.500.000');
     const first = await addRow(page, '+ Add installment', 'Installment 1');
     await first.getByLabel('Name').fill('Uang muka');
@@ -322,26 +324,67 @@ test.describe('Making and sending', () => {
 });
 
 test.describe('The editor', () => {
-  test('other units keep what was typed, say what changed and can be undone', async ({ page, data }) => {
+  test('free headings without a unit are added, ordered, deleted and saved', async ({ page, data }) => {
     const { id } = await data.addProposal();
     await open(page, `/proposals/${id}`);
-    const own = page.getByRole('group', { name: 'Scope Creative' }).getByRole('textbox').first();
-    await own.fill('Isian saya sendiri');
-    const choose = async (from: string, to: string) => {
-      const dialog = await openPanel(page, button(page, 'Change model or units'), 'Change model, units or language');
-      await dialog.getByRole('checkbox', { name: from }).uncheck();
-      await dialog.getByRole('checkbox', { name: to }).check();
-      await button(dialog, 'Apply').click();
+    const headingAt = (name: string) => page.getByRole('group', { name: `Scope ${name}`, exact: true });
+    const [first, added] = [headingAt('Desain'), headingAt('Pendampingan acara')];
+
+    await button(page, '+ Add heading').click();
+    const empty = headingAt('Heading 2');
+    await expect(empty.getByLabel('Heading', { exact: true })).toBeFocused();
+    await empty.getByLabel('Heading', { exact: true }).fill('Pendampingan acara');
+    await expect(added.getByLabel('Unit (optional)')).toHaveValue('');
+    await added.getByLabel('Pendampingan acara, row 1').fill('Rapat mingguan');
+    await button(added, '+ Add row to Pendampingan acara').click();
+    await expect(added.getByLabel('Pendampingan acara, row 2')).toBeFocused();
+    await added.getByLabel('Pendampingan acara, row 2').fill('Dokumentasi');
+
+    await button(added, 'Move Pendampingan acara, row 2 up').press('Enter');
+    await expect(added.getByLabel('Pendampingan acara, row 1')).toHaveValue('Dokumentasi');
+    await button(added, 'Move Pendampingan acara up').click();
+    await button(page, 'Save draft').click();
+    await expect(noticeOf(page)).toContainText('Draft saved.');
+    const { headings, scope, units } = (await data.proposal(id))!.proposal.draftJson;
+    expect(headings.map(({ title, unit }) => [title, unit])).toEqual([['Pendampingan acara', null], ['Desain', 'creative']]);
+    expect(scope.map(({ text }) => text)).toEqual(['Desain halaman utama', 'Dokumentasi', 'Rapat mingguan']);
+    expect(units).toEqual(['creative']);
+
+    // What was written under it goes too, so it asks first.
+    await button(first, 'Delete heading Desain').click();
+    const question = page.getByRole('dialog', { name: 'Delete heading' });
+    await button(question, 'Cancel').click();
+    await expect(first).toBeVisible();
+    await button(first, 'Delete heading Desain').click();
+    await button(question, 'Delete heading').click();
+    await expect(first).toHaveCount(0);
+    await expect(added).toBeVisible();
+  });
+
+  test('the texts of a unit are added below what was typed, once and in the language of the proposal', async ({ page, data }) => {
+    const { id } = await data.addProposal({ draft: { locale: 'en' } });
+    await open(page, `/proposals/${id}`);
+    const social = page.getByRole('group', { name: 'Scope Social Unit', exact: true });
+    const fill = async () => {
+      const dialog = await openPanel(page, button(page, 'Fill from colonyhub units'), 'Fill from colonyhub units');
+      await expect(dialog).toContainText('in English');
+      await dialog.getByRole('checkbox', { name: 'Social' }).check();
+      await button(dialog, 'Add to scope').click();
       await expectPanelClosed(page);
     };
-    await choose('Creative', 'Social');
-    await expect(page.getByText('Scope rows you wrote for a unit that is no longer chosen are kept: 1')).toBeVisible();
-    await expect(own).toHaveValue('Isian saya sendiri');
-    await expect(page.getByRole('group', { name: 'Scope Social' }).getByRole('textbox')).not.toHaveCount(0);
-    await button(page, 'Undo').click();
-    await expect(page.getByRole('group', { name: 'Scope Social' })).toHaveCount(0);
-    await expect(own).toHaveValue('Isian saya sendiri');
-    expect((await data.proposal(id))!.proposal.draftJson.units).toEqual(['creative']);
+    await fill();
+    await expect(noticeOf(page)).toContainText('added to the scope.');
+    await expect(social.getByLabel('Unit (optional)')).toHaveValue('social');
+    await expect(page.getByLabel('Desain, row 1')).toHaveValue('Desain halaman utama');
+    await fill();
+    await expect(noticeOf(page)).toContainText('These rows are in the scope already.');
+    await expect(social).toHaveCount(1);
+
+    // The language changes the fixed texts only.
+    const row = social.getByLabel('Social Unit, row 1');
+    const text = await row.inputValue();
+    await page.getByRole('radio', { name: 'Indonesian' }).check();
+    await expect(row).toHaveValue(text);
   });
 
   test('a change by someone else keeps the typed text', async ({ page, data }) => {
@@ -537,10 +580,11 @@ test.describe('The editor', () => {
     await page.setViewportSize({ width: 375, height: 667 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const rows = Array.from({ length: 60 }, (_, index) => index);
+    const headings = UNIT_SLUGS.map((unit) => ({ id: crypto.randomUUID(), title: `Bagian ${unit}`, unit }));
     const { id } = await data.addProposal({
       draft: {
-        units: [...UNIT_SLUGS],
-        scope: rows.map((row) => ({ id: crypto.randomUUID(), unit: UNIT_SLUGS[row % 6]!, text: `Scope ${row}` })),
+        headings,
+        scope: rows.map((row) => ({ id: crypto.randomUUID(), headingId: headings[row % 6]!.id, text: `Scope ${row}` })),
       },
     });
     await open(page, `/proposals/${id}`);

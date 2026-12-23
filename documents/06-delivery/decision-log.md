@@ -223,3 +223,14 @@
 - WebMCP: two read-only tools (`get_colonyhub_overview`, `get_contact_options`) that return what the site already publishes. They send nothing.
 - Approved by: user (deploy approved 2026-12-24).
 - Affected: `apps/web`, `packages/ui/src/styles`, `ui-ux-baseline.md`.
+
+### 2026-12-24 — Proposals with free headings, and client PDFs in the look of the site
+- Previous position: the scope of a proposal was grouped by colonyhub Unit, every service price needed a Unit, a new proposal started with the published Unit texts, and printed documents were plain white.
+- Language: one language per proposal, Indonesian or English, chosen at the top of the editor. It changes the fixed texts and dates only. Nothing that someone wrote is translated.
+- Scope: free headings with rows that can be added, deleted and moved. A Unit is optional, for headings and for prices in proposals and invoices. The client sees the titles of the headings and no Unit names. "Fill from colonyhub units" adds the published texts for who wants them.
+- Effects: a project may have no Units, its deliverables may have none, and Finance has a "No unit" group. Proposals from before this change keep their texts; their headings are the names of the Units.
+- PDFs: a proposal opens with a navy cover, an invoice and a report with a navy letterhead. Totals stand in a navy box with lime amounts. Only the approved tokens and fonts are used.
+- Bank logos: an invoice shows the bank's own, unchanged logo above the account, found from the bank name in the business profile (34 banks, `apps/command-center/public/banks`). An unknown bank stays text; a logo is never drawn or imitated.
+- Database: migration `0013_optional_units.sql` only loosens rules. It has to be applied before the release.
+- Approved by: user (design approved 2026-12-24).
+- Affected: `documents/06-delivery/implementation/08-client-documents/design.md`, `packages/content/src/business`, `packages/db/src/business`, `apps/command-center` (proposals, finance, projects, reports, print), `apps/web` review page.

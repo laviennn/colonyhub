@@ -1,19 +1,20 @@
 'use client';
 
-import { type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   ON_APPROVAL,
   parseRupiah,
   randomUuid,
-  UNIT_SLUGS,
-  type UnitSlug,
 } from '@colonyhub/content/business';
 import { optionsOf, RowField, rupiahText, UNIT_LABELS, useRowFocus } from '../shared';
+import { ConfirmDialog } from './ConfirmDialog';
 import {
   changeRow,
   moneyOf,
+  moveRow,
   ON_DATE,
   packRows,
+  removeHeading,
   removeMilestone,
   rowsOf,
   type EditorValues,
@@ -21,10 +22,17 @@ import {
   type RowOf,
 } from './draft-form';
 import { BILLING_LABELS, KIND_LABELS } from './labels';
-import { PLACES, scopeRowName } from './problems';
+import { headingName, PLACES, scopeRowName } from './problems';
 
 /** The limits of the server, so that nobody types a row that cannot be saved. */
-const MAX_ROWS: Record<RowList, number> = { scope: 100, exclusions: 100, lines: 100, milestones: 50, installments: 50 };
+const MAX_ROWS: Record<RowList, number> = {
+  headings: 50,
+  scope: 100,
+  exclusions: 100,
+  lines: 100,
+  milestones: 50,
+  installments: 50,
+};
 
 export type RowsProps = {
   values: EditorValues;
@@ -62,12 +70,10 @@ function useRows<L extends RowList>({ values, set }: RowsProps, list: L) {
     canAdd: rows.length < MAX_ROWS[list],
     change: (id: string, change: Partial<Record<keyof RowOf<L>, string>>) =>
       set(list, changeRow(values[list], id, change as Record<string, string>)),
-    /** `at` puts it in the middle, for a list that is shown in groups. */
-    add: (row: Omit<RowOf<L>, 'id'>, at = rows.length) => {
+    add: (row: Omit<RowOf<L>, 'id'>) => {
       const id = randomUuid();
       focus.focusNext(id);
-      const [added] = packRows([{ id, ...row }]);
-      set(list, [...values[list].slice(0, at), added!, ...values[list].slice(at)]);
+      set(list, [...values[list], ...packRows([{ id, ...row }])]);
     },
     remove: (id: string) => {
       focus.focusNext(null);
@@ -98,7 +104,7 @@ function TextRow({
   path,
   value,
   issues,
-  before,
+  tools,
   onChange,
   onRemove,
 }: {
@@ -106,13 +112,12 @@ function TextRow({
   path: string;
   value: string;
   issues: Record<string, string>;
-  before?: ReactNode;
+  tools?: ReactNode;
   onChange: (text: string) => void;
   onRemove: () => void;
 }) {
   return (
     <>
-      {before}
       <RowField label={name} isLabelHidden path={path} error={issues[path]}>
         {(control) => (
           <textarea
@@ -125,81 +130,150 @@ function TextRow({
           />
         )}
       </RowField>
-      <RemoveButton name={name} onClick={onRemove} />
+      <span className="cc-row-tools-end">
+        {tools}
+        <RemoveButton name={name} onClick={onRemove} />
+      </span>
     </>
   );
 }
 
-/** Per unit, because that is how a client reads it. */
-export function ScopeRows(props: RowsProps) {
-  const { values, issues } = props;
+const MoveButtons = ({ name, isFirst, isLast, onMove }: { name: string; isFirst: boolean; isLast: boolean; onMove: (step: -1 | 1) => void }) =>
+  ([-1, 1] as const).map((step) => {
+    const isEnd = step === -1 ? isFirst : isLast;
+    return (
+      <button
+        key={step}
+        type="button"
+        className="cc-btn cc-btn--ghost cc-row-move"
+        aria-disabled={isEnd}
+        onClick={({ currentTarget }) => {
+          if (isEnd) return;
+          onMove(step);
+          // Moving it in the page can take the focus away.
+          requestAnimationFrame(() => currentTarget.focus());
+        }}
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d={step === -1 ? 'M3.5 10 8 5.5l4.5 4.5' : 'M3.5 6 8 10.5 12.5 6'} />
+        </svg>
+        <span className="cc-sr">
+          Move {name} {step === -1 ? 'up' : 'down'}
+        </span>
+      </button>
+    );
+  });
+
+/** Headings with the work under them. The headings are free; a unit is only for colonyhub. */
+export function ScopeRows({ onFill, ...props }: RowsProps & { onFill: () => void }) {
+  const { values, issues, set } = props;
+  const headings = useRows(props, 'headings');
   const list = useRows(props, 'scope');
-  const units = UNIT_SLUGS.filter((unit) => values.units.includes(unit) || list.rows.some((row) => row.unit === unit));
-  const indexOf = (id: string) => list.rows.findIndex((row) => row.id === id);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const scope = { headings: headings.rows, scope: list.rows };
+
+  const remove = (id: string) => {
+    const left = removeHeading(values, id);
+    headings.focusNext(null);
+    set('headings', left.headings);
+    set('scope', left.scope);
+  };
+  const add = () => {
+    const id = randomUuid();
+    headings.focusNext(id);
+    set('headings', [...values.headings, ...packRows([{ id, title: '', unit: '' }])]);
+    if (list.canAdd) set('scope', [...values.scope, ...packRows([{ id: randomUuid(), headingId: id, text: '' }])]);
+  };
+
   return (
     <EditorSection part="scope" issue={issues.scope}>
-      {units.length === 0 ? <p className="cc-ss-muted">Choose units first with Change model or units.</p> : null}
-      <div ref={list.ref} className="cc-stack">
-        {units.map((unit) => {
-          const isChosen = values.units.includes(unit);
-          const own = list.rows.filter((row) => row.unit === unit);
-          return (
-            <div key={unit} role="group" aria-label={`Scope ${UNIT_LABELS[unit]}`} className="cc-stack cc-stack--tight">
-              <h3 className="cc-section-title">
-                {UNIT_LABELS[unit]}
-                {isChosen ? null : <span className="cc-ss-error"> This unit is not chosen</span>}
-              </h3>
-              {own.map((row) => {
-                const index = indexOf(row.id);
-                const name = scopeRowName(list.rows, index);
-                const unitPath = `scope.${index}.unit`;
-                return (
-                  <div key={row.id} data-row={row.id} className="cc-text-row">
-                    <TextRow
+      <p className="cc-ss-muted">
+        Write your own headings. A unit is optional: it sorts the work and income in the Command Center, and the client does not see it.
+      </p>
+      <div ref={headings.ref} className="cc-stack">
+        <div ref={list.ref} className="cc-stack">
+          {headings.rows.map((heading, place) => {
+            const name = headingName(headings.rows, place);
+            const field = rowFields(`headings.${place}`, issues);
+            const own = list.rows.filter(({ headingId }) => headingId === heading.id);
+            return (
+              <div key={heading.id} data-row={heading.id} role="group" aria-label={`Scope ${name}`} className="cc-row-card">
+                <div className="cc-row-fields">
+                  {field.text('title', 'Heading', heading.title, 200, (title) => headings.change(heading.id, { title }))}
+                  {field.select('unit', 'Unit (optional)', UNIT_OPTIONS, heading.unit, (unit) => headings.change(heading.id, { unit }))}
+                </div>
+                <div className="cc-stack cc-stack--tight">
+                  {own.map((row, position) => {
+                    const index = list.rows.indexOf(row);
+                    const rowName = scopeRowName(scope, index);
+                    return (
+                      <div key={row.id} data-row={row.id} className="cc-text-row cc-text-row--movable">
+                        <TextRow
+                          name={rowName}
+                          path={`scope.${index}.text`}
+                          value={row.text}
+                          issues={issues}
+                          onChange={(text) => list.change(row.id, { text })}
+                          onRemove={() => list.remove(row.id)}
+                          tools={
+                            <MoveButtons
+                              name={rowName}
+                              isFirst={position === 0}
+                              isLast={position === own.length - 1}
+                              onMove={(step) => set('scope', moveRow(values.scope, row.id, step, 'headingId'))}
+                            />
+                          }
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="cc-row-tools">
+                  {list.canAdd ? (
+                    <AddButton onClick={() => list.add({ headingId: heading.id, text: '' })}>
+                      Add row<span className="cc-sr"> to {name}</span>
+                    </AddButton>
+                  ) : null}
+                  <span className="cc-row-tools-end">
+                    <MoveButtons
                       name={name}
-                      path={`scope.${index}.text`}
-                      value={row.text}
-                      issues={issues}
-                      onChange={(text) => list.change(row.id, { text })}
-                      onRemove={() => list.remove(row.id)}
+                      isFirst={place === 0}
+                      isLast={place === headings.rows.length - 1}
+                      onMove={(step) => set('headings', moveRow(values.headings, heading.id, step))}
                     />
-                    {isChosen ? null : (
-                      <RowField label="Move to unit" path={unitPath} error={issues[unitPath]}>
-                        {(control) => (
-                          <select
-                            {...control}
-                            className="cc-select"
-                            value={row.unit}
-                            onChange={(event) => list.change(row.id, { unit: event.target.value })}
-                          >
-                            {optionsOf(UNIT_LABELS)
-                              .filter(([value]) => value === row.unit || values.units.includes(value))
-                              .map(([value, text]) => (
-                                <option key={value} value={value}>
-                                  {text}
-                                </option>
-                              ))}
-                          </select>
-                        )}
-                      </RowField>
-                    )}
-                  </div>
-                );
-              })}
-              {isChosen && list.canAdd ? (
-                <AddButton
-                  onClick={() => {
-                    const last = own.at(-1);
-                    list.add({ unit, text: '' }, last ? indexOf(last.id) + 1 : undefined);
-                  }}
-                >
-                  Add scope {UNIT_LABELS[unit]}
-                </AddButton>
-              ) : null}
-            </div>
-          );
-        })}
+                    <button
+                      type="button"
+                      className="cc-btn cc-btn--ghost"
+                      onClick={() => (own.some(({ text }) => text.trim()) ? setRemoving(heading.id) : remove(heading.id))}
+                    >
+                      Delete heading<span className="cc-sr"> {name}</span>
+                    </button>
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <div className="cc-row-tools">
+          {headings.canAdd ? <AddButton onClick={add}>Add heading</AddButton> : null}
+          <button type="button" className="cc-btn cc-btn--ghost" onClick={onFill}>
+            Fill from colonyhub units
+          </button>
+        </div>
       </div>
+      <ConfirmDialog
+        open={removing !== null}
+        title="Delete heading"
+        submitLabel="Delete heading"
+        isDanger
+        onClose={() => setRemoving(null)}
+        onDone={() => {
+          remove(removing!);
+          setRemoving(null);
+        }}
+      >
+        <p>The rows under this heading are deleted too.</p>
+      </ConfirmDialog>
     </EditorSection>
   );
 }
@@ -229,6 +303,7 @@ export function ExclusionRows(props: RowsProps) {
 }
 
 type Options = readonly (readonly [value: string, text: string])[];
+const UNIT_OPTIONS: Options = [['', 'No unit'], ...optionsOf(UNIT_LABELS)];
 
 /** The fields of one row, by the name the server uses. */
 function rowFields(prefix: string, issues: Record<string, string>) {
@@ -319,12 +394,8 @@ function RowCard({
 }
 
 export function PriceRows(props: RowsProps) {
-  const { values, issues, set } = props;
+  const { issues, set } = props;
   const list = useRows(props, 'lines');
-  const unitOptions = (current: string): Options => [
-    ['', 'No unit'],
-    ...optionsOf(UNIT_LABELS).filter(([unit]) => unit === current || values.units.includes(unit)),
-  ];
   return (
     <EditorSection part="lines" issue={issues.lines}>
       <p className="cc-ss-muted">
@@ -337,7 +408,7 @@ export function PriceRows(props: RowsProps) {
             <RowCard key={row.id} id={row.id} name={`Price ${index + 1}`} onRemove={() => list.remove(row.id)}>
               {field.text('description', 'Description', row.description, 300, (description) => list.change(row.id, { description }))}
               {field.amount('Amount', row.amount, (amount) => list.change(row.id, { amount }))}
-              {field.select('unit', 'Unit', unitOptions(row.unit), row.unit, (unit) => list.change(row.id, { unit }))}
+              {field.select('unit', 'Unit (optional)', UNIT_OPTIONS, row.unit, (unit) => list.change(row.id, { unit }))}
               {field.select('kind', 'Type', optionsOf(KIND_LABELS), row.kind, (kind) => list.change(row.id, { kind }))}
               {field.select('billing', 'Billing', optionsOf(BILLING_LABELS), row.billing, (billing) => {
                 list.change(row.id, { billing });
@@ -351,7 +422,7 @@ export function PriceRows(props: RowsProps) {
           <AddButton
             onClick={() =>
               list.add({
-                unit: values.units.length === 1 ? (values.units[0] as UnitSlug) : '',
+                unit: '',
                 kind: 'jasa',
                 billing: 'sekali',
                 description: '',

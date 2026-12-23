@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { endOfDayJakarta, shiftDate, todayJakarta, type ProposalDraft } from '@colonyhub/content/business';
 import {
@@ -277,15 +277,13 @@ describe.skipIf(!databaseUrl)('proposals', () => {
     });
 
     it('names every problem by its place, and sends nothing', async () => {
-      const draft = readyDraft({ scope: [] });
-      draft.lines[0]!.unit = null;
+      const draft = readyDraft({ headings: [], scope: [] });
       draft.installments.push({ id: crypto.randomUUID(), label: 'Kosong', amount: 0, milestoneId: null, dueOn: null });
       const { proposal, lead } = await addDraft({ draft, validUntil: shiftDate(today, { days: -1 }) });
       const result = await send(proposal.id, 1);
       expect(result).toEqual(refused('proposal_incomplete'));
       expect(Object.keys((result as { issues: object }).issues)).toEqual([
         'scope',
-        'lines.0.unit',
         'installments.2.amount',
         'validUntil',
       ]);
@@ -305,6 +303,18 @@ describe.skipIf(!databaseUrl)('proposals', () => {
       for (const message of Object.values(issues)) expect(message.length).toBeGreaterThan(10);
       expect((await proposalNow(proposal.id)).status).toBe('draft');
       expect(await db().$count(proposalVersions)).toBe(0);
+    });
+
+    it('reads a proposal from before there were headings, and sends it with the names of its units', async () => {
+      const { proposal } = await addDraft();
+      const { headings, scope, ...rest } = proposal.draftJson;
+      const old = { ...rest, scope: scope.map(({ id, text }) => ({ id, unit: 'creative', text })) };
+      await db().execute(sql`update proposals set draft_json = ${JSON.stringify(old)}::jsonb where id = ${proposal.id}`);
+      const now = await proposalNow(proposal.id);
+      expect(now.draftJson.headings).toMatchObject([{ title: 'Creative Unit', unit: 'creative' }]);
+      expect(now.draftJson.scope.map(({ text }) => text)).toEqual(scope.map(({ text }) => text));
+      expect(headings).toHaveLength(2);
+      expect(await send(proposal.id, 1)).toMatchObject({ ok: true });
     });
 
     it('can be sent on the last day it is valid, in Jakarta', async () => {

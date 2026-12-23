@@ -92,7 +92,8 @@ it('adds up lines by kind and refuses lines that cannot be billed', () => {
   const accepts = (change: object) => invoiceLineSchema.safeParse({ ...line, ...change }).success;
   expect(accepts({})).toBe(true);
   expect(accepts({ kind: 'titipan', unit: null })).toBe(true);
-  for (const bad of [{ unit: null }, { quantity: 0 }, { quantity: 1.5 }, { discount: 1501 }, { unitPrice: 1_000_000_000_000 }]) {
+  expect(accepts({ unit: null })).toBe(true);
+  for (const bad of [{ quantity: 0 }, { quantity: 1.5 }, { discount: 1501 }, { unitPrice: 1_000_000_000_000 }]) {
     expect(accepts(bad), JSON.stringify(bad)).toBe(false);
   }
 });

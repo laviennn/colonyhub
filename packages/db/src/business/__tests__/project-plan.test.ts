@@ -3,6 +3,7 @@ import { proposalDraftSchema, proposalTotals, randomUuid, UNIT_SLUGS, type Propo
 import { planProject } from '../project-plan';
 
 const TODAY = '2027-01-08';
+const [FREE, DESIGN] = [randomUuid(), randomUuid()];
 const row = <T extends object>(values: T) => ({ id: randomUuid(), ...values });
 const line = (amount: number, more: Partial<ProposalDraft['lines'][number]> = {}) =>
   row({ unit: 'creative' as const, kind: 'jasa' as const, billing: 'sekali' as const, description: 'Desain', amount, ...more });
@@ -14,7 +15,11 @@ const draft = (overrides: Partial<ProposalDraft> = {}): ProposalDraft => ({
   locale: 'id',
   units: ['creative'],
   summary: '',
-  scope: [row({ unit: 'creative' as const, text: 'Logo' }), row({ unit: 'creative' as const, text: 'Panduan' })],
+  headings: [
+    { id: FREE, title: 'Pendampingan', unit: null },
+    { id: DESIGN, title: 'Desain', unit: 'creative' },
+  ],
+  scope: [row({ headingId: DESIGN, text: 'Logo' }), row({ headingId: FREE, text: 'Rapat' }), row({ headingId: DESIGN, text: 'Panduan' })],
   exclusions: [],
   lines: [],
   milestones: [],
@@ -26,14 +31,17 @@ const draft = (overrides: Partial<ProposalDraft> = {}): ProposalDraft => ({
 const sum = (plan: ReturnType<typeof planProject>) => plan.milestones.reduce((total, { amount }) => total + (amount ?? 0), 0);
 
 describe('planProject', () => {
-  it('makes one deliverable of every line of the scope, in its order, and none of a price', () => {
+  it('makes one deliverable of every line of the scope, in the order of the headings, and none of a price', () => {
     const content = draft({
       lines: [line(1_000), line(2_000, { kind: 'titipan', unit: null, description: 'Domain' }), line(0)],
       installments: [installment('Lunas', 3_000)],
     });
-    expect(planProject(content, TODAY).deliverables).toEqual(
-      content.scope.map(({ id, unit, text }, sort) => ({ unit, title: text, sort, sourceScopeId: id })),
-    );
+    const [logo, meeting, guide] = content.scope;
+    expect(planProject(content, TODAY).deliverables).toEqual([
+      { unit: null, title: 'Rapat', sort: 0, sourceScopeId: meeting!.id },
+      { unit: 'creative', title: 'Logo', sort: 1, sourceScopeId: logo!.id },
+      { unit: 'creative', title: 'Panduan', sort: 2, sourceScopeId: guide!.id },
+    ]);
   });
 
   it('puts an amount on its milestone and gives every other installment a milestone of its own', () => {

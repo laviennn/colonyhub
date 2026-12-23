@@ -4,13 +4,16 @@ import {
   ON_APPROVAL,
   PROPOSAL_MESSAGES,
   UNIT_SLUGS,
-  buildProposalDraft,
   monthlyDuration,
   proposalDraftSchema,
   proposalTotals,
+  publishedScope,
   randomUuid,
+  readStoredDraft,
+  scopeGroups,
   validateProposalForSend,
   unitHandling,
+  unitsOfDraft,
   withoutHandledExclusions,
   type ProposalDraft,
   type UnitSlug,
@@ -22,6 +25,7 @@ const TODAY = '2027-01-08';
 const UNTIL = '2027-01-31';
 const M1 = '11111111-1111-4111-8111-111111111111';
 const M2 = '22222222-2222-4222-8222-222222222222';
+const H1 = '33333333-3333-4333-8333-333333333333';
 const detailsOf = (unit: string) => SERVICE_DETAILS.find(({ slug }) => slug === unit)!;
 
 type Line = ProposalDraft['lines'][number];
@@ -47,7 +51,16 @@ const monthly = { startsOn: null, months: 6, issueDay: 1 };
 
 /** A Seed proposal that can be sent: 10,000,000 in two installments. */
 const ready = (overrides: Partial<ProposalDraft> = {}): ProposalDraft => ({
-  ...buildProposalDraft({ title: 'Website PT Contoh Satu', model: 'seed', units: [...MODEL_UNITS.seed], locale: 'id' }),
+  title: 'Website PT Contoh Satu',
+  model: 'seed',
+  locale: 'id',
+  units: ['creative', 'web-development'],
+  summary: '',
+  headings: [{ id: H1, title: 'Desain', unit: 'creative' }],
+  scope: [{ id: randomUuid(), headingId: H1, text: 'Logo' }],
+  exclusions: [{ id: randomUuid(), text: 'Foto produk' }],
+  monthly: null,
+  assumptions: '',
   lines: [line(6_000_000), line(4_000_000, { unit: 'web-development', description: 'Website' })],
   milestones: [
     { id: M1, title: 'Desain disetujui', dueOn: null },
@@ -68,22 +81,24 @@ function refused(value: unknown): string[] {
   );
 }
 
-describe('buildProposalDraft', () => {
-  const build = (model: 'seed' | 'grow' | 'scale', locale: 'id' | 'en' = 'id', units = [...MODEL_UNITS[model]]) =>
-    buildProposalDraft({ title: 'Contoh', model, units, locale });
-
-  it('copies the published deliverables of the Seed units word for word', () => {
-    const { scope } = build('seed');
-    const expected = (['strategy', 'creative', 'web-development'] as const).flatMap((unit) =>
-      detailsOf(unit).deliverables.id.map((text) => ({ unit, text })),
-    );
-    expect(scope.map(({ unit, text }) => ({ unit, text }))).toEqual(expected);
-    expect(scope).toHaveLength(12);
+describe('publishedScope', () => {
+  it('has a heading with the published deliverables of every unit, word for word and in the order of the site', () => {
+    for (const locale of ['id', 'en'] as const) {
+      expect(publishedScope([...UNIT_SLUGS].reverse(), locale).headings).toEqual(
+        UNIT_SLUGS.map((unit) => ({
+          title: COLONY_UNITS.find(({ slug }) => slug === unit)!.officialName,
+          unit,
+          rows: detailsOf(unit).deliverables[locale],
+        })),
+      );
+    }
+    expect(publishedScope(['social', 'creative', 'social'], 'en').headings.map(({ unit }) => unit)).toEqual(['creative', 'social']);
+    expect(publishedScope([], 'id')).toEqual({ headings: [], exclusions: [] });
   });
 
   it('names the published exclusions once, except work that an included unit does', () => {
     for (const locale of ['id', 'en'] as const) {
-      const textsOf = (units: UnitSlug[]) => build('scale', locale, units).exclusions.map(({ text }) => text);
+      const textsOf = (units: UnitSlug[]) => publishedScope(units, locale).exclusions;
       const published = (units: readonly UnitSlug[]) => units.flatMap((unit) => detailsOf(unit).exclusions[locale]);
       const handled = (texts: string[]) => texts.map(unitHandling).filter(Boolean);
 
@@ -123,69 +138,80 @@ describe('buildProposalDraft', () => {
     }
   });
 
-  it('can be filtered again when the units of a draft change', () => {
-    const { exclusions } = build('seed', 'id', ['creative']);
+  it('gives exclusions that can be filtered again when units are added', () => {
+    const exclusions = publishedScope(['creative'], 'id').exclusions.map((text) => ({ id: randomUuid(), text }));
     const own = { id: randomUuid(), text: 'Foto produk' };
     const kept = withoutHandledExclusions([...exclusions, own], ['creative', 'web-development', 'growth']);
     expect(kept).toEqual([exclusions.find(({ text }) => unitHandling(text) === 'social'), own]);
     expect(exclusions).toHaveLength(3);
   });
 
-  it('uses the units it is given, each once and in the order of the site', () => {
-    expect(build('grow').units).toEqual(['growth', 'social', 'data-analytics']);
-    expect(build('scale').units).toEqual([...UNIT_SLUGS]);
-    const chosen = build('seed', 'en', ['social', 'creative', 'social']);
-    expect(chosen.units).toEqual(['creative', 'social']);
-    expect(new Set(chosen.scope.map(({ unit }) => unit))).toEqual(new Set(['creative', 'social']));
-    expect(chosen.scope.map(({ text }) => text)).toEqual([
-      ...detailsOf('creative').deliverables.en,
-      ...detailsOf('social').deliverables.en,
+  it('leaves the site as it is when the result is edited', () => {
+    const before = JSON.stringify(SERVICE_DETAILS);
+    publishedScope(['strategy'], 'id').headings[0]!.rows.length = 0;
+    expect(JSON.stringify(SERVICE_DETAILS)).toBe(before);
+  });
+});
+
+describe('the headings of a scope', () => {
+  const heading = (title: string, unit: UnitSlug | null = null) => ({ id: randomUuid(), title, unit });
+  const row = (headingId: string, text: string) => ({ id: randomUuid(), headingId, text });
+
+  it('are free, and need no unit', () => {
+    const own = heading('Pendampingan acara');
+    const draft = ready({ headings: [own], scope: [row(own.id, 'Dokumentasi')], lines: [line(10_000_000, { unit: null })] });
+    expect(proposalDraftSchema.parse({ ...draft, units: ['growth'] })).toEqual({ ...draft, units: [] });
+    expect(problems(draft)).toEqual([]);
+  });
+
+  it('give the units of the proposal together with the prices', () => {
+    const headings = [heading('A', 'social'), heading('B')];
+    expect(unitsOfDraft({ headings, lines: [line(1, { unit: 'strategy' }), line(1, { unit: 'social' })] })).toEqual(['strategy', 'social']);
+  });
+
+  it('keep their order and that of their rows', () => {
+    const [a, b] = [heading('A'), heading('B')];
+    const scope = [row(b.id, '1'), row(a.id, '2'), row(b.id, '3')];
+    expect(scopeGroups({ headings: [a, b], scope }).map(({ title, rows }) => [title, rows.map(({ text }) => text)])).toEqual([
+      ['A', ['2']],
+      ['B', ['1', '3']],
     ]);
   });
 
-  it('has published scope for every unit', () => {
-    for (const unit of UNIT_SLUGS) {
-      for (const locale of ['id', 'en'] as const) {
-        expect(build('scale', locale).scope.filter((row) => row.unit === unit).length, unit).toBeGreaterThan(0);
-      }
-    }
+  it('must exist for every row, and have a title and a row before sending', () => {
+    const [named, unnamed] = [heading('A'), heading(' ')];
+    expect(refused(ready({ headings: [named], scope: [row(randomUuid(), 'x')] }))).toEqual(['scope.0.headingId']);
+    expect(problems({ headings: [named, unnamed], scope: [row(unnamed.id, 'x')] })).toEqual([
+      'heading_empty headings.0.title',
+      'text_required headings.1.title',
+    ]);
   });
 
-  it('invents no price, date or installment', () => {
-    expect(build('scale')).toMatchObject({
-      title: 'Contoh',
-      model: 'scale',
-      locale: 'id',
-      summary: '',
-      assumptions: '',
-      lines: [],
-      milestones: [],
-      installments: [],
-      monthly: null,
-    });
-  });
-
-  it('gives every row an id of its own, and the ids survive saving', () => {
-    const draft = build('scale');
-    const ids = [...draft.scope, ...draft.exclusions].map(({ id }) => id);
-    expect(new Set(ids).size).toBe(ids.length);
-    expect(build('scale').scope[0]!.id).not.toBe(draft.scope[0]!.id);
-    for (const model of ['seed', 'grow', 'scale'] as const) {
-      for (const locale of ['id', 'en'] as const) {
-        const built = build(model, locale);
-        expect(proposalDraftSchema.parse(JSON.parse(JSON.stringify(built)))).toEqual(built);
-      }
-    }
-  });
-
-  it('leaves the site as it is when the draft is edited', () => {
-    const before = JSON.stringify(SERVICE_DETAILS);
-    const draft = build('seed');
-    draft.scope[0]!.text = 'Changed';
-    draft.scope.length = 1;
-    draft.units.length = 0;
-    expect(JSON.stringify(SERVICE_DETAILS)).toBe(before);
-    expect(MODEL_UNITS.seed).toHaveLength(3);
+  it('are the names of the units in a proposal from before there were headings', () => {
+    const { headings, scope, ...rest } = ready();
+    const [one, two, three] = [randomUuid(), randomUuid(), randomUuid()];
+    const old = {
+      ...rest,
+      units: ['creative' as const, 'growth' as const],
+      scope: [
+        { id: one, unit: 'growth' as const, text: 'Iklan' },
+        { id: two, unit: 'creative' as const, text: 'Logo' },
+        { id: three, unit: 'growth' as const, text: 'Laporan' },
+      ],
+    };
+    const read = readStoredDraft(old);
+    expect(scopeGroups(read).map(({ title, unit, rows }) => [title, unit, rows.map(({ id }) => id)])).toEqual([
+      ['Creative Unit', 'creative', [two]],
+      ['Growth Unit', 'growth', [one, three]],
+    ]);
+    expect(read).toMatchObject(rest.lines.length ? { lines: rest.lines, units: ['creative', 'growth'] } : {});
+    // It can be saved again as it is, and reading it twice changes nothing.
+    expect(refused(read)).toEqual([]);
+    expect(readStoredDraft(read)).toEqual(read);
+    // What was emptied stays empty.
+    expect(readStoredDraft({} as never)).toEqual({});
+    expect(headings).not.toEqual([]);
+    expect(scope).not.toEqual([]);
   });
 });
 
@@ -225,7 +251,8 @@ describe('proposalDraftSchema', () => {
   it('takes a draft that is only half filled in', () => {
     const draft = ready({
       units: [],
-      scope: [{ id: randomUuid(), unit: 'growth', text: '' }],
+      headings: [{ id: H1, title: '', unit: null }],
+      scope: [{ id: randomUuid(), headingId: H1, text: '' }],
       exclusions: [{ id: randomUuid(), text: '' }],
       lines: [line(0, { description: '', unit: null })],
       milestones: [{ id: M1, title: '', dueOn: null }],
@@ -240,7 +267,7 @@ describe('proposalDraftSchema', () => {
     const draft = ready({ monthly });
     expect(refused({ ...draft, total: 1 })).toEqual(['total']);
     expect(refused({ ...draft, monthly: { ...monthly, price: 1 } })).toEqual(['monthly.price']);
-    for (const list of ['scope', 'exclusions', 'lines', 'milestones', 'installments'] as const) {
+    for (const list of ['headings', 'scope', 'exclusions', 'lines', 'milestones', 'installments'] as const) {
       const [first, ...others] = draft[list];
       expect(refused({ ...draft, [list]: [{ ...first, note: 'x' }, ...others] })).toEqual([`${list}.0.note`]);
     }
@@ -294,19 +321,12 @@ describe('validateProposalForSend', () => {
   });
 
   it('needs scope and a price', () => {
-    expect(problems({ scope: [] })).toEqual(['scope_empty scope']);
+    expect(problems({ headings: [], scope: [] })).toEqual(['scope_empty scope']);
     expect(problems({ lines: [], installments: [] })).toEqual(['lines_empty lines']);
   });
 
-  it('needs a unit for a service but not for passthrough', () => {
-    expect(problems({ lines: [line(6_000_000), line(4_000_000, { unit: null })] })).toEqual(['unit_required lines.1.unit']);
-    expect(problems({ lines: [line(6_000_000), line(4_000_000, { unit: null, kind: 'titipan' })] })).toEqual([]);
-  });
-
-  it('needs the units of its rows to be part of the proposal', () => {
-    const scope = [{ id: randomUuid(), unit: 'growth' as const, text: 'Audit SEO' }];
-    expect(problems({ scope })).toEqual(['unit_not_selected scope.0.unit']);
-    expect(problems({ lines: [line(10_000_000, { unit: 'social' })] })).toEqual(['unit_not_selected lines.0.unit']);
+  it('needs no unit, not for a service and not for passthrough', () => {
+    expect(problems({ lines: [line(6_000_000, { unit: null }), line(4_000_000, { unit: null, kind: 'titipan' })] })).toEqual([]);
   });
 
   it('needs installments that add up to the one-time lines exactly', () => {
@@ -355,7 +375,7 @@ describe('validateProposalForSend', () => {
 
   it('sends no empty row', () => {
     const empty = {
-      scope: [{ id: randomUuid(), unit: 'creative' as const, text: ' ' }],
+      scope: [{ id: randomUuid(), headingId: H1, text: ' ' }],
       exclusions: [{ id: randomUuid(), text: '' }],
       lines: [line(10_000_000, { description: '' }), line(0)],
       milestones: [{ id: M1, title: '', dueOn: null }],
@@ -392,6 +412,7 @@ describe('validateProposalForSend', () => {
 
   it('gives every problem at once, each with a message and a path in the draft', () => {
     const draft = ready({
+      headings: [],
       scope: [],
       lines: [line(10_000_000, { unit: null }), line(1, { billing: 'bulanan' })],
       installments: [
@@ -406,7 +427,6 @@ describe('validateProposalForSend', () => {
       'milestone_reused',
       'monthly_missing',
       'scope_empty',
-      'unit_required',
       'valid_until_past',
     ]);
     for (const { code, path } of found) {

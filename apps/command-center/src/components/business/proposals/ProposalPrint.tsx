@@ -62,16 +62,20 @@ export function ProposalPrint({
   const version = `${text.version.toLowerCase()} ${versionNo}`;
 
   return (
-    <PrintDocument name={`Proposal ${number} ${version}`} locale={locale} letterhead={letterhead}>
-      <div className="pd-title">
-        {mark ? <p className="pd-mark">{fill(print.marks[mark], { version: currentVersion })}</p> : null}
-        <p>
+    <PrintDocument
+      name={`Proposal ${number} ${version}`}
+      locale={locale}
+      letterhead={letterhead}
+      hasCover
+      mark={mark && fill(print.marks[mark], { version: currentVersion })}
+      intro={
+        <>
           {text.preparedFor} <span className="pd-strong">{clientName}</span>
-        </p>
-        <h1>{title}</h1>
-        <PrintFacts facts={document.facts} />
-      </div>
-
+        </>
+      }
+      title={title}
+      facts={document.facts}
+    >
       <PrintSection title={text.totalsHeading}>
         <PrintTotals totals={document.prices.map(({ total }) => total)} />
       </PrintSection>
@@ -83,9 +87,9 @@ export function ProposalPrint({
       ) : null}
 
       <PrintSection title={text.scope}>
-        {document.scope.map(({ unit, items }) => (
-          <div key={unit}>
-            <h3>{unit}</h3>
+        {document.scope.map(({ title, items }, index) => (
+          <div key={index} className="pd-group">
+            <h3>{title}</h3>
             <PrintList items={items} />
           </div>
         ))}

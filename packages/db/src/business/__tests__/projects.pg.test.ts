@@ -112,8 +112,9 @@ describe.skipIf(!databaseUrl)('projects', () => {
 
   describe('an approved proposal', () => {
     it('becomes one project with its scope as deliverables and its installments as milestones', async () => {
-      const six = [1, 2, 3, 4, 5, 6].map((n) => ({ id: randomUuid(), unit: 'creative' as const, text: `Cakupan ${n}` }));
-      const draft = readyDraft({ scope: six });
+      const headings = [{ id: randomUuid(), title: 'Desain', unit: 'creative' as const }];
+      const six = [1, 2, 3, 4, 5, 6].map((n) => ({ id: randomUuid(), headingId: headings[0]!.id, text: `Cakupan ${n}` }));
+      const draft = readyDraft({ headings, scope: six, units: ['creative'] });
       const { project, lead, proposal } = await approve(draft);
       expect(await projectRows()).toHaveLength(1);
       expect(project).toMatchObject({
@@ -121,7 +122,7 @@ describe.skipIf(!databaseUrl)('projects', () => {
         leadId: lead.id,
         name: 'Website perusahaan',
         model: 'seed',
-        units: ['strategy', 'creative'],
+        units: ['creative'],
         stage: 'discover',
         status: 'berjalan',
         startOn: todayJakarta(),

@@ -100,7 +100,6 @@ export function projectCardOrder(a: ProjectCard, b: ProjectCard): number {
  */
 
 const unitSchema = z.enum(UNIT_SLUGS);
-const someUnitsSchema = unitsSchema.refine((units) => units.length > 0, 'Choose at least one unit.');
 const nameSchema = requiredLine(200);
 /** The place in a list. Left out, a new row comes last. */
 const sortSchema = z.number().int().min(0).max(10_000);
@@ -114,7 +113,7 @@ export const projectInputSchema = z
     leadId: clearable(idSchema),
     name: nameSchema,
     model: z.enum(['seed', 'grow', 'scale']),
-    units: someUnitsSchema,
+    units: unitsSchema,
     leadMemberId: clearable(idSchema),
     startOn: isoDateSchema,
     dueOn: clearable(isoDateSchema),
@@ -127,7 +126,7 @@ export type ProjectInput = z.output<typeof projectInputSchema>;
 export const projectPatchSchema = z
   .object({
     name: nameSchema.optional(),
-    units: someUnitsSchema.optional(),
+    units: unitsSchema.optional(),
     stage: z.enum(PROJECT_STAGES).optional(),
     status: z.enum(OPEN_PROJECT_STATUSES).optional(),
     leadMemberId: clearable(idSchema),
@@ -160,7 +159,7 @@ export type ProjectCancel = z.output<typeof projectCancelSchema>;
 /** The title is as long as a line in the scope of a proposal, because that is where most come from. */
 export const deliverableInputSchema = z
   .object({
-    unit: unitSchema,
+    unit: clearable(unitSchema),
     title: requiredLine(500),
     status: z.enum(DELIVERABLE_STATUSES).optional(),
     assigneeId: clearable(idSchema),

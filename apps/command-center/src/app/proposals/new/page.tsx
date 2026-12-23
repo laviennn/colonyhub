@@ -22,7 +22,7 @@ export default businessPage<Props>({ menu: 'proposals', action: 'create' }, asyn
       <BusinessScreen>
         <NewProposalForm
           client={client}
-          lead={lead && lead.clientId === client?.id ? { id: lead.id, title: lead.title, units: lead.units } : null}
+          lead={lead && lead.clientId === client?.id ? { id: lead.id, title: lead.title } : null}
           canSeeClients={canSeeClients}
         />
       </BusinessScreen>

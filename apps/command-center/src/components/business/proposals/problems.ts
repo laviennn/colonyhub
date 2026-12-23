@@ -2,9 +2,7 @@ import {
   PROPOSAL_MESSAGES,
   validateProposalForSend,
   type IsoDate,
-  type UnitSlug,
 } from '@colonyhub/content/business';
-import { UNIT_LABELS } from '../shared/labels';
 import { ON_DATE, readAmount, readDraft, rowsOf, wholeNumber, type EditorValues } from './draft-form';
 
 /** The parts of the editor by the first word of a path, under the name their heading has. */
@@ -12,10 +10,10 @@ export const PLACES: Record<string, string> = {
   title: 'Title',
   leadId: 'Lead',
   validUntil: 'Valid until',
-  units: 'Units',
   model: 'Model',
   locale: 'Language',
   summary: 'Summary',
+  headings: 'Scope',
   scope: 'Scope',
   exclusions: 'Not included',
   lines: 'Prices',
@@ -26,17 +24,23 @@ export const PLACES: Record<string, string> = {
 };
 
 /** One row of a list that has a plural heading. */
-const ROW_NAMES: Record<string, string> = { lines: 'Price', milestones: 'Milestone', installments: 'Installment' };
+const ROW_NAMES: Record<string, string> = { headings: 'Heading', lines: 'Price', milestones: 'Milestone', installments: 'Installment' };
 
-/** A row of the scope as people count it: per unit, because the screen shows it per unit. */
-export function scopeRowName(scope: readonly { unit: UnitSlug }[], index: number): string {
-  const unit = scope[index]?.unit;
-  if (!unit) return PLACES.scope!;
-  return `${PLACES.scope} ${UNIT_LABELS[unit]} ${scope.slice(0, index + 1).filter((row) => row.unit === unit).length}`;
+type Scope = { headings: readonly { id: string; title: string }[]; scope: readonly { headingId: string }[] };
+
+export const headingName = (headings: Scope['headings'], index: number): string =>
+  headings[index]?.title.trim() || `Heading ${index + 1}`;
+
+/** A row of the scope as people count it: per heading, because the screen shows it per heading. */
+export function scopeRowName({ headings, scope }: Scope, index: number): string {
+  const headingId = scope[index]?.headingId;
+  const heading = headings.findIndex(({ id }) => id === headingId);
+  if (heading < 0) return PLACES.scope!;
+  return `${headingName(headings, heading)}, row ${scope.slice(0, index + 1).filter((row) => row.headingId === headingId).length}`;
 }
 
 /** Where a path such as `lines.0.unit` is, in the words on the screen. */
-export function placeOf(path: string, scope: readonly { unit: UnitSlug }[]): string {
+export function placeOf(path: string, scope: Scope): string {
   const [part = '', row] = path.split('.');
   const name = PLACES[part];
   if (!name) return 'Other fields';

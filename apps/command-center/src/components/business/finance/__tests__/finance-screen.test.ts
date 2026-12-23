@@ -54,5 +54,5 @@ it('keeps the lines as they are, and names every field that cannot be read', () 
   const wrong = changeLine(texts, 'line-1', { unitPrice: '1,5jt' });
   expect(lineIssues(wrong)).toEqual({ 'lines.0.unitPrice': AMOUNT_HELP });
   expect(totalsOfLines(wrong)).toBeNull();
-  expect(Object.keys(lineIssues([JSON.stringify(EMPTY_LINE)]))).toEqual(['lines.0.description', 'lines.0.unit']);
+  expect(Object.keys(lineIssues([JSON.stringify(EMPTY_LINE)]))).toEqual(['lines.0.description']);
 });

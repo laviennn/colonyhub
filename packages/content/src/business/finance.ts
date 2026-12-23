@@ -78,7 +78,6 @@ export const invoiceLineSchema = z
   .strict()
   .superRefine((row, context) => {
     const report = (path: string, message: string) => context.addIssue({ code: z.ZodIssueCode.custom, path: [path], message });
-    if (row.kind === 'jasa' && row.unit === null) report('unit', 'Choose a unit for this service line.');
     const amount = lineAmount(row);
     if (amount < 0) report('discount', 'The discount cannot be more than the price of this line.');
     if (!rupiahSchema.safeParse(Math.max(amount, 0)).success) report('unitPrice', 'A line can be at most Rp1.000.000.000.000.');
@@ -238,13 +237,14 @@ export function isReadyToBill(
 /* ----------------------------------------------------------------- texts */
 
 /** The names of units in the breakdowns, without the word Unit. */
-export const FINANCE_UNIT_LABELS: Record<UnitSlug, string> = {
+export const FINANCE_UNIT_LABELS: Record<UnitSlug | 'tanpa-unit', string> = {
   strategy: 'Strategy',
   creative: 'Creative',
   'web-development': 'Build',
   growth: 'Growth',
   social: 'Social',
   'data-analytics': 'Data',
+  'tanpa-unit': 'No unit',
 };
 
 /** What to tell the person whose change was refused, for every code. */

@@ -13,10 +13,14 @@ const cssText = (text: string) =>
  */
 export function pageRules(name: string, locale: ClientLocale): string {
   const [page, of] = PAGE_OF[locale];
-  const font = 'font:400 8pt var(--f-body);color:var(--slate);vertical-align:top;padding-top:5mm';
+  // The weight of the labels in the document: one that is used only here would not be loaded.
+  const font = 'font:500 7.5pt var(--f-mono);color:var(--slate);vertical-align:top;padding-top:6mm';
   return (
-    '@page{size:A4;margin:16mm 18mm 20mm;' +
-    `@bottom-left{content:${cssText(`colonyhub · ${name}`)};${font}}` +
-    `@bottom-right{content:${cssText(page)} counter(page) ${cssText(of)} counter(pages);${font}}}`
+    // No margin at the sides, so that the navy reaches the edge. The content brings its own, see print.css.
+    '@page{size:A4;margin:16mm 0 20mm;' +
+    `@bottom-left{content:${cssText(`colonyhub · ${name}`)};${font};padding-left:18mm}` +
+    `@bottom-right{content:${cssText(page)} counter(page) ${cssText(of)} counter(pages);${font};padding-right:18mm}}` +
+    '@page :first{margin-top:0}' +
+    '@page cover{margin:0;@bottom-left{content:none}@bottom-right{content:none}}'
   );
 }

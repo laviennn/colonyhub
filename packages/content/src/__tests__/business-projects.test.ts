@@ -96,7 +96,7 @@ describe('project schemas', () => {
       'closedOn',
     ]);
     expect(refused(projectPatchSchema, { stage: 'selesai' })).toEqual(['stage']);
-    expect(refused(projectPatchSchema, { units: [] })).toEqual(['units']);
+    expect(refused(projectPatchSchema, { units: [] })).toEqual([]);
     expect(projectPatchSchema.parse({ dueOn: '', leadMemberId: null, notes: ' ' })).toEqual({
       dueOn: null,
       leadMemberId: null,

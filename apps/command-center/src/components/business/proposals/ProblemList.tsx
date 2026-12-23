@@ -31,7 +31,7 @@ export function ProblemList({
     box.current?.focus();
   }, [asked, refused]);
 
-  const scope = rowsOf('scope', values.scope);
+  const scope = { headings: rowsOf('headings', values.headings), scope: rowsOf('scope', values.scope) };
   const parts = Object.keys(PLACES);
   const placeInPage = ([path]: [string, string]) => parts.indexOf(path.split('.')[0]!);
   const entries = Object.entries(problems).sort((a, b) => placeInPage(a) - placeInPage(b));

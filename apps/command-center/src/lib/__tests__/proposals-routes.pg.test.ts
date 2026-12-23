@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import {
-  buildProposalDraft,
+  publishedScope,
   randomUuid,
   shiftDate,
   todayJakarta,
@@ -58,8 +58,19 @@ async function call(
   return { status: response.status, headers: response.headers, body: await response.json() };
 }
 
+const HEADING = '33333333-3333-4333-8333-333333333333';
 const draft = (overrides: Partial<ProposalDraft> = {}): ProposalDraft => ({
-  ...buildProposalDraft({ title: 'Website perusahaan', model: 'seed', units: ['creative'], locale: 'id' }),
+  title: 'Website perusahaan',
+  model: 'seed',
+  locale: 'id',
+  units: ['creative'],
+  summary: '',
+  headings: [{ id: HEADING, title: 'Desain', unit: 'creative' }],
+  scope: [{ id: randomUuid(), headingId: HEADING, text: 'Logo' }],
+  exclusions: [],
+  milestones: [],
+  monthly: null,
+  assumptions: '',
   lines: [{ id: randomUuid(), unit: 'creative', kind: 'jasa', billing: 'sekali', description: 'Website', amount: 10_000_000 }],
   installments: [{ id: randomUuid(), label: 'Paid', amount: 10_000_000, milestoneId: null, dueOn: null }],
   ...overrides,
@@ -160,7 +171,7 @@ describe.skipIf(!databaseUrl)('proposal and client link routes', () => {
   });
 
   it('answers with everything that is missing, each at its own field', async () => {
-    const { id } = await make({ draft: draft({ scope: [], installments: [] }), validUntil: null });
+    const { id } = await make({ draft: draft({ headings: [], scope: [], installments: [] }), validUntil: null });
     const answer = await call(send.POST, { id, body: { expectedRevision: 1 } });
     expect(answer).toMatchObject({ status: 422, body: { ok: false, code: 'proposal_incomplete' } });
     expect(Object.keys(answer.body.issues)).toEqual(['scope', 'installments', 'validUntil']);
@@ -170,7 +181,7 @@ describe.skipIf(!databaseUrl)('proposal and client link routes', () => {
     const wrong = await call(list.POST, { body: { input: input({ draft: { ...draft(), title: '', price: 1 }, number: 'PRO-1' }) } });
     expect(wrong.status).toBe(400);
     expect(Object.keys(wrong.body.issues).sort()).toEqual(['input.draft.price', 'input.draft.title', 'input.number']);
-    const scope = Array.from({ length: 100 }, () => ({ id: randomUuid(), unit: 'creative' as const, text: 'é'.repeat(500) }));
+    const scope = Array.from({ length: 100 }, () => ({ id: randomUuid(), headingId: HEADING, text: 'é'.repeat(500) }));
     expect((await call(list.POST, { body: { input: input({ draft: draft({ scope }) }) } })).status).toBe(201);
   });
 
@@ -240,13 +251,11 @@ describe.skipIf(!databaseUrl)('proposal and client link routes', () => {
     await as({ proposals: { view: true } });
     const read = async (query: string) => (await call(scope.GET, { query })).body.value;
     for (const locale of ['id', 'en'] as const) {
-      const built = buildProposalDraft({ title: 'x', model: 'seed', units: ['creative', 'web-development'], locale });
-      expect(await read(`?units=web-development,creative&locale=${locale}`)).toEqual({
-        scope: built.scope.map(({ unit, text }) => ({ unit, text })),
-        exclusions: built.exclusions.map(({ text }) => text),
-      });
+      expect(await read(`?units=web-development,creative&locale=${locale}`)).toEqual(
+        publishedScope(['creative', 'web-development'], locale),
+      );
     }
-    expect(await read('?locale=id')).toEqual({ scope: [], exclusions: [] });
+    expect(await read('?locale=id')).toEqual({ headings: [], exclusions: [] });
     for (const query of ['?units=creative', '?units=lain&locale=id', '?units=creative&locale=fr']) {
       expect((await call(scope.GET, { query })).status, query).toBe(400);
     }

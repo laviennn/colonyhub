@@ -95,9 +95,9 @@ export function ProposalReview({
           ) : null}
 
           <Section id="scope" title={text.scope}>
-            {document.scope.map(({ unit, items }) => (
-              <div key={unit} className="rv-group">
-                <h3>{unit}</h3>
+            {document.scope.map(({ title, items }, index) => (
+              <div key={index} className="rv-group">
+                <h3>{title}</h3>
                 <Bullets items={items} />
               </div>
             ))}

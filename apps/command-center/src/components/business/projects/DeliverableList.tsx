@@ -71,7 +71,7 @@ export function DeliverableList({
                 <p className="cc-list-title">{item.title}</p>
                 <div className="cc-list-meta">
                   <DeliverableStatusBadge status={item.status} />
-                  <span>{UNIT_LABELS[item.unit]}</span>
+                  {item.unit ? <span>{UNIT_LABELS[item.unit]}</span> : null}
                   <span>{item.assigneeName ?? 'Nobody is working on it yet'}</span>
                   {needsNewAssignee(item.assigneeStatus, item.status) ? (
                     <span className="cc-due--late">needs to be reassigned</span>
@@ -177,7 +177,7 @@ type Values = { title: string; unit: string; status: string; assigneeId: string;
 
 const valuesOf = (item: DeliverableView): Values => ({
   title: item.title,
-  unit: item.unit,
+  unit: item.unit ?? '',
   status: item.status,
   assigneeId: item.assigneeId ?? '',
   dueOn: item.dueOn ?? '',
@@ -231,7 +231,7 @@ function DeliverableForm({
         </p>
       ) : null}
       <TextField form={form} name="title" autoFocus inputProps={{ maxLength: 500 }} />
-      <SelectField form={form} name="unit" options={optionsOf(UNIT_LABELS).filter(([unit]) => units.includes(unit as UnitSlug))} />
+      <SelectField form={form} name="unit" optional empty="No unit" options={optionsOf(UNIT_LABELS).filter(([unit]) => units.includes(unit as UnitSlug))} />
       <SelectField
         form={form}
         name="status"

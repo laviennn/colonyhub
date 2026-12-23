@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { formatRupiah, MODEL_UNITS, UNIT_SLUGS, type Model, type ProposalStatus } from '@colonyhub/content/business';
-import { Choices, formatDate, LOCALE_LABELS, optionsOf, UNIT_LABELS } from '../shared';
+import { formatRupiah, type ProposalStatus } from '@colonyhub/content/business';
+import { formatDate } from '../shared';
 import { MODEL_LABELS, PROPOSAL_STATUS_LABELS } from './labels';
 import type { ProposalItem } from './types';
 
@@ -39,53 +39,5 @@ export function ProposalRow({ item, showClient }: { item: ProposalItem; showClie
         {monthlyTotal > 0 ? <span>+ {formatRupiah(monthlyTotal)} per month</span> : null}
       </p>
     </li>
-  );
-}
-
-export type Basis = { model: string; units: string[]; locale: string };
-
-const isSameChoice = (units: readonly string[], others: readonly string[]) =>
-  units.length === others.length && units.every((unit) => others.includes(unit));
-
-/** Another model brings its own units, unless someone chose the units by hand. */
-function withModel(basis: Basis, model: string): Basis {
-  const isUntouched = isSameChoice(basis.units, MODEL_UNITS[basis.model as Model]);
-  return { ...basis, model, units: isUntouched ? [...MODEL_UNITS[model as Model]] : basis.units };
-}
-
-/** Model, units and language, on which the scope of a proposal is built. */
-export function BasisFields({
-  value,
-  onChange,
-  autoFocus,
-}: {
-  value: Basis;
-  onChange: (value: Basis) => void;
-  autoFocus?: boolean;
-}) {
-  return (
-    <>
-      <Choices
-        legend="Model"
-        options={optionsOf(MODEL_LABELS)}
-        value={value.model}
-        control={{ 'data-autofocus': autoFocus || undefined, 'data-field': 'model' }}
-        onChange={(model) => onChange(withModel(value, model))}
-      />
-      <Choices
-        legend="Units"
-        options={optionsOf(UNIT_LABELS)}
-        value={value.units}
-        control={{ 'data-field': 'units' }}
-        onChange={(units) => onChange({ ...value, units: UNIT_SLUGS.filter((unit) => units.includes(unit)) })}
-      />
-      <Choices
-        legend="Proposal language"
-        options={optionsOf(LOCALE_LABELS)}
-        value={value.locale}
-        control={{ 'data-field': 'locale' }}
-        onChange={(locale) => onChange({ ...value, locale })}
-      />
-    </>
   );
 }

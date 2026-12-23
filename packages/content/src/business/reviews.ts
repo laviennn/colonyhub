@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { IsoDate } from './common';
 import { clearable, paragraph, requiredLine } from './fields';
-import type { ProposalDraft } from './proposals';
+import { readStoredDraft, type ProposalDraft } from './proposals';
 
 /** What a client can open with a link, without an account. */
 export const REVIEW_KINDS = ['proposal', 'deliverable', 'content', 'report', 'portfolio', 'testimonial'] as const;
@@ -29,6 +29,12 @@ export type ProposalSnapshot = {
   validUntil: IsoDate;
   content: ProposalDraft;
 };
+
+/** Also for a proposal that was sent before its scope had headings. */
+export const readProposalSnapshot = (stored: ProposalSnapshot): ProposalSnapshot => ({
+  ...stored,
+  content: readStoredDraft(stored.content),
+});
 
 /** What the client looks at to approve a deliverable. The last day is that of the link, which can be renewed. */
 export type DeliverableSnapshot = {

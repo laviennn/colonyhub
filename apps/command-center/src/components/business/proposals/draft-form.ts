@@ -5,6 +5,7 @@ import {
   type IsoDate,
   type Model,
   type ProposalDraft,
+  unitsOfDraft,
   type UnitSlug,
 } from '@colonyhub/content/business';
 import { rupiahText, rupiahValue } from '../shared/rupiah-input';
@@ -14,11 +15,13 @@ import { rupiahText, rupiahValue } from '../shared/rupiah-input';
  * types below, always with its keys in this order. Numbers and dates are what stands in their field.
  */
 
-type ScopeRow = { id: string; unit: UnitSlug; text: string };
+/** The unit is empty when the heading belongs to none. */
+type HeadingRow = { id: string; title: string; unit: UnitSlug | '' };
+type ScopeRow = { id: string; headingId: string; text: string };
 type ExclusionRow = { id: string; text: string };
 type LineRow = {
   id: string;
-  /** Empty for pass-through costs that belong to no unit. */
+  /** Empty when the price belongs to no unit. */
   unit: UnitSlug | '';
   kind: 'jasa' | 'titipan';
   billing: 'sekali' | 'bulanan';
@@ -30,6 +33,7 @@ type MilestoneRow = { id: string; title: string; dueOn: string };
 type InstallmentRow = { id: string; label: string; amount: string; when: string; dueOn: string };
 
 type Rows = {
+  headings: HeadingRow;
   scope: ScopeRow;
   exclusions: ExclusionRow;
   lines: LineRow;
@@ -46,10 +50,10 @@ export type EditorValues = {
   title: string;
   model: string;
   locale: string;
-  units: string[];
   summary: string;
   leadId: string;
   validUntil: string;
+  headings: string[];
   scope: string[];
   exclusions: string[];
   lines: string[];
@@ -88,11 +92,11 @@ export function valuesOf({
     title: draft.title,
     model: draft.model,
     locale: draft.locale,
-    units: draft.units,
     summary: draft.summary,
     leadId: leadId ?? '',
     validUntil: validUntil ?? '',
-    scope: packRows(draft.scope.map(({ id, unit, text }) => ({ id, unit, text }))),
+    headings: packRows(draft.headings.map(({ id, title, unit }) => ({ id, title, unit: unit ?? '' }))),
+    scope: packRows(draft.scope.map(({ id, headingId, text }) => ({ id, headingId, text }))),
     exclusions: packRows(draft.exclusions.map(({ id, text }) => ({ id, text }))),
     lines: packRows(
       draft.lines.map(({ id, unit, kind, billing, description, amount }) => ({
@@ -127,15 +131,18 @@ type NumberOf<N> = (text: string) => N;
 
 /** The draft of a form, with its texts turned into amounts and numbers by the caller. */
 function draftOf<A, N>(values: EditorValues, amountOf: AmountOf<A>, numberOf: NumberOf<N>) {
+  const headings = rowsOf('headings', values.headings).map((row) => ({ ...row, unit: row.unit || null }));
+  const lines = rowsOf('lines', values.lines).map((row) => ({ ...row, unit: row.unit || null, amount: amountOf(row.amount) }));
   return {
     title: values.title,
     model: values.model as Model,
     locale: values.locale as ProposalDraft['locale'],
-    units: values.units as UnitSlug[],
+    units: unitsOfDraft({ headings, lines }),
     summary: values.summary,
+    headings,
     scope: rowsOf('scope', values.scope),
     exclusions: rowsOf('exclusions', values.exclusions),
-    lines: rowsOf('lines', values.lines).map((row) => ({ ...row, unit: row.unit || null, amount: amountOf(row.amount) })),
+    lines,
     milestones: rowsOf('milestones', values.milestones).map((row) => ({ ...row, dueOn: row.dueOn || null })),
     installments: rowsOf('installments', values.installments).map(({ id, label, amount, when, dueOn }) => ({
       id,
@@ -212,6 +219,24 @@ export function moneyOf(values: EditorValues): Money {
   const unreadable = amounts.filter(({ amount }) => readAmount(amount) === null).length;
   return { ...moneyOfDraft(readDraft(values)), unreadable };
 }
+
+/** Swaps a row with the one before or after it, or with the next one of the same `group`. */
+export function moveRow(texts: readonly string[], id: string, step: -1 | 1, group?: string): string[] {
+  const rows = texts.map((text) => JSON.parse(text) as Record<string, string>);
+  const from = rows.findIndex((row) => row.id === id);
+  let to = from + step;
+  while (group && rows[to] && rows[to]![group] !== rows[from]![group]) to += step;
+  if (from < 0 || !rows[to]) return [...texts];
+  const moved = [...texts];
+  [moved[from], moved[to]] = [moved[to]!, moved[from]!];
+  return moved;
+}
+
+/** A heading takes its rows along. */
+export const removeHeading = ({ headings, scope }: Pick<EditorValues, 'headings' | 'scope'>, id: string) => ({
+  headings: headings.filter((_, index) => rowsOf('headings', headings)[index]!.id !== id),
+  scope: scope.filter((_, index) => rowsOf('scope', scope)[index]!.headingId !== id),
+});
 
 /** Without its milestone an installment is billed on approval. `released` names those, to say so. */
 export function removeMilestone({ milestones, installments }: Pick<EditorValues, 'milestones' | 'installments'>, id: string) {

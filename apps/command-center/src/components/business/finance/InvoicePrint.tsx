@@ -7,8 +7,9 @@ import {
 } from '@colonyhub/content/business';
 import type { InvoiceRecord } from '@colonyhub/db';
 import type { Letterhead } from '../print/letterhead';
+import { BankLogo } from '../shared/BankLogo';
+import { bankLogoOf } from '../shared/bank-logos';
 import { PrintDocument, PrintFacts, PrintSection, PrintTable, PrintTotals } from '../print/PrintDocument';
-import { UNIT_LABELS } from '../shared/labels';
 
 const TEXT = {
   id: {
@@ -100,20 +101,19 @@ export function InvoicePrint({
   ] as const;
 
   return (
-    <PrintDocument name={name} locale={locale} letterhead={letterhead}>
-      <div className="pd-title">
-        {mark ? <p className="pd-mark">{mark}</p> : null}
-        <h1>{number ? name : 'Invoice'}</h1>
-        <PrintFacts
-          facts={[
-            invoice.issueOn && { term: text.issued, text: clientDate(invoice.issueOn, locale) },
-            invoice.dueOn && { term: text.due, text: clientDate(invoice.dueOn, locale) },
-            projectName && { term: text.project, text: projectName },
-            invoice.retainerPeriod && { term: text.month, text: monthOf(invoice.retainerPeriod, locale) },
-          ].filter((fact) => typeof fact === 'object' && fact !== null)}
-        />
-      </div>
-
+    <PrintDocument
+      name={name}
+      locale={locale}
+      letterhead={letterhead}
+      mark={mark}
+      title={number ? name : 'Invoice'}
+      facts={[
+        invoice.issueOn && { term: text.issued, text: clientDate(invoice.issueOn, locale) },
+        invoice.dueOn && { term: text.due, text: clientDate(invoice.dueOn, locale) },
+        projectName && { term: text.project, text: projectName },
+        invoice.retainerPeriod && { term: text.month, text: monthOf(invoice.retainerPeriod, locale) },
+      ].filter((fact) => typeof fact === 'object' && fact !== null)}
+    >
       <PrintSection title={text.billedTo}>
         <p className="pd-strong">{client.name}</p>
         {client.address ? <p className="pd-lines">{client.address}</p> : null}
@@ -131,7 +131,6 @@ export function InvoicePrint({
             title: line.description,
             detail:
               [
-                line.unit && UNIT_LABELS[line.unit],
                 line.kind === 'titipan' && text.passthrough,
                 line.quantity > 1 && `${line.quantity} × ${formatRupiah(line.unitPrice)}`,
                 line.discount > 0 && `${text.discount} ${formatRupiah(line.discount)}`,
@@ -169,17 +168,24 @@ export function InvoicePrint({
       {(isOpen || status === 'draft') && bankAccounts.length > 0 ? (
         <div className="pd-together">
           <PrintSection title={text.payTo}>
-            {bankAccounts.map((account) => (
-              <div key={`${account.bank} ${account.number}`}>
-                <h3>{account.bank}</h3>
-                <PrintFacts
-                  facts={[
-                    { term: text.account, text: account.number },
-                    { term: text.holder, text: account.holder },
-                  ]}
-                />
-              </div>
-            ))}
+            {bankAccounts.map((account) => {
+              const logo = bankLogoOf(account.bank);
+              return (
+                <div key={`${account.bank} ${account.number}`} className="pd-account">
+                  {/* The name stays in words: some logos do not say it, and a client looks for it in their bank app. */}
+                  <div>
+                    {logo ? <BankLogo logo={logo} alt="" /> : null}
+                    <h3>{account.bank}</h3>
+                  </div>
+                  <PrintFacts
+                    facts={[
+                      { term: text.account, text: account.number },
+                      { term: text.holder, text: account.holder },
+                    ]}
+                  />
+                </div>
+              );
+            })}
             {number ? <p className="pd-hint">{text.mention}</p> : null}
           </PrintSection>
         </div>

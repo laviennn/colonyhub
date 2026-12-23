@@ -17,6 +17,23 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
   {
+    version: 'v1.1',
+    date: '2026-12-24',
+    dateLabel: '24 Dec 2026',
+    title: 'Free proposal scope and new PDFs',
+    scope: 'command-center',
+    scopeLabel: 'Command Center',
+    summary: 'Write a proposal scope with your own headings, and send proposals, invoices, and reports as PDFs in the colonyhub design.',
+    changes: [
+      'Added your own scope headings, with rows you can add, delete, and move. A unit is optional.',
+      'Added a button that fills the scope with the standard texts of the units you choose.',
+      'Moved the choice between Indonesian and English to the top of the proposal editor.',
+      'Made the unit optional for prices in proposals and invoices. Finance shows that income as No unit.',
+      'Redesigned the PDFs: a cover page for proposals, and a navy letterhead for invoices and reports.',
+      'Added the logo of the bank to invoices, chosen from the bank name in Settings. It covers 34 banks.',
+    ],
+  },
+  {
     version: 'v1.0',
     date: '2026-12-23',
     dateLabel: '23 Dec 2026',

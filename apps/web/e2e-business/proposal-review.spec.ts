@@ -44,14 +44,17 @@ function largeDraft(locale: 'en' | 'id'): Partial<ProposalDraft> {
   const newId = () => crypto.randomUUID();
   const milestones = ['Desain disetujui', 'Website tayang'].map((title) => ({ id: newId(), title, dueOn: null }));
   const line = { kind: 'jasa', billing: 'sekali' } as const;
+  // Half of the headings belong to no unit.
+  const headings = UNIT_SLUGS.map((unit, index) => ({ id: newId(), title: `Bagian ${index + 1}`, unit: index % 2 ? unit : null }));
   return {
     locale,
     model: 'scale',
     units: [...UNIT_SLUGS],
     summary: 'Baris pertama.\n\nBaris kedua <b>tebal</b>.',
+    headings,
     scope: rows.map((row) => ({
       id: newId(),
-      unit: UNIT_SLUGS[row % 6]!,
+      headingId: headings[row % 6]!.id,
       text: `Cakupan ${row}: pekerjaan yang dijelaskan dengan satu kalimat yang cukup panjang untuk satu baris`,
     })),
     exclusions: rows.slice(0, 8).map((row) => ({ id: newId(), text: `Tidak termasuk ${row}` })),
@@ -150,9 +153,11 @@ test.describe('Reading', () => {
              'Saat disetujui', 'Setelah ini selesai: Desain disetujui', '31 Maret 2027', 'Berjalan sampai dihentikan', 'Tanggal 31 setiap bulan. Di bulan yang lebih pendek']
           : ['One-time totalRp26.000.000includes Rp1.500.000 in pass-through costs', 'Total per monthRp12.000.000includes Rp5.000.000 in pass-through costs',
              'On approval', 'When this is finished: Desain disetujui', '31 March 2027', 'Runs until stopped', 'Day 31 of every month. In a shorter month'];
-      for (const text of [...texts, 'Cakupan 59', 'Tidak termasuk 7', 'Rp24.500.000', 'Build Unit', 'Baris kedua <b>tebal</b>.', 'Teks dan foto dikirim']) {
+      for (const text of [...texts, 'Cakupan 59', 'Tidak termasuk 7', 'Rp24.500.000', 'Bagian 2', 'Baris kedua <b>tebal</b>.', 'Teks dan foto dikirim']) {
         await expect(main).toContainText(text);
       }
+      // The unit of a heading or price is for the team only.
+      await expect(main).not.toContainText(/(Strategy|Creative|Build|Growth|Social|Data) Unit/);
       await expect(page.locator('main b')).toHaveCount(0);
       await expect(page.locator('.floating-chat, .consent-banner')).toHaveCount(0);
     });

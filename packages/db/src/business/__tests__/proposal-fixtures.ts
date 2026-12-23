@@ -1,7 +1,6 @@
 import crypto from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 import {
-  buildProposalDraft,
   randomUuid,
   shiftDate,
   todayJakarta,
@@ -30,9 +29,26 @@ import { done, op, useClientDatabase } from './client-fixtures';
 /** A Seed proposal of 10,000,000 in two installments that can be sent. */
 export function readyDraft(overrides: Partial<ProposalDraft> = {}): ProposalDraft {
   const milestoneId = randomUuid();
+  const [plan, design] = [randomUuid(), randomUuid()];
   const installment = { id: '', label: 'Termin', amount: 5_000_000, milestoneId: null, dueOn: null };
   return {
-    ...buildProposalDraft({ title: 'Website perusahaan', model: 'seed', units: ['strategy', 'creative'], locale: 'id' }),
+    title: 'Website perusahaan',
+    model: 'seed',
+    locale: 'id',
+    units: ['strategy', 'creative'],
+    summary: '',
+    headings: [
+      { id: plan, title: 'Strategi', unit: 'strategy' },
+      { id: design, title: 'Desain', unit: 'creative' },
+    ],
+    scope: [
+      { id: randomUuid(), headingId: plan, text: 'Riset pasar' },
+      { id: randomUuid(), headingId: design, text: 'Logo' },
+      { id: randomUuid(), headingId: design, text: 'Desain halaman' },
+    ],
+    exclusions: [{ id: randomUuid(), text: 'Foto produk' }],
+    monthly: null,
+    assumptions: '',
     lines: [
       { id: randomUuid(), unit: 'creative', kind: 'jasa', billing: 'sekali', description: 'Website', amount: 10_000_000 },
     ],

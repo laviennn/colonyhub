@@ -2,29 +2,26 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
-import { MODEL_UNITS, type UnitSlug } from '@colonyhub/content/business';
+import { useState } from 'react';
 import type { ClientView } from '../clients/types';
 import {
+  ChoiceField,
   LeaveGuard,
   LOCALE_LABELS,
-  labelOf,
+  optionsOf,
   RecordFormView,
   refusal,
   RefusalAlert,
   SelectField,
   TextField,
-  UNIT_LABELS,
   useReading,
   useRecordForm,
 } from '../shared';
 import { ClientPicker, type PickedClient } from './ClientPicker';
 import { toInput, valuesOf } from './draft-form';
 import { MODEL_LABELS } from './labels';
-import { BasisFields } from './parts';
-import { readPublished, rowsFrom } from './published';
 
-type Values = { clientId: string; leadId: string; title: string; model: string; units: string[]; locale: string };
+type Values = { clientId: string; leadId: string; title: string; model: string; locale: string };
 
 /** What a draft starts with. The prices and the rest are filled in afterwards, in the editor. */
 const EMPTY_DRAFT = valuesOf({
@@ -36,6 +33,7 @@ const EMPTY_DRAFT = valuesOf({
     locale: 'id',
     units: [],
     summary: '',
+    headings: [],
     scope: [],
     exclusions: [],
     lines: [],
@@ -46,7 +44,7 @@ const EMPTY_DRAFT = valuesOf({
   },
 });
 
-/** Asks for the basis of a proposal and stores it as a draft with the scope that the site publishes. */
+/** Asks for the basis of a proposal and stores it as a draft. The scope starts empty. */
 export function NewProposalForm({
   client: initialClient,
   lead,
@@ -54,20 +52,17 @@ export function NewProposalForm({
 }: {
   client: PickedClient | null;
   /** The lead it was started from. */
-  lead: { id: string; title: string; units: UnitSlug[] } | null;
+  lead: { id: string; title: string } | null;
   canSeeClients: boolean;
 }) {
   const router = useRouter();
   const [client, setClient] = useState(initialClient);
   const [isSaved, setIsSaved] = useState(false);
-  // Read once per choice: a retry then sends the same rows under the same ids.
-  const rows = useRef<{ key: string; value: ReturnType<typeof rowsFrom> } | null>(null);
   const [initial] = useState<Values>(() => ({
     clientId: initialClient?.id ?? '',
     leadId: lead?.id ?? '',
     title: lead?.title ?? '',
     model: 'seed',
-    units: lead?.units.length ? lead.units : [...MODEL_UNITS.seed],
     locale: 'id',
   }));
   const details = useReading<ClientView>(canSeeClients && client ? `/api/business/clients/${client.id}` : null);
@@ -77,26 +72,20 @@ export function NewProposalForm({
       clientId: { label: 'Client' },
       leadId: { label: 'Lead' },
       title: { label: 'Proposal title' },
-      model: { label: 'Model', show: labelOf(MODEL_LABELS) },
-      units: { label: 'Units', show: labelOf(UNIT_LABELS) },
-      locale: { label: 'Proposal language', show: labelOf(LOCALE_LABELS) },
+      model: { label: 'Model' },
+      locale: { label: 'Proposal language' },
     },
     values: initial,
     url: '/api/business/proposals',
-    prepare: async ({ clientId, title, units, locale }) => {
+    prepare: async ({ clientId, title }) => {
       const issues = {
         ...(clientId ? {} : { clientId: 'Choose the client first.' }),
         ...(title.trim() ? {} : { title: 'Required.' }),
       };
       if (Object.keys(issues).length > 0) return refusal('incomplete', 'Check the marked fields again.', { issues });
-      const key = JSON.stringify([units, locale]);
-      if (rows.current?.key === key) return null;
-      const published = await readPublished(units, locale);
-      if (!published.ok) return published;
-      rows.current = { key, value: rowsFrom(published.value) };
       return null;
     },
-    toBody: ({ clientId, ...basis }) => toInput({ ...EMPTY_DRAFT, ...basis, ...rows.current!.value }, clientId),
+    toBody: ({ clientId, ...basis }) => toInput({ ...EMPTY_DRAFT, ...basis }, clientId),
     onSaved: ({ id }) => {
       setIsSaved(true);
       router.push(`/proposals/${id}`);
@@ -152,19 +141,13 @@ export function NewProposalForm({
             )
           ) : null}
           <TextField form={form} name="title" inputProps={{ maxLength: 200 }} />
-          <BasisFields
-            value={values}
-            onChange={({ model, units, locale }) => {
-              form.set('model', model);
-              form.set('units', units);
-              form.set('locale', locale);
-            }}
-          />
+          <ChoiceField form={form} name="model" options={optionsOf(MODEL_LABELS)} />
+          <ChoiceField form={form} name="locale" options={optionsOf(LOCALE_LABELS)} />
           {clientLocale && clientLocale !== values.locale ? (
             <p className="cc-ss-muted">Document language of this client: {LOCALE_LABELS[clientLocale]}.</p>
           ) : null}
           <p className="cc-ss-muted">
-            The scope is filled in from the colonyhub service pages for the chosen units. You can still change all of it.
+            You write the scope and the prices in the next step.
           </p>
         </RecordFormView>
       </div>

@@ -14,14 +14,17 @@ const newId = () => crypto.randomUUID();
 function largeDraft(locale: 'en' | 'id'): Partial<ProposalDraft> {
   const rows = Array.from({ length: 60 }, (_, index) => index);
   const milestones = ['Desain disetujui', 'Website tayang'].map((title) => ({ id: newId(), title, dueOn: null }));
+  // Half of the headings belong to no unit.
+  const headings = UNIT_SLUGS.map((unit, index) => ({ id: newId(), title: `Bagian ${index + 1}`, unit: index % 2 ? unit : null }));
   return {
     locale,
     model: 'scale',
     units: [...UNIT_SLUGS],
     summary: 'Baris pertama.\n\nBaris kedua <b>tebal</b>.',
+    headings,
     scope: rows.map((row) => ({
       id: newId(),
-      unit: UNIT_SLUGS[row % 6]!,
+      headingId: headings[row % 6]!.id,
       text: `Cakupan ${row}: pekerjaan yang dijelaskan dengan satu kalimat yang cukup panjang untuk lebih dari satu baris di kertas`,
     })),
     exclusions: rows.slice(0, 8).map((row) => ({ id: newId(), text: `Tidak termasuk ${row}` })),
@@ -77,7 +80,7 @@ const ONLY_FOR_CLIENT = {
   code: 'script, style',
 };
 /** All that paper has and the client page has not, or has in its form. */
-const ONLY_ON_PAPER = { letterhead: '.pd-head', approval: '.pd-together', pageRules: 'style', columnNames: '[data-only-paper]' };
+const ONLY_ON_PAPER = { letterhead: '.pd-head', sender: '.pd-sender', approval: '.pd-together', pageRules: 'style', columnNames: '[data-only-paper]' };
 const COLUMN_NAMES = ['Jumlah', 'Pembayaran', 'Tahapan', 'Tanggal', 'Amount', 'Payment', 'Milestone', 'Date'];
 
 /** Elements that take room in the current medium and are not part of the document. */
@@ -175,7 +178,7 @@ test('prints the version that was sent, and tells about a newer draft on the scr
   await expect(page).toHaveTitle(`Proposal ${number} versi 1 - colonyhub`);
   // On paper too, or an old print could pass for the current one.
   await page.emulateMedia({ media: 'print' });
-  await expect(sheet(page).getByText('Versi ini sudah diganti dengan versi 2.')).toBeVisible();
+  await expect(sheet(page).getByText('Versi ini sudah diganti dengan versi 2.').first()).toBeVisible();
 });
 
 const MARKS = {
@@ -194,15 +197,17 @@ const MARKS = {
 for (const locale of ['id', 'en'] as const) {
   test(`marks a proposal that is no longer valid, on the screen and on paper (${locale})`, async ({ page, data }) => {
     const marks = MARKS[locale];
+    // On the cover, and on the page after it in case the two get separated.
     const mark = sheet(page).locator('.pd-mark');
     const expectMark = async (id: string, text: string, notice: string) => {
       await open(page, printOf(id));
-      await expect(mark).toHaveText(text);
-      await expect(mark).toBeVisible();
+      await expect(mark).toHaveText([text, text]);
+      await expect(mark.first()).toBeVisible();
       const alert = page.locator('.cc-alert').filter({ hasText: notice });
       await expect(alert).toBeVisible();
       await page.emulateMedia({ media: 'print' });
-      await expect(mark).toBeVisible();
+      await expect(mark.first()).toBeVisible();
+      await expect(mark.last()).toBeVisible();
       await expect(alert).toBeHidden();
       await page.emulateMedia({ media: 'screen' });
     };
@@ -231,7 +236,7 @@ test('a declined version keeps its mark when a new draft is started', async ({ p
   await data.answer(rawToken, 'tolak', 'Belum tahun ini');
   await data.changeProposal(id, { title: 'Judul draft rahasia' });
   await open(page, printOf(id));
-  await expect(sheet(page).locator('.pd-mark')).toHaveText(MARKS.id.ditolak);
+  await expect(sheet(page).locator('.pd-mark')).toHaveText([MARKS.id.ditolak, MARKS.id.ditolak]);
   await expect(page.locator('.cc-alert')).toContainText(['There is a newer draft', 'The client declined version 1.']);
 });
 
@@ -376,7 +381,9 @@ test.describe('On paper', () => {
       }
       pages.push(sizes.length);
     }
-    expect(pages[0]).toBeLessThanOrEqual(2);
+    // The cover, and what the proposal says.
+    expect(pages[0]).toBeGreaterThanOrEqual(2);
+    expect(pages[0]).toBeLessThanOrEqual(3);
     expect(pages[1]).toBeGreaterThan(4);
     await expect(sheet(page).locator('.pd-table thead').first()).toHaveCSS('display', 'table-header-group');
   });
@@ -392,7 +399,7 @@ test.describe('On paper', () => {
       await document.fonts.ready;
       return [...new Set([...document.fonts].filter(({ status }) => status === 'loaded').map(({ family }) => family.replaceAll('"', '')))];
     });
-    expect(loaded).toEqual(expect.arrayContaining(['Inter', 'Sora']));
+    expect(loaded).toEqual(expect.arrayContaining(['Inter', 'JetBrains Mono', 'Sora']));
     expect(outside).toEqual([]);
   });
 });
@@ -442,7 +449,7 @@ test.describe('The print button', () => {
     // Another version is another document, on the same page.
     await pressThen(async () => {
       await page.getByRole('link', { name: 'Version 1, replaced' }).click();
-      await expect(sheet(page).locator('.pd-mark')).toBeVisible();
+      await expect(sheet(page).locator('.pd-mark').first()).toBeVisible();
     });
     await pressThen(async () => {
       await page.getByRole('link', { name: 'Back to proposal' }).click();

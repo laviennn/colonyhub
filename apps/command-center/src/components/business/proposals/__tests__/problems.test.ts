@@ -3,17 +3,22 @@ import { PROPOSAL_MESSAGES } from '@colonyhub/content/business';
 import { changeRow, packRows, valuesOf, type EditorValues } from '../draft-form';
 import { placeOf, sendProblems } from '../problems';
 
-const scope = [{ unit: 'creative' }, { unit: 'social' }, { unit: 'creative' }] as const;
+const scope = {
+  headings: [{ id: 'a', title: 'Desain' }, { id: 'b', title: ' ' }],
+  scope: [{ headingId: 'a' }, { headingId: 'b' }, { headingId: 'a' }],
+};
 
 it('names the place of a problem as the screen does', () => {
   expect(
-    ['title', 'scope', 'scope.2.text', 'exclusions.0.text', 'lines', 'lines.1.amount', 'milestones.0.title', 'installments.3.dueOn', 'monthly', 'monthly.months', 'validUntil', 'leadId'].map(
-      (path) => placeOf(path, [...scope]),
+    ['title', 'scope', 'scope.2.text', 'scope.1.text', 'headings.1.title', 'exclusions.0.text', 'lines', 'lines.1.amount', 'milestones.0.title', 'installments.3.dueOn', 'monthly', 'monthly.months', 'validUntil', 'leadId'].map(
+      (path) => placeOf(path, scope),
     ),
   ).toEqual([
     'Title',
     'Scope',
-    'Scope Creative 2',
+    'Desain, row 2',
+    'Heading 2, row 1',
+    'Heading 2',
     'Not included 1',
     'Prices',
     'Price 2',
@@ -25,7 +30,7 @@ it('names the place of a problem as the screen does', () => {
     'Lead',
   ]);
   // A field that a later version of the screen no longer knows is still named somehow.
-  expect(placeOf('lain.0', [...scope])).toBe('Other fields');
+  expect(placeOf('lain.0', scope)).toBe('Other fields');
 });
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -39,7 +44,8 @@ const complete: EditorValues = valuesOf({
     locale: 'id',
     units: ['creative'],
     summary: '',
-    scope: [{ id: id(1), unit: 'creative', text: 'Desain' }],
+    headings: [{ id: id(9), title: 'Desain', unit: null }],
+    scope: [{ id: id(1), headingId: id(9), text: 'Desain' }],
     exclusions: [],
     lines: [{ id: id(2), unit: 'creative', kind: 'jasa', billing: 'sekali', description: 'Desain', amount: 1_000_000 }],
     milestones: [],
@@ -56,7 +62,7 @@ it('finds nothing to complain about in a complete draft', () => {
 
 it('gives every problem at once, by the path of its field', () => {
   expect(
-    sendProblems({ ...complete, title: ' ', scope: [], lines: packRows([]), validUntil: '' }, today),
+    sendProblems({ ...complete, title: ' ', headings: [], scope: [], lines: packRows([]), validUntil: '' }, today),
   ).toEqual({
     title: PROPOSAL_MESSAGES.text_required,
     scope: PROPOSAL_MESSAGES.scope_empty,

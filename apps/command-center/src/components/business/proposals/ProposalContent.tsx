@@ -1,4 +1,4 @@
-import { formatRupiah, monthlyDuration, ON_APPROVAL, UNIT_SLUGS, type ProposalDraft } from '@colonyhub/content/business';
+import { formatRupiah, monthlyDuration, ON_APPROVAL, scopeGroups, type ProposalDraft } from '@colonyhub/content/business';
 import { EmptyState, Fact, formatDate, LOCALE_LABELS, UNIT_LABELS } from '../shared';
 import { moneyOfDraft } from './draft-form';
 import { BILLING_LABELS, KIND_LABELS, MODEL_LABELS } from './labels';
@@ -26,7 +26,6 @@ export function ProposalContent({
         <Section part="summary" title="Summary">
           <dl className="cc-facts cc-facts--wide">
             <Fact term="Model">{MODEL_LABELS[draft.model]}</Fact>
-            <Fact term="Units">{draft.units.map((unit) => UNIT_LABELS[unit]).join(', ')}</Fact>
             <Fact term="Language">{LOCALE_LABELS[draft.locale]}</Fact>
             <Fact term="Valid until">{validUntil ? formatDate(validUntil) : null}</Fact>
             {leadTitle ? <Fact term="Lead">{leadTitle}</Fact> : null}
@@ -34,11 +33,12 @@ export function ProposalContent({
           {draft.summary ? <p className="cc-multiline">{draft.summary}</p> : null}
         </Section>
         <Section part="scope">
-          {draft.scope.length === 0 ? <EmptyState>No scope yet.</EmptyState> : null}
-          {UNIT_SLUGS.filter((unit) => draft.scope.some((row) => row.unit === unit)).map((unit) => (
-            <div key={unit}>
-              <h3 className="cc-section-title">{UNIT_LABELS[unit]}</h3>
-              <Bullets rows={draft.scope.filter((row) => row.unit === unit)} />
+          {draft.headings.length === 0 ? <EmptyState>No scope yet.</EmptyState> : null}
+          {scopeGroups(draft).map(({ id, title, unit, rows }) => (
+            <div key={id}>
+              <h3 className="cc-section-title">{title || NO_TEXT}</h3>
+              {unit && UNIT_LABELS[unit] !== title ? <p className="cc-list-meta">{UNIT_LABELS[unit]}</p> : null}
+              <Bullets rows={rows} />
             </div>
           ))}
         </Section>

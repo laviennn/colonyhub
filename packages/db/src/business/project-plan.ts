@@ -4,6 +4,7 @@ import {
   type BillWhen,
   type IsoDate,
   type Period,
+  scopeGroups,
   type ProposalDraft,
   type UnitSlug,
 } from '@colonyhub/content/business';
@@ -19,7 +20,7 @@ type PlannedMilestone = {
 };
 
 export type ProjectPlan = {
-  deliverables: { unit: UnitSlug; title: string; sort: number; sourceScopeId: string }[];
+  deliverables: { unit: UnitSlug | null; title: string; sort: number; sourceScopeId: string }[];
   milestones: PlannedMilestone[];
   /** The month of the first cycle, or null when the project starts without one. */
   period: Period | null;
@@ -38,7 +39,7 @@ export type ProjectPlan = {
  * a project that bills something else than the client approved must not come into being.
  */
 export function planProject(content: ProposalDraft, today: IsoDate): ProjectPlan {
-  const { model, scope, milestones, installments, monthly } = content;
+  const { model, milestones, installments, monthly } = content;
   const steps = new Set(milestones.map(({ id }) => id));
   const isStep = (id: string | null) => id !== null && steps.has(id);
 
@@ -65,7 +66,9 @@ export function planProject(content: ProposalDraft, today: IsoDate): ProjectPlan
     throw new Error('The installments of this proposal do not add up to its one-time total.');
   }
   return {
-    deliverables: scope.map(({ id, unit, text }, sort) => ({ unit, title: text, sort, sourceScopeId: id })),
+    deliverables: scopeGroups(content)
+      .flatMap(({ unit, rows }) => rows.map(({ id, text }) => ({ unit, title: text, sourceScopeId: id })))
+      .map((row, sort) => ({ ...row, sort })),
     milestones: planned,
     // The billing can start later than the work, but no month before the approval can be the first one.
     period: firstPeriod(model, monthly?.startsOn && monthly.startsOn > today ? monthly.startsOn : today),

@@ -1,9 +1,7 @@
-import { COLONY_UNITS } from '../services';
 import { clientDate } from './client-dates';
 import type { ClientLocale } from './clients';
-import { UNIT_SLUGS, type UnitSlug } from './common';
 import { formatRupiah } from './money';
-import { monthlyDuration, ON_APPROVAL, proposalTotals, type ProposalDraft } from './proposals';
+import { monthlyDuration, ON_APPROVAL, proposalTotals, scopeGroups, type ProposalDraft } from './proposals';
 import type { ProposalSnapshot } from './reviews';
 
 /*
@@ -156,7 +154,7 @@ export type ProposalDocument = {
   /** The last of the facts. */
   validUntil: DocumentFact;
   summary: string | null;
-  scope: { unit: string; items: string[] }[];
+  scope: { title: string; items: string[] }[];
   exclusions: string[];
   /** What is paid once, then what is paid every month. */
   prices: PriceGroup[];
@@ -168,11 +166,9 @@ export type ProposalDocument = {
   assumptions: string | null;
 };
 
-const unitName = (unit: UnitSlug) => COLONY_UNITS.find(({ slug }) => slug === unit)!.officialName;
-
 export function proposalDocument(snapshot: ProposalSnapshot, locale: ClientLocale): ProposalDocument {
   const text = PROPOSAL_TEXT[locale];
-  const { scope, exclusions, lines, milestones, installments, monthly, summary, assumptions } = snapshot.content;
+  const { exclusions, lines, milestones, installments, monthly, summary, assumptions } = snapshot.content;
   const day = (date: string) => clientDate(date, locale);
   const once = lines.filter(({ billing }) => billing === 'sekali');
   const perMonth = lines.filter(({ billing }) => billing === 'bulanan');
@@ -189,10 +185,7 @@ export function proposalDocument(snapshot: ProposalSnapshot, locale: ClientLocal
     ],
     validUntil,
     summary: summary || null,
-    scope: UNIT_SLUGS.map((unit) => ({
-      unit: unitName(unit),
-      items: scope.filter((row) => row.unit === unit).map((row) => row.text),
-    })).filter(({ items }) => items.length > 0),
+    scope: scopeGroups(snapshot.content).map(({ title, rows }) => ({ title, items: rows.map((row) => row.text) })),
     exclusions: exclusions.map((row) => row.text),
     prices: [
       { title: text.once, totalTitle: text.totalOnce, of: once },
@@ -235,9 +228,8 @@ export function proposalDocument(snapshot: ProposalSnapshot, locale: ClientLocal
   };
 }
 
-function priceRow({ description, unit, kind, amount }: ProposalDraft['lines'][number], text: ProposalText): DocumentRow {
-  const detail = [unit && unitName(unit), kind === 'titipan' && text.passthrough].filter(Boolean).join(' · ');
-  return { title: description, detail: detail || null, value: formatRupiah(amount) };
+function priceRow({ description, kind, amount }: ProposalDraft['lines'][number], text: ProposalText): DocumentRow {
+  return { title: description, detail: kind === 'titipan' ? text.passthrough : null, value: formatRupiah(amount) };
 }
 
 /** The same sums as in the Command Center, for the lines of one kind of billing. */

@@ -786,7 +786,7 @@ export function saveDeliverable(
       input,
       values: { unit, title, status, assigneeId, dueOn, linkUrl, sort },
       prepare: async (tx, { project, stored }) => {
-        if (unit !== stored?.unit && !project.units.includes(unit)) return refusal('unit_not_in_project');
+        if (unit && unit !== stored?.unit && !project.units.includes(unit)) return refusal('unit_not_in_project');
         if (status === 'review' && stored?.status !== 'review') return refusal('review_needs_request');
         const refused = assigneeId && assigneeId !== stored?.assigneeId ? await refuseMember(tx, assigneeId) : null;
         if (refused) return refused;

@@ -52,7 +52,7 @@ export type Assignee = WorkLoad & Pick<TeamMemberRecord, 'id' | 'name' | 'status
 export type MemberWork = {
   id: string;
   title: string;
-  unit: UnitSlug;
+  unit: UnitSlug | null;
   status: DeliverableStatus;
   dueOn: IsoDate | null;
   projectId: string;

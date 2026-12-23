@@ -203,7 +203,7 @@ export function ProjectDetailView({
         </div>
         <dl className="cc-facts cc-facts--wide">
           <Fact term="Model">{MODEL_LABELS[project.model]}</Fact>
-          <Fact term="Units">{project.units.map((unit) => UNIT_LABELS[unit]).join(', ')}</Fact>
+          <Fact term="Units" empty="No unit">{project.units.map((unit) => UNIT_LABELS[unit]).join(', ')}</Fact>
           <Fact term="Owner" empty="None yet">
             {leadMemberName}
           </Fact>

@@ -9,6 +9,10 @@ describe('pageRules', () => {
     expect(pageRules('Proposal PRO-2027-0001', 'en')).toContain('content:"colonyhub · Proposal PRO-2027-0001"');
   });
 
+  it('leaves a cover without margins and page number', () => {
+    expect(pageRules('Contoh', 'id')).toContain('@page cover{margin:0;@bottom-left{content:none}@bottom-right{content:none}}');
+  });
+
   it('keeps a name inside its text, whatever is in it', () => {
     const rules = pageRules('a"b\\c</style><script>\nd', 'id');
     expect(rules).not.toMatch(/[<\n]/);

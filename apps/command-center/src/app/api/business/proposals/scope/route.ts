@@ -1,4 +1,4 @@
-import { buildProposalDraft, UNIT_SLUGS, z } from '@colonyhub/content/business';
+import { publishedScope, UNIT_SLUGS, z } from '@colonyhub/content/business';
 import { businessRoute } from '@/lib/business-route';
 
 /** An address such as `?units=creative,growth&locale=id`. */
@@ -21,11 +21,5 @@ export const GET = businessRoute({
   menu: 'proposals',
   action: 'view',
   schema: query,
-  handler: async ({ input }) => {
-    const { scope, exclusions } = buildProposalDraft({ ...input, title: '', model: 'seed' });
-    return {
-      ok: true,
-      value: { scope: scope.map(({ unit, text }) => ({ unit, text })), exclusions: exclusions.map(({ text }) => text) },
-    };
-  },
+  handler: async ({ input: { units, locale } }) => ({ ok: true, value: publishedScope(units, locale) }),
 });
