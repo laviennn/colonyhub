@@ -3,11 +3,11 @@ import type { IsoDate } from '@colonyhub/content/business';
 import { users } from '../schema';
 import { isUuid } from '../repository';
 import { getBusinessDb, type BusinessTx, type MutationFailure } from './runtime';
-import { businessOperations, clientProjects, clients, leads, proposals } from './schema';
+import { businessOperations, clientProjects, clients, invoices, leads, proposals } from './schema';
 
 /*
- * Lock order: the client first, then what belongs to it: a proposal, its lead, a project, its
- * deliverable or milestone, and the link of a client last. Everything that writes one of these, or a
+ * Lock order: the client first, then what belongs to it: a proposal, its lead, a project, a retainer, a
+ * deliverable or milestone, an invoice, a payment, an expense, and the link of a client last. Everything that writes one of these, or a
  * contact, an access record or a renewal, holds the row of the client, so two of them never wait for
  * each other and nothing can be added to a client while it is being anonymized. Several clients are
  * locked in the order of their ids. What a write needs to find its client it reads without a lock, and
@@ -50,8 +50,8 @@ export async function lockEditableClient(
 
 /**
  * What makes someone a client, whatever the stage says now. It keeps the stage when a won lead is
- * opened again, and an archived client out of the prospects to anonymize. Phase 5 adds "has an issued
- * invoice". For the WHERE of a query on `clients`.
+ * opened again, and an archived client out of the prospects to anonymize. For the WHERE of a query on
+ * `clients`.
  */
 export function provenClient(): SQL | undefined {
   const db = getBusinessDb();
@@ -63,7 +63,7 @@ export function provenClient(): SQL | undefined {
     .select({ id: proposals.id })
     .from(proposals)
     .where(and(eq(proposals.clientId, clients.id), eq(proposals.status, 'disetujui')));
-  return or(clients.enteredAsClient, exists(won), exists(approved), hasProject());
+  return or(clients.enteredAsClient, exists(won), exists(approved), hasProject(), hasInvoice());
 }
 
 function hasProject(): SQL {
@@ -71,14 +71,19 @@ function hasProject(): SQL {
   return exists(db.select({ id: clientProjects.id }).from(clientProjects).where(eq(clientProjects.clientId, clients.id)));
 }
 
+function hasInvoice(): SQL {
+  const issued = and(eq(invoices.clientId, clients.id), eq(invoices.status, 'terbit'));
+  return exists(getBusinessDb().select({ id: invoices.id }).from(invoices).where(issued));
+}
+
 /**
  * Never became a client, archived or not, and last active on that date or earlier. Someone with a project
- * is never one, also when the stage was set back to `prospek` by hand. The list of whom to anonymize and
+ * or an issued invoice is never one, also when the stage was set back to `prospek` by hand. The list of whom to anonymize and
  * the check right before it both use this. For the WHERE of a query on `clients`.
  */
 export function inactiveProspect(since: IsoDate): SQL | undefined {
   const neverClient = or(eq(clients.stage, 'prospek'), and(eq(clients.stage, 'arsip'), not(provenClient()!)));
-  return and(neverClient, not(hasProject()), lte(clients.lastActivityOn, since));
+  return and(neverClient, not(hasProject()), not(hasInvoice()), lte(clients.lastActivityOn, since));
 }
 
 /** The date only moves forward: an old conversation that is written down later is not a new one. */

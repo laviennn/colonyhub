@@ -2,6 +2,7 @@ import { todayJakarta } from '@colonyhub/content/business';
 import {
   errorName,
   expireProposals,
+  generateRetainerDrafts,
   isBusinessSuiteEnabled,
   removeExpiredFiles,
   removeOldRateLimits,
@@ -46,6 +47,11 @@ export const DAILY_JOBS: readonly DailyJob[] = [
     name: 'expire-proposals',
     kind: 'business',
     run: async ({ now }) => ({ expired: await expireProposals(todayJakarta(now)) }),
+  },
+  {
+    name: 'retainer-drafts',
+    kind: 'business',
+    run: ({ now }) => generateRetainerDrafts(todayJakarta(now)),
   },
   { name: 'rate-limits', kind: 'cleanup', run: async ({ now }) => ({ removed: await removeOldRateLimits(now) }) },
   { name: 'worker-runs', kind: 'cleanup', run: async ({ now }) => ({ removed: await removeOldWorkerRuns(now) }) },

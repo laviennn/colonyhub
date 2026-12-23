@@ -6,11 +6,15 @@ import type { BillWhen, IsoDate, MilestoneInput } from '@colonyhub/content/busin
  * page. A phase that adds an amount adds its field here.
  */
 
-/** The unit of a rate belongs to it: whoever changes it to another one changes what someone is paid. */
+/**
+ * The unit of a rate belongs to it: whoever changes it to another one changes what someone is paid. The
+ * invoice of a milestone tells that it has an amount.
+ */
 const MONEY_FIELDS = [
   'amount',
   'defaultRate',
   'rateUnit',
+  'invoiceId',
   // Creators: what they ask, what was agreed, and what a campaign may cost and has cost.
   'rates',
   'agreedFee',

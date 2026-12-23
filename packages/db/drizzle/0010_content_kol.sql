@@ -106,7 +106,7 @@ CREATE TABLE "kol_placements" (
   -- [{ metric, value, source, recordedOn }]
   "results" jsonb NOT NULL DEFAULT '[]',
   -- The expense that paid the fee.
-  "expense_id" uuid,
+  "expense_id" uuid REFERENCES "expenses"("id") ON DELETE RESTRICT,
   "revision" integer NOT NULL DEFAULT 1,
   "created_at" timestamptz NOT NULL DEFAULT now(),
   "updated_at" timestamptz NOT NULL DEFAULT now(),

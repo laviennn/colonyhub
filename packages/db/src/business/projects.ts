@@ -738,12 +738,9 @@ export function removeDeliverable(
   return removeItem({ table: projectDeliverables, entityType: 'deliverable', target, refuse }, actor, operationId);
 }
 
-/**
- * Whether an invoice has this milestone. There are no invoices before phase 5, which fills this in with
- * `invoice_id`. The caller holds the milestone.
- */
-async function isBilled(_tx: BusinessTx, _milestone: MilestoneRecord): Promise<boolean> {
-  return false;
+/** Whether a draft or issued invoice has this milestone. The caller holds the milestone. */
+async function isBilled(_tx: BusinessTx, { invoiceId }: MilestoneRecord): Promise<boolean> {
+  return invoiceId !== null;
 }
 
 /** Why what a milestone bills, and when, can no longer change. */
