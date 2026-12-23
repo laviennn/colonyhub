@@ -15,6 +15,7 @@ import {
 } from '@colonyhub/db';
 import { resetBusinessTestDatabase } from '@colonyhub/db/business/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as requestReview from '@/app/api/business/deliverables/[id]/request-review/route';
 import * as cancel from '@/app/api/business/projects/[id]/cancel/route';
 import * as close from '@/app/api/business/projects/[id]/close/route';
 import * as cycle from '@/app/api/business/projects/[id]/cycles/[cycleId]/route';
@@ -390,6 +391,19 @@ describe.skipIf(!databaseUrl)('project routes', () => {
     // And each is enough on its own.
     await as({ projects: { edit: true } });
     ok(await call(project.PATCH, { params, body: { ...body, patch: { status: 'jeda' } } }));
+  });
+
+  it('asks the client to approve a result with projects:publish alone', async () => {
+    const { id } = await make();
+    const item = ok(await add('deliverable', id, { linkUrl: 'https://contoh.test/hasil' }));
+    const send = (deliverableId = item.id) =>
+      call(requestReview.POST, { params: { id: deliverableId }, body: { expectedRevision: 1, reviewPointId: null } });
+    await as({ projects: { ...every, publish: false } });
+    expect((await send()).status).toBe(403);
+    await as({ projects: { publish: true } });
+    expect((await send(op())).status).toBe(404);
+    expect(ok(await send())).toEqual({ linkId: expect.any(String), rawToken: expect.stringMatching(/^[\w-]{43}$/) });
+    expect(await send()).toMatchObject({ status: 409 });
   });
 
   it('answers 404 for what does not exist', async () => {
