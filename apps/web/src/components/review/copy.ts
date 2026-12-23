@@ -1,6 +1,11 @@
-import type { ClientLocale, ReviewDecision } from '@colonyhub/content/business';
+import { PROPOSAL_TEXT, type ClientLocale, type ReviewDecision } from '@colonyhub/content/business';
 
-/* Every text of the pages that clients open with a link. Each language is written on its own. */
+/*
+ * Every text of the pages that clients open with a link, except those of the proposal itself: paper has
+ * these too, so they are in packages/content. Each language is written on its own.
+ *
+ * Only for the server. What the browser needs is handed over, or is in unavailable-copy.ts.
+ */
 
 export type FormCopy = {
   heading: string;
@@ -55,46 +60,9 @@ export type ReviewCopy = {
   metaTitle: string;
   skip: string;
   proposal: {
-    preparedFor: string;
-    number: string;
-    version: string;
-    sentOn: string;
-    validUntil: string;
-    /** After the date, because the day counts in Jakarta. */
-    endOfDay: string;
     waiting: string;
     toAnswer: string;
     toResult: string;
-    totalsHeading: string;
-    totalOnce: string;
-    totalMonthly: string;
-    /** `{amount}` is the part of a total that is passed on. */
-    ofWhichPassthrough: string;
-    summary: string;
-    scope: string;
-    exclusions: string;
-    exclusionsIntro: string;
-    price: string;
-    currency: string;
-    twoKinds: string;
-    once: string;
-    monthly: string;
-    passthrough: string;
-    passthroughMeaning: string;
-    installments: string;
-    installmentsIntro: string;
-    /** `{milestone}` is what has to be finished first. */
-    afterMilestone: string;
-    milestones: string;
-    noDate: string;
-    monthlyTerms: string;
-    startsOn: string;
-    duration: string;
-    invoiceDay: string;
-    /** `{day}` is a day of the month. */
-    everyMonth: string;
-    shortMonths: string;
-    assumptions: string;
   };
   /** What an approval covers, for the parts that the proposal has. */
   parts: Record<'summary' | 'scope' | 'exclusions' | 'price' | 'payment' | 'milestones' | 'assumptions', string>;
@@ -106,43 +74,9 @@ const en: ReviewCopy = {
   metaTitle: 'A document from colonyhub',
   skip: 'Skip to the document',
   proposal: {
-    preparedFor: 'Proposal for',
-    number: 'Number',
-    version: 'Version',
-    sentOn: 'Sent on',
-    validUntil: 'Valid until',
-    endOfDay: 'end of the day in Jakarta',
     waiting: 'This proposal is waiting for your answer.',
     toAnswer: 'Go to your answer',
     toResult: 'See the answer',
-    totalsHeading: 'What it costs',
-    totalOnce: 'One-time total',
-    totalMonthly: 'Total per month',
-    ofWhichPassthrough: 'includes {amount} in pass-through costs',
-    summary: 'In short',
-    scope: 'What we will do',
-    exclusions: 'What is not included',
-    exclusionsIntro: 'If you need any of these, tell us and we will look at it separately.',
-    price: 'Prices',
-    currency: 'All amounts are in Indonesian rupiah (Rp). The dots separate thousands.',
-    twoKinds: 'There are costs you pay once and costs you pay every month. The two totals are separate.',
-    once: 'One-time costs',
-    monthly: 'Monthly costs',
-    passthrough: 'Pass-through cost',
-    passthroughMeaning:
-      'A pass-through cost is money we pass on to someone else for you, such as an advertising budget. It is already part of the total.',
-    installments: 'When you pay the one-time costs',
-    installmentsIntro: 'Together, these payments are the one-time total.',
-    afterMilestone: 'When this is finished: {milestone}',
-    milestones: 'Milestones',
-    noDate: 'No fixed date',
-    monthlyTerms: 'How the monthly costs work',
-    startsOn: 'Starts',
-    duration: 'How long',
-    invoiceDay: 'Invoice date',
-    everyMonth: 'Day {day} of every month',
-    shortMonths: 'In a shorter month, the last day.',
-    assumptions: 'What we are assuming',
   },
   parts: {
     summary: 'the summary',
@@ -231,7 +165,7 @@ const en: ReviewCopy = {
     },
     unsent: 'What you wrote, not recorded',
     results: {
-      setuju: { heading: 'This proposal is approved', by: 'Approved by', after: 'Thank you. We will contact you about the next step.' },
+      setuju: { heading: PROPOSAL_TEXT.en.approved, by: PROPOSAL_TEXT.en.approvedBy, after: 'Thank you. We will contact you about the next step.' },
       revisi: { heading: 'Changes were requested', by: 'Requested by', after: 'Thank you. We will read the message and get back to you.' },
       tolak: { heading: 'This proposal was declined', by: 'Declined by', after: 'Thank you for letting us know.' },
     },
@@ -252,43 +186,9 @@ const id: ReviewCopy = {
   metaTitle: 'Dokumen dari colonyhub',
   skip: 'Langsung ke dokumen',
   proposal: {
-    preparedFor: 'Proposal untuk',
-    number: 'Nomor',
-    version: 'Versi',
-    sentOn: 'Dikirim',
-    validUntil: 'Berlaku sampai',
-    endOfDay: 'pukul 24.00 WIB',
     waiting: 'Proposal ini menunggu jawaban Anda.',
     toAnswer: 'Ke bagian jawaban',
     toResult: 'Lihat jawabannya',
-    totalsHeading: 'Biayanya',
-    totalOnce: 'Total sekali bayar',
-    totalMonthly: 'Total per bulan',
-    ofWhichPassthrough: 'termasuk dana titipan {amount}',
-    summary: 'Ringkasan',
-    scope: 'Yang kami kerjakan',
-    exclusions: 'Yang tidak termasuk',
-    exclusionsIntro: 'Kalau Anda membutuhkan salah satunya, beri tahu kami supaya kami hitung terpisah.',
-    price: 'Harga',
-    currency: 'Semua harga dalam rupiah.',
-    twoKinds: 'Ada biaya yang dibayar sekali dan ada yang dibayar setiap bulan. Kedua totalnya terpisah.',
-    once: 'Biaya sekali bayar',
-    monthly: 'Biaya bulanan',
-    passthrough: 'Dana titipan',
-    passthroughMeaning:
-      'Dana titipan adalah uang yang kami teruskan ke pihak lain untuk keperluan Anda, misalnya anggaran iklan. Jumlahnya sudah masuk dalam total.',
-    installments: 'Kapan biaya sekali bayar dibayarkan',
-    installmentsIntro: 'Jumlah semua pembayaran ini sama dengan total sekali bayar.',
-    afterMilestone: 'Setelah ini selesai: {milestone}',
-    milestones: 'Tahapan pekerjaan',
-    noDate: 'Tanpa tanggal pasti',
-    monthlyTerms: 'Ketentuan biaya bulanan',
-    startsOn: 'Mulai',
-    duration: 'Lama',
-    invoiceDay: 'Tanggal tagihan',
-    everyMonth: 'Tanggal {day} setiap bulan',
-    shortMonths: 'Di bulan yang lebih pendek, pada hari terakhirnya.',
-    assumptions: 'Hal yang kami asumsikan',
   },
   parts: {
     summary: 'ringkasan',
@@ -377,7 +277,7 @@ const id: ReviewCopy = {
     },
     unsent: 'Tulisan Anda yang tidak tercatat',
     results: {
-      setuju: { heading: 'Proposal ini sudah disetujui', by: 'Disetujui oleh', after: 'Terima kasih. Kami akan menghubungi Anda untuk langkah berikutnya.' },
+      setuju: { heading: PROPOSAL_TEXT.id.approved, by: PROPOSAL_TEXT.id.approvedBy, after: 'Terima kasih. Kami akan menghubungi Anda untuk langkah berikutnya.' },
       revisi: { heading: 'Revisi sudah diminta', by: 'Diminta oleh', after: 'Terima kasih. Kami baca pesannya, lalu menghubungi Anda.' },
       tolak: { heading: 'Proposal ini ditolak', by: 'Ditolak oleh', after: 'Terima kasih sudah memberi tahu kami.' },
     },
@@ -415,22 +315,5 @@ export const CLOSED_COPY: Record<ClientLocale, { heading: string; body: string }
 export const listed = (parts: string[], locale: ClientLocale): string =>
   new Intl.ListFormat(locale === 'en' ? 'en-GB' : 'id-ID').format(parts);
 
-export const UNAVAILABLE_COPY: Record<ClientLocale, { heading: string; body: string; retry: string }> = {
-  en: {
-    heading: 'We cannot show this document right now',
-    body: 'The problem is on our side. Try again in a few minutes, or contact us.',
-    retry: 'Try again',
-  },
-  id: {
-    heading: 'Dokumen ini belum bisa ditampilkan',
-    body: 'Masalahnya ada di pihak kami. Coba lagi beberapa menit lagi, atau hubungi kami.',
-    retry: 'Coba lagi',
-  },
-};
-
-/** For the two pages above, where the language is not known. */
+/** For pages where the language is not known. */
 export const CONTACT_BOTH = 'Contact colonyhub · Hubungi colonyhub';
-
-/** Puts values in the places that a text marks with `{name}`. */
-export const fill = (text: string, values: Record<string, string | number>): string =>
-  text.replace(/\{(\w+)\}/g, (place, name: string) => String(values[name] ?? place));

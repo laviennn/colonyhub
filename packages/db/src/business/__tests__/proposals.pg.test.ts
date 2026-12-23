@@ -15,6 +15,7 @@ import {
   getPostgresDb,
   getProposal,
   getReviewByToken,
+  getSentVersion,
   listClients,
   listProposals,
   proposals,
@@ -540,6 +541,58 @@ describe.skipIf(!databaseUrl)('proposals', () => {
       expect(JSON.stringify(detail)).not.toContain(link!.tokenHash);
       expect(await getProposal(crypto.randomUUID())).toBeNull();
       expect(await getProposal('x')).toBeNull();
+    });
+  });
+
+  describe('getSentVersion', () => {
+    it('gives each version as it was sent, whatever the draft says now', async () => {
+      const { proposal } = await addSent();
+      const draft = await done(edit(proposal, 'Judul kedua'));
+      const second = await done(send(draft.id, draft.revision));
+      await done(edit(second.proposal, 'Judul yang belum dikirim'));
+      expect(await getSentVersion(proposal.id, 1)).toEqual({
+        snapshot: {
+          number: proposal.number,
+          versionNo: 1,
+          clientName: 'PT Contoh Satu',
+          sentOn: today,
+          validUntil: until,
+          content: (await versionsOf(proposal.id))[0]!.contentJson,
+        },
+        approval: null,
+      });
+      expect((await getSentVersion(proposal.id, 2))!.snapshot).toMatchObject({ versionNo: 2, content: { title: 'Judul kedua' } });
+    });
+
+    it('has the approval of the client, and no other answer', async () => {
+      const approved = await addSent();
+      await decide(approved.rawToken, 'setuju');
+      const { decisions } = (await getProposal(approved.proposal.id))!.links[0]!;
+      expect((await getSentVersion(approved.proposal.id, 1))!.approval).toEqual({
+        name: 'Budi Contoh',
+        decidedAt: decisions[0]!.decidedAt,
+      });
+      const declined = await addSent();
+      await decide(declined.rawToken, 'tolak');
+      expect((await getSentVersion(declined.proposal.id, 1))!.approval).toBeNull();
+    });
+
+    it('stays the same when the client is anonymized', async () => {
+      const { proposal, lead, rawToken } = await addSent();
+      await decide(rawToken, 'setuju');
+      const before = await getSentVersion(proposal.id, 1);
+      await done(anonymizeClient(lead.clientId, state.actor, op()));
+      expect(await getSentVersion(proposal.id, 1)).toEqual(before);
+      expect(before).toMatchObject({ snapshot: { clientName: 'PT Contoh Satu' }, approval: { name: 'Budi Contoh' } });
+    });
+
+    it('finds nothing for a draft, a version that does not exist or a malformed id', async () => {
+      const draft = await addDraft();
+      const { proposal } = await addSent();
+      expect(await getSentVersion(draft.proposal.id, 1)).toBeNull();
+      expect(await getSentVersion(proposal.id, 0)).toBeNull();
+      expect(await getSentVersion(proposal.id, 2)).toBeNull();
+      expect(await getSentVersion('x', 1)).toBeNull();
     });
   });
 

@@ -110,6 +110,11 @@ export function ProposalView({
           </div>
         </div>
         <div className="cc-actions">
+          {proposal.currentVersion > 0 ? (
+            <Link href={`/proposals/${proposal.id}/print`} className="cc-btn cc-btn--ghost">
+              Cetak
+            </Link>
+          ) : null}
           {canEdit && !isDraft && !showsEditor ? (
             <button type="button" className="cc-btn cc-btn--navy" onClick={() => setDialog('edit')}>
               Ubah proposal

@@ -2,9 +2,9 @@
 
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
-import type { ReviewDecision } from '@colonyhub/content/business';
+import { fill, type ReviewDecision } from '@colonyhub/content/business';
 import type { RecordedAnswer } from '@/lib/review';
-import { fill, type FormCopy } from './copy';
+import type { FormCopy } from './copy';
 import { reviewEndpoint } from './OpenedMark';
 
 const DECISIONS: ReviewDecision[] = ['setuju', 'revisi', 'tolak'];

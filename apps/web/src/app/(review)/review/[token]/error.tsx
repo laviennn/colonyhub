@@ -1,7 +1,7 @@
 'use client';
 
 import { BothLanguages } from '@/components/review/BothLanguages';
-import { UNAVAILABLE_COPY } from '@/components/review/copy';
+import { UNAVAILABLE_COPY } from '@/components/review/unavailable-copy';
 
 export default function ReviewError() {
   return (

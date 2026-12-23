@@ -178,6 +178,44 @@ export async function getProposal(id: string): Promise<ProposalDetail | null> {
   };
 }
 
+export type SentVersion = {
+  snapshot: ProposalSnapshot;
+  /** Only when the client approved this version. */
+  approval: { name: string; decidedAt: Date } | null;
+};
+
+/**
+ * One version as the client got it, for print. The content comes from the version. The name of the
+ * client and the last day come from its link, which nobody changes either, also not `anonymizeClient`.
+ */
+export async function getSentVersion(proposalId: string, versionNo: number): Promise<SentVersion | null> {
+  if (!isUuid(proposalId)) return null;
+  const [found] = await getBusinessDb()
+    .select({
+      content: proposalVersions.contentJson,
+      link: reviewLinks.snapshotJson,
+      name: reviewDecisions.decidedByName,
+      decidedAt: reviewDecisions.decidedAt,
+    })
+    .from(proposalVersions)
+    .innerJoin(
+      reviewLinks,
+      and(
+        eq(reviewLinks.kind, 'proposal'),
+        eq(reviewLinks.targetId, proposalVersions.proposalId),
+        sql`(${reviewLinks.snapshotJson}->>'versionNo')::int = ${proposalVersions.versionNo}`,
+      ),
+    )
+    .leftJoin(reviewDecisions, and(eq(reviewDecisions.linkId, reviewLinks.id), eq(reviewDecisions.decision, 'setuju')))
+    .where(and(eq(proposalVersions.proposalId, proposalId), eq(proposalVersions.versionNo, versionNo)));
+  if (!found) return null;
+  const { content, link, name, decidedAt } = found;
+  return {
+    snapshot: { ...(link as ProposalSnapshot), content },
+    approval: name !== null && decidedAt !== null ? { name, decidedAt } : null,
+  };
+}
+
 /* ---------------------------------------------------------------- writing */
 
 async function findProposal(tx: Pick<BusinessTx, 'select'>, id: string): Promise<ProposalRecord | null> {
