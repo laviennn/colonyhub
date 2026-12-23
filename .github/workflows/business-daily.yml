@@ -1,0 +1,47 @@
+name: Daily Business Jobs
+
+on:
+  schedule:
+    # Around 08:00 in Jakarta. The later runs repeat what failed or was skipped; a repeated run is safe.
+    - cron: '7 1 * * *'
+    - cron: '37 1 * * *'
+    - cron: '7 3 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: business-daily
+  cancel-in-progress: false
+
+jobs:
+  run-daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger the daily jobs
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          COMMAND_CENTER_URL: ${{ vars.COMMAND_CENTER_URL || 'https://admin.colonyhub.id' }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${CRON_SECRET}" ]; then
+            echo "::error::CRON_SECRET repository secret is not set."
+            exit 1
+          fi
+
+          # The logs of this repository are public, so only the status is printed, never the answer.
+          HTTP_CODE="$(curl --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer ${CRON_SECRET}" \
+            --max-time 70 \
+            --output /dev/null \
+            --write-out '%{http_code}' \
+            "${COMMAND_CENTER_URL%/}/api/cron/business-daily")"
+
+          echo "HTTP status: ${HTTP_CODE}"
+          if [ "${HTTP_CODE}" -ne 200 ]; then
+            echo "::error::The daily jobs returned HTTP ${HTTP_CODE}. See the logs of the Command Center."
+            exit 1
+          fi
