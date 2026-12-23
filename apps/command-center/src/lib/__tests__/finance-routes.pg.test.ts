@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { periodOf, shiftPeriod, todayJakarta } from '@colonyhub/content/business';
 import {
   createProject,
+  createQuickLead,
   issueInvoice,
   recordPayment,
   saveBusinessProfile,
@@ -20,6 +21,8 @@ import * as expense from '@/app/api/business/expenses/[id]/route';
 import * as replace from '@/app/api/business/expenses/[id]/replace/route';
 import * as voidExpense from '@/app/api/business/expenses/[id]/void/route';
 import * as expenses from '@/app/api/business/expenses/route';
+import * as clientWork from '@/app/api/business/finance/clients/[id]/route';
+import * as clientNames from '@/app/api/business/finance/clients/route';
 import * as breakdown from '@/app/api/business/finance/breakdown/route';
 import * as summary from '@/app/api/business/finance/summary/route';
 import * as duplicate from '@/app/api/business/invoices/[id]/duplicate/route';
@@ -135,6 +138,8 @@ describe.skipIf(!databaseUrl)('finance routes', () => {
     ['GET retainers/[id]', READ, retainer.GET, async () => ({ id: (await newRetainer()).id })],
     ['GET finance/summary', READ, summary.GET, async () => ({})],
     ['GET finance/breakdown', READ, breakdown.GET, async () => ({ query: `?period=${periodOf(today)}&by=unit` })],
+    ['GET finance/clients', READ, clientNames.GET, async () => ({})],
+    ['GET finance/clients/[id]', READ, clientWork.GET, async () => ({ id: clientId })],
     ['POST invoices', CREATE, invoices.POST, async () => ({ body: { input: { clientId, lines: [line] } } }), 201],
     [
       'POST invoices/[id]/duplicate',
@@ -252,6 +257,15 @@ describe.skipIf(!databaseUrl)('finance routes', () => {
     }
     expect(statuses).toEqual(expected);
   }, 60_000);
+
+  it('names the leads of a client only to people who may see clients', async () => {
+    const lead = { clientId, clientName: 'PT Contoh Satu', contact: '081200000001', need: 'Website baru' };
+    await done(createQuickLead({ ...lead, source: 'artikel', units: ['creative'], nextActionOn: today }, actor, op()));
+    const ask = async () => (await call(clientWork.GET, { id: clientId })).body.value;
+    expect(await ask()).toMatchObject({ projects: [], leads: [{ title: 'Website baru' }] });
+    session.token = (await signInWith({ finance: { view: true } })).token;
+    expect(await ask()).toEqual({ projects: [], leads: [] });
+  });
 
   it('answers with amounts as numbers, and refuses a month to come', async () => {
     const { id } = await newIssued();

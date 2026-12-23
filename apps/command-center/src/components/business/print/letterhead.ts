@@ -21,7 +21,7 @@ const FOOTER_NAMES: Record<ClientLocale, string> = {
  * one of those and has to ask for it by itself. `missing` names what is not filled in, for the screen.
  */
 export function letterheadOf(
-  profile: BusinessProfile | null,
+  profile: Omit<BusinessProfile, 'bankAccounts' | 'revision'> | null,
   locale: ClientLocale,
 ): { letterhead: Letterhead; missing: string[] } {
   const filled = (text: string | null | undefined) => text?.trim() || null;
