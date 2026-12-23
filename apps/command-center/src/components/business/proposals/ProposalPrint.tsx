@@ -8,25 +8,36 @@ import {
 import type { SentVersion } from '@colonyhub/db';
 import type { Letterhead } from '../print/letterhead';
 import { PrintDocument, PrintFacts, PrintList, PrintSection, PrintTable, PrintTotals } from '../print/PrintDocument';
+import type { PrintMark } from './print-mark';
 
 /** Only what paper needs besides the texts that the client reads on the review page. */
 const PRINT_TEXT: Record<
   ClientLocale,
-  { amount: string; payment: string; milestone: string; date: string; replaced: string }
+  { amount: string; payment: string; milestone: string; date: string; marks: Record<PrintMark, string> }
 > = {
   id: {
     amount: 'Jumlah',
     payment: 'Pembayaran',
     milestone: 'Tahapan',
     date: 'Tanggal',
-    replaced: 'Versi ini sudah diganti dengan versi {version}.',
+    marks: {
+      dibatalkan: 'Proposal ini sudah dibatalkan.',
+      diganti: 'Versi ini sudah diganti dengan versi {version}.',
+      ditolak: `${PROPOSAL_TEXT.id.declined}.`,
+      kedaluwarsa: 'Masa berlaku proposal ini sudah habis.',
+    },
   },
   en: {
     amount: 'Amount',
     payment: 'Payment',
     milestone: 'Milestone',
     date: 'Date',
-    replaced: 'This version has been replaced by version {version}.',
+    marks: {
+      dibatalkan: 'This proposal has been cancelled.',
+      diganti: 'This version has been replaced by version {version}.',
+      ditolak: `${PROPOSAL_TEXT.en.declined}.`,
+      kedaluwarsa: 'This proposal has expired.',
+    },
   },
 };
 
@@ -34,10 +45,13 @@ const PRINT_TEXT: Record<
 export function ProposalPrint({
   sent: { snapshot, approval },
   currentVersion,
+  mark,
   letterhead,
 }: {
   sent: SentVersion;
   currentVersion: number;
+  /** From `printMark`. On paper too, or an old print could pass for a valid one. */
+  mark: PrintMark | null;
   letterhead: Letterhead;
 }) {
   const { number, versionNo, clientName, content } = snapshot;
@@ -50,9 +64,7 @@ export function ProposalPrint({
   return (
     <PrintDocument name={`Proposal ${number} ${version}`} locale={locale} letterhead={letterhead}>
       <div className="pd-title">
-        {versionNo < currentVersion ? (
-          <p className="pd-mark">{fill(print.replaced, { version: currentVersion })}</p>
-        ) : null}
+        {mark ? <p className="pd-mark">{fill(print.marks[mark], { version: currentVersion })}</p> : null}
         <p>
           {text.preparedFor} <span className="pd-strong">{clientName}</span>
         </p>

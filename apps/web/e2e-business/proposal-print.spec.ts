@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { UNIT_SLUGS, type ProposalDraft } from '@colonyhub/content/business';
-import { anonymizeClient } from '@colonyhub/db';
+import { anonymizeClient, cancelProposal } from '@colonyhub/db';
 import { actorOf, done, type Data } from './data';
 import { expect, expectNoSidewaysScroll, open, sessionOf, test, uniqueName } from './fixtures';
 import { CC_URL, WEB_URL } from './settings';
@@ -55,8 +55,30 @@ async function sendAgain(data: Data, id: string, change: Partial<ProposalDraft>)
   return data.sendProposal((await data.proposal(id))!.proposal);
 }
 
-const textsOf = async (places: Locator) =>
-  (await places.allTextContents()).map((text) => text.replace(/\s+/g, ' ').trim()).filter(Boolean);
+/** Every text of a page in reading order, without the parts that `except` names. */
+const textsOf = (place: Locator, except: string[]) =>
+  place.evaluate((root, selector) => {
+    const texts: string[] = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const text = walker.currentNode.textContent!.replace(/\s+/g, ' ').trim();
+      if (text && !walker.currentNode.parentElement!.closest(selector)) texts.push(text);
+    }
+    return texts;
+  }, except.join(', '));
+
+/** All that the client page has and paper has not. */
+const ONLY_FOR_CLIENT = {
+  brand: '.rv-top',
+  skipLink: '.skip-link',
+  decisionForm: '#answer',
+  wayToTheForm: '.rv-status',
+  contact: '#contact',
+  code: 'script, style',
+};
+/** All that paper has and the client page has not, or has in its form. */
+const ONLY_ON_PAPER = { letterhead: '.pd-head', approval: '.pd-together', pageRules: 'style', columnNames: '[data-only-paper]' };
+const COLUMN_NAMES = ['Jumlah', 'Pembayaran', 'Tahapan', 'Tanggal', 'Amount', 'Payment', 'Milestone', 'Date'];
 
 /** Elements that take room in the current medium and are not part of the document. */
 const shownOutside = (page: Page) =>
@@ -107,10 +129,10 @@ for (const locale of ['id', 'en'] as const) {
     await data.answer(rawToken, 'setuju');
     await open(page, printOf(id));
     await expect(sheet(page)).toHaveAttribute('lang', locale);
-    const printed = [
-      ...(await textsOf(sheet(page).locator('h1, h2, h3, li, dt, dd > strong, dd > span, .pd-hint, .pd-detail, td:last-child'))),
-      ...(await textsOf(sheet(page).locator('.pd-facts dd'))),
-    ];
+    await sheet(page).locator('th').evaluateAll((cells, names) => {
+      for (const cell of cells) if (names.includes(cell.textContent!)) cell.setAttribute('data-only-paper', '');
+    }, COLUMN_NAMES);
+    const printed = await textsOf(sheet(page), Object.values(ONLY_ON_PAPER));
     // 60 scope rows, 8 exclusions, 60 prices and the rest.
     expect(printed.length).toBeGreaterThan(180);
     const totals = locale === 'id' ? ['Total sekali bayar', 'Rp103.500.000', 'Rp79.500.000'] : ['One-time total', 'Rp103.500.000', 'Rp79.500.000'];
@@ -125,8 +147,8 @@ for (const locale of ['id', 'en'] as const) {
     await expect(page).toHaveTitle(`Proposal ${number} ${locale === 'id' ? 'versi' : 'version'} 1 - colonyhub`);
 
     await open(page, `${WEB_URL}/review/${rawToken}`);
-    const client = (await page.locator('main').textContent())!.replace(/\s+/g, ' ');
-    for (const text of printed) expect(client).toContain(text);
+    // Both ways and in the same order, so no part or row can be missing on either side.
+    expect(await textsOf(page.locator('body'), Object.values(ONLY_FOR_CLIENT))).toEqual(printed);
   });
 }
 
@@ -154,6 +176,75 @@ test('prints the version that was sent, and tells about a newer draft on the scr
   // On paper too, or an old print could pass for the current one.
   await page.emulateMedia({ media: 'print' });
   await expect(sheet(page).getByText('Versi ini sudah diganti dengan versi 2.')).toBeVisible();
+});
+
+const MARKS = {
+  id: {
+    dibatalkan: 'Proposal ini sudah dibatalkan.',
+    ditolak: 'Proposal ini ditolak.',
+    kedaluwarsa: 'Masa berlaku proposal ini sudah habis.',
+  },
+  en: {
+    dibatalkan: 'This proposal has been cancelled.',
+    ditolak: 'This proposal was declined.',
+    kedaluwarsa: 'This proposal has expired.',
+  },
+};
+
+for (const locale of ['id', 'en'] as const) {
+  test(`marks a proposal that is no longer valid, on the screen and on paper (${locale})`, async ({ page, data }) => {
+    const marks = MARKS[locale];
+    const mark = sheet(page).locator('.pd-mark');
+    const expectMark = async (id: string, text: string, notice: string) => {
+      await open(page, printOf(id));
+      await expect(mark).toHaveText(text);
+      await expect(mark).toBeVisible();
+      const alert = page.locator('.cc-alert').filter({ hasText: notice });
+      await expect(alert).toBeVisible();
+      await page.emulateMedia({ media: 'print' });
+      await expect(mark).toBeVisible();
+      await expect(alert).toBeHidden();
+      await page.emulateMedia({ media: 'screen' });
+    };
+
+    // The daily job has not run: the status still says that it was sent.
+    const lapsed = await sent(data, { draft: { locale } });
+    await open(page, printOf(lapsed.id));
+    await expect(mark).toHaveCount(0);
+    await data.expireLink(lapsed.linkId);
+    expect((await data.proposal(lapsed.id))!.proposal.status).toBe('terkirim');
+    await expectMark(lapsed.id, marks.kedaluwarsa, 'Masa berlaku versi 1 sudah habis.');
+
+    const declined = await sent(data, { draft: { locale } });
+    await data.answer(declined.rawToken, 'tolak', 'Belum tahun ini');
+    await expectMark(declined.id, marks.ditolak, 'Klien menolak versi 1.');
+
+    const cancelled = await sent(data, { draft: { locale } });
+    const { revision } = await data.changeProposal(cancelled.id, { title: 'Judul draft rahasia' });
+    await done(cancelProposal(cancelled.id, revision, actorOf('superadmin'), newId()));
+    await expectMark(cancelled.id, marks.dibatalkan, 'Proposal ini sudah dibatalkan.');
+  });
+}
+
+test('a declined version keeps its mark when a new draft is started', async ({ page, data }) => {
+  const { id, rawToken } = await sent(data);
+  await data.answer(rawToken, 'tolak', 'Belum tahun ini');
+  await data.changeProposal(id, { title: 'Judul draft rahasia' });
+  await open(page, printOf(id));
+  await expect(sheet(page).locator('.pd-mark')).toHaveText(MARKS.id.ditolak);
+  await expect(page.locator('.cc-alert')).toContainText(['Ada draft yang lebih baru', 'Klien menolak versi 1.']);
+});
+
+test('tells on the screen only that the client asked for a revision', async ({ page, data }) => {
+  const { id, rawToken } = await sent(data);
+  await data.answer(rawToken, 'revisi', 'Tolong ubah');
+  await open(page, printOf(id));
+  const notice = page.getByText('Klien meminta revisi untuk versi 1.');
+  await expect(notice).toBeVisible();
+  await expect(sheet(page).locator('.pd-mark')).toHaveCount(0);
+  await expect(sheet(page)).not.toContainText(/revisi/i);
+  await page.emulateMedia({ media: 'print' });
+  await expect(notice).toBeHidden();
 });
 
 test('the source has no bank account and nothing internal, for whoever opens it', async ({ browser, data }) => {
@@ -330,6 +421,33 @@ test.describe('The print button', () => {
     expect(await calls()).toEqual(['loaded']);
     await page.evaluate(() => (window as unknown as { arrive: () => void }).arrive());
     await expect.poll(calls).toHaveLength(2);
+  });
+
+  test('prints nothing when the reader has left before the fonts came', async ({ page, data }) => {
+    const { id } = await sent(data);
+    await sendAgain(data, id, { title: 'Judul versi dua' });
+    await page.addInitScript(() => Object.assign(window, { calls: 0, print: () => (window as unknown as { calls: number }).calls++ }));
+    await open(page, printOf(id));
+    const pressThen = async (leave: () => Promise<void>) => {
+      await page.evaluate(() => {
+        const ready = new Promise<void>((arrive) => Object.assign(window, { arrive }));
+        Object.defineProperty(document, 'fonts', { configurable: true, value: { status: 'loading', ready } });
+      });
+      await button(page).click();
+      await leave();
+      await page.evaluate(() => (window as unknown as { arrive: () => void }).arrive());
+      await page.waitForTimeout(200);
+      expect(await page.evaluate(() => (window as unknown as { calls: number }).calls)).toBe(0);
+    };
+    // Another version is another document, on the same page.
+    await pressThen(async () => {
+      await page.getByRole('link', { name: 'Versi 1, sudah diganti' }).click();
+      await expect(sheet(page).locator('.pd-mark')).toBeVisible();
+    });
+    await pressThen(async () => {
+      await page.getByRole('link', { name: 'Kembali ke proposal' }).click();
+      await expect(sheet(page)).toHaveCount(0);
+    });
   });
 
   test('says so when the browser cannot print', async ({ page, data }) => {

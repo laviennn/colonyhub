@@ -15,9 +15,12 @@ export function PrintButton() {
     if (typeof window.print !== 'function') return setIsMissing(true);
     if (isWaiting.current) return;
     if (document.fonts?.status === 'loading') {
+      const page = window.location.href;
       isWaiting.current = true;
       await Promise.race([document.fonts.ready, new Promise((resolve) => setTimeout(resolve, FONTS_MS))]);
       isWaiting.current = false;
+      // By the address: another version of the document keeps this button.
+      if (window.location.href !== page) return;
     }
     window.print();
   };

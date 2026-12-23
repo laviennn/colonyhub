@@ -167,7 +167,7 @@ const en: ReviewCopy = {
     results: {
       setuju: { heading: PROPOSAL_TEXT.en.approved, by: PROPOSAL_TEXT.en.approvedBy, after: 'Thank you. We will contact you about the next step.' },
       revisi: { heading: 'Changes were requested', by: 'Requested by', after: 'Thank you. We will read the message and get back to you.' },
-      tolak: { heading: 'This proposal was declined', by: 'Declined by', after: 'Thank you for letting us know.' },
+      tolak: { heading: PROPOSAL_TEXT.en.declined, by: 'Declined by', after: 'Thank you for letting us know.' },
     },
     resultNote: 'Message',
     fallback: 'Is the form not working, or would you rather talk first?',
@@ -279,7 +279,7 @@ const id: ReviewCopy = {
     results: {
       setuju: { heading: PROPOSAL_TEXT.id.approved, by: PROPOSAL_TEXT.id.approvedBy, after: 'Terima kasih. Kami akan menghubungi Anda untuk langkah berikutnya.' },
       revisi: { heading: 'Revisi sudah diminta', by: 'Diminta oleh', after: 'Terima kasih. Kami baca pesannya, lalu menghubungi Anda.' },
-      tolak: { heading: 'Proposal ini ditolak', by: 'Ditolak oleh', after: 'Terima kasih sudah memberi tahu kami.' },
+      tolak: { heading: PROPOSAL_TEXT.id.declined, by: 'Ditolak oleh', after: 'Terima kasih sudah memberi tahu kami.' },
     },
     resultNote: 'Pesan',
     fallback: 'Formulirnya bermasalah, atau ingin bicara dulu?',

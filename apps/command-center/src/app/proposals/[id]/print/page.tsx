@@ -5,6 +5,7 @@ import { getBusinessProfile, getClientName, getProposal, getSentVersion } from '
 import { AppShell } from '@/components/AppShell';
 import { letterheadOf } from '@/components/business/print/letterhead';
 import { PrintStage } from '@/components/business/print/PrintStage';
+import { printMark } from '@/components/business/proposals/print-mark';
 import { ProposalPrint } from '@/components/business/proposals/ProposalPrint';
 import { BusinessScreen } from '@/components/business/shared/BusinessScreen';
 import { businessPage } from '@/lib/business-page';
@@ -51,11 +52,28 @@ export default businessPage<Props>({ menu: 'proposals', action: 'view' }, async 
     getBusinessProfile(),
     getClientName(clientId),
   ]);
-  if (!sent) notFound();
+  const link = detail.links.find(({ versionNo }) => versionNo === Number(versi));
+  if (!sent || !link) notFound();
   const { versionNo, content } = sent.snapshot;
+  const mark = printMark(
+    detail.proposal,
+    { versionNo, decision: link.decisions[0]?.decision ?? null, expiresAt: link.expiresAt },
+    new Date(),
+  );
   const { letterhead, missing } = letterheadOf(profile, content.locale);
   // For an anonymized client the draft was replaced by what was sent last.
   const isBeingChanged = status === 'draft' && clientName !== null;
+  const notices = [
+    isBeingChanged &&
+      `Ada draft yang lebih baru dan belum dikirim. Yang tercetak di sini tetap versi ${versionNo}, seperti yang dikirim.`,
+    status === 'revisi' &&
+      versionNo === currentVersion &&
+      `Klien meminta revisi untuk versi ${versionNo}. Catatan ini tidak ikut tercetak.`,
+    mark === 'dibatalkan' &&
+      `Proposal ini sudah dibatalkan. Yang tercetak di sini versi ${versionNo} seperti yang dulu dikirim, dengan tanda bahwa proposalnya dibatalkan.`,
+    mark === 'ditolak' && `Klien menolak versi ${versionNo}. Tandanya ikut tercetak.`,
+    mark === 'kedaluwarsa' && `Masa berlaku versi ${versionNo} sudah habis. Tandanya ikut tercetak.`,
+  ].filter((notice) => notice !== false);
 
   return (
     <AppShell user={user}>
@@ -81,17 +99,13 @@ export default businessPage<Props>({ menu: 'proposals', action: 'view' }, async 
               </nav>
             ) : null
           }
-          notices={
-            isBeingChanged || status === 'dibatalkan' ? (
-              <p className="cc-alert">
-                {isBeingChanged
-                  ? `Ada draft yang lebih baru dan belum dikirim. Yang tercetak di sini tetap versi ${versionNo}, seperti yang dikirim.`
-                  : `Proposal ini sudah dibatalkan. Yang tercetak di sini adalah versi ${versionNo}, seperti yang dulu dikirim.`}
-              </p>
-            ) : null
-          }
+          notices={notices.map((notice) => (
+            <p key={notice} className="cc-alert">
+              {notice}
+            </p>
+          ))}
         >
-          <ProposalPrint sent={sent} currentVersion={currentVersion} letterhead={letterhead} />
+          <ProposalPrint sent={sent} currentVersion={currentVersion} mark={mark} letterhead={letterhead} />
         </PrintStage>
       </BusinessScreen>
     </AppShell>

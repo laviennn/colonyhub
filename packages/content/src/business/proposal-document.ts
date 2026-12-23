@@ -53,6 +53,8 @@ export type ProposalText = {
   /** When a client approved it: the heading, and what comes before the name. */
   approved: string;
   approvedBy: string;
+  /** The heading when a client declined it. */
+  declined: string;
 };
 
 const en: ProposalText = {
@@ -92,6 +94,7 @@ const en: ProposalText = {
   assumptions: 'What we are assuming',
   approved: 'This proposal is approved',
   approvedBy: 'Approved by',
+  declined: 'This proposal was declined',
 };
 
 const id: ProposalText = {
@@ -131,6 +134,7 @@ const id: ProposalText = {
   assumptions: 'Hal yang kami asumsikan',
   approved: 'Proposal ini sudah disetujui',
   approvedBy: 'Disetujui oleh',
+  declined: 'Proposal ini ditolak',
 };
 
 /** Each language is written on its own. */
