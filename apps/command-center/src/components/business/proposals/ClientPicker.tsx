@@ -12,12 +12,14 @@ export function ClientPicker({
   value,
   error,
   onChange,
+  optional = false,
 }: {
   /** The names for this module, because each asks for a permission of its own. */
   url?: string;
   value: PickedClient | null;
   error?: string;
   onChange: (client: PickedClient | null) => void;
+  optional?: boolean;
 }) {
   const id = useId();
   const [query, setQuery] = useState('');
@@ -54,7 +56,10 @@ export function ClientPicker({
   const items = data?.items ?? [];
   return (
     <div ref={field} className="cc-field">
-      <label htmlFor={id}>Klien</label>
+      <label htmlFor={id}>
+        Klien
+        {optional ? <span className="cc-optional"> opsional</span> : null}
+      </label>
       <input
         id={id}
         data-next
@@ -64,7 +69,7 @@ export function ClientPicker({
         placeholder="Cari nama klien"
         autoComplete="off"
         maxLength={SEARCH_MAX}
-        aria-required
+        aria-required={optional ? undefined : true}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
         value={query}

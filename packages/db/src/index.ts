@@ -26,6 +26,7 @@ export * from './business/payments';
 export * from './business/team';
 export * from './business/proposals';
 export * from './business/retainers';
+export * from './business/finance-lookups';
 export * from './business/finance-summary';
 export * from './business/reviews';
 export * from './business/attention';

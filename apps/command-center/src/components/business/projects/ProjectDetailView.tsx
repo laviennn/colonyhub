@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { LOCALE_LABELS, EmptyState, Fact, formatDate, RefusalAlert, SidePanel, UNIT_LABELS, useMutation, useNotice, type Refusal } from '../shared';
 import { ConfirmDialog } from '../proposals/ConfirmDialog';
+import { ProjectFinancePanel } from '../finance/ProjectFinance';
 import { MODEL_LABELS } from '../proposals/labels';
 import type { LinkTarget } from '../proposals/link-maker';
 import { ReviewLinkDialog } from '../proposals/ReviewLink';
@@ -39,6 +40,8 @@ export function ProjectDetailView({
   canSeeClient,
   canSeeProposal,
   today,
+  profit,
+  canBill,
   webUrl,
   access: granted,
 }: {
@@ -49,6 +52,10 @@ export function ProjectDetailView({
   canSeeClient: boolean;
   canSeeProposal: boolean;
   today: string;
+  /** From `getProjectProfit`, or null for people who may not see money. */
+  profit: { income: number; expense: number; profit: number } | null;
+  /** `finance:view` and `finance:create`. */
+  canBill: boolean;
   /** Of the public site, where the client opens the link. */
   webUrl: string;
   access: ProjectAccess;
@@ -209,6 +216,9 @@ export function ProjectDetailView({
           ) : null}
         </dl>
       </section>
+      {profit ? (
+        <ProjectFinancePanel projectId={project.id} clientId={project.clientId} profit={profit} canCreate={canBill} />
+      ) : null}
 
       <div role="group" aria-label="Bagian proyek" className="cc-filters">
         {tabs.map((name) => (
@@ -228,7 +238,7 @@ export function ProjectDetailView({
           onReissue={(linkId) => setSending({ linkId })}
         />
       ) : tab === 'milestone' ? (
-        <MilestoneList detail={detail} today={today} access={access} />
+        <MilestoneList detail={detail} today={today} access={access} canBill={canBill} />
       ) : tab === 'review' ? (
         <ReviewPointList
           detail={detail}

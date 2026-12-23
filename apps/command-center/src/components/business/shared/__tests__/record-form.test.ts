@@ -207,3 +207,13 @@ it('sends nothing when what it needs first is refused, and says why', async () =
   expect(prepare).toHaveBeenLastCalledWith({ name: 'Contoh', note: '' });
   expect(onSaved).toHaveBeenCalledTimes(1);
 });
+
+it('sends what an action asks for instead of a record, with its values', async () => {
+  const form = newForm();
+  form.set('note', 'Salah catat');
+  fetchMock.mockResolvedValueOnce(json(200, { ok: true, value: stored() }));
+  const mutation = ({ note }: Values) => ({ method: 'POST' as const, url: '/api/business/contoh/1/void', body: { reason: note } });
+  await form.submit({ ...options, mutation });
+  expect(fetchMock.mock.calls[0]![0]).toBe('/api/business/contoh/1/void');
+  expect(sent(0)).toEqual({ operationId: expect.any(String), reason: 'Salah catat' });
+});

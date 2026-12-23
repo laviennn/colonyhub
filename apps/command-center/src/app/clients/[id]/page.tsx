@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { todayJakarta } from '@colonyhub/content/business';
-import { getClient, isUuid, listPeople, listProposals } from '@colonyhub/db';
+import { getClient, isUuid, listInvoices, listPeople, listProposals, listRetainerContracts } from '@colonyhub/db';
 import { AppShell } from '@/components/AppShell';
 import { ClientDetailView } from '@/components/business/clients/ClientDetailView';
 import { BusinessScreen } from '@/components/business/shared';
@@ -15,10 +15,13 @@ type Props = { params: Promise<{ id: string }> };
 export default businessPage<Props>({ menu: 'clients', action: 'view' }, async ({ params }, { user, can }) => {
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  const [detail, people, proposals] = await Promise.all([
+  const today = todayJakarta();
+  const [detail, people, contracts, proposals, invoices] = await Promise.all([
     getClient(id),
     listPeople(),
+    listRetainerContracts({ clientId: id }),
     can('proposals', 'view') ? listProposals({ clientId: id }) : null,
+    can('finance', 'view') ? listInvoices({ clientId: id }, { today }) : null,
   ]);
   if (!detail) notFound();
   return (
@@ -29,13 +32,16 @@ export default businessPage<Props>({ menu: 'clients', action: 'view' }, async ({
           detail={{ ...detail, leads: detail.leads.map((lead) => ({ ...lead, activities: [] })) }}
           isAnonymized={detail.client.anonymizedAt !== null}
           people={people}
-          today={todayJakarta()}
+          today={today}
+          contracts={contracts}
           proposals={proposals?.items ?? null}
+          invoices={invoices?.items ?? null}
           access={{
             create: can('clients', 'create'),
             edit: can('clients', 'edit'),
             delete: can('clients', 'delete'),
             createProposal: can('proposals', 'create'),
+            createInvoice: can('finance', 'create'),
           }}
         />
       </BusinessScreen>

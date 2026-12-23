@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { todayJakarta } from '@colonyhub/content/business';
-import { getClient, getProject, listAssignees, moneyView } from '@colonyhub/db';
+import { getClient, getProject, getProjectProfit, listAssignees, moneyView } from '@colonyhub/db';
 import { AppShell } from '@/components/AppShell';
 import { ProjectDetailView } from '@/components/business/projects/ProjectDetailView';
 import { asJson } from '@/components/business/proposals/types';
@@ -19,11 +19,12 @@ export default businessPage<Props>({ menu: 'projects', action: 'view' }, async (
   const detail = await getProject((await params).id);
   if (!detail) notFound();
   const canSeeClient = can('clients', 'view');
-  const [assignees, client] = await Promise.all([
+  const money = can('finance', 'view');
+  const [assignees, client, profit] = await Promise.all([
     listAssignees(today),
     canSeeClient ? getClient(detail.project.clientId) : null,
+    money ? getProjectProfit(detail.project.id) : null,
   ]);
-  const money = can('finance', 'view');
   return (
     <AppShell user={user}>
       <BusinessScreen>
@@ -34,6 +35,8 @@ export default businessPage<Props>({ menu: 'projects', action: 'view' }, async (
           canSeeClient={canSeeClient}
           canSeeProposal={can('proposals', 'view')}
           today={today}
+          profit={profit}
+          canBill={money && can('finance', 'create')}
           webUrl={getPublicWebUrl()}
           access={{
             create: can('projects', 'create'),

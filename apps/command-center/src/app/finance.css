@@ -1,0 +1,279 @@
+/* ---------- Finance ---------- */
+.cc-fin-period {
+  display: flex;
+  gap: 8px;
+}
+
+.cc-fin-period .cc-select {
+  width: auto;
+}
+
+.cc-fin-period .cc-btn {
+  min-width: 44px;
+  padding-inline: 0;
+  justify-content: center;
+}
+
+.cc-fin-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.cc-fin-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 8px;
+  padding: 18px 20px;
+  border: 1px solid var(--cc-border);
+  border-radius: var(--cc-r-md);
+  background: var(--cc-surface);
+  color: var(--cc-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  container-type: inline-size;
+}
+
+.cc-fin-card h2 {
+  color: var(--cc-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* The whole card opens what is behind its figure. */
+.cc-fin-card h2 a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.cc-fin-card:has(h2 a:hover) {
+  border-color: var(--cc-accent-link);
+}
+
+.cc-fin-card:has(h2 a:focus-visible) {
+  outline: 2px solid var(--cc-accent-link);
+  outline-offset: 2px;
+}
+
+.cc-fin-card h2 a:focus-visible {
+  outline: none;
+}
+
+/* As large as the card allows: ten billion has to fit in the narrowest one. */
+.cc-fin-amount {
+  color: var(--cc-text);
+  font-family: var(--f-display);
+  font-size: clamp(0.75rem, 10cqi, 1.625rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.cc-fin-card--main {
+  border-color: var(--cc-btn-primary-bg);
+  background: var(--cc-btn-primary-bg);
+}
+
+.cc-fin-card--main,
+.cc-fin-card--main :is(h2, .cc-fin-amount) {
+  color: var(--cc-btn-primary-fg);
+}
+
+.cc-fin-card--main a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.cc-fin-card--main a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.cc-fin-minus {
+  font-weight: 600;
+}
+
+.cc-fin-number,
+.cc-fin-total strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-fin-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.cc-fin-legend {
+  display: flex;
+  gap: 16px;
+  font-size: 0.8125rem;
+}
+
+.cc-fin-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cc-fin-key {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.cc-fin-key--in {
+  background: var(--cc-accent-link);
+}
+
+.cc-fin-key--out {
+  border: 1px solid var(--cc-text);
+  background: var(--coral);
+}
+
+.cc-fin-chart {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 10px;
+  color: var(--cc-text-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-fin-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: right;
+}
+
+.cc-fin-chart svg {
+  display: block;
+  width: 100%;
+  height: 220px;
+  overflow: visible;
+}
+
+.cc-fin-grid {
+  stroke: var(--cc-border);
+  vector-effect: non-scaling-stroke;
+}
+
+.cc-fin-in {
+  fill: var(--cc-accent-link);
+}
+
+.cc-fin-out {
+  fill: var(--coral);
+  stroke: var(--cc-text);
+  vector-effect: non-scaling-stroke;
+}
+
+.cc-fin-months {
+  display: grid;
+  grid-column: 2;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  text-align: center;
+}
+
+.cc-fin-origin {
+  overflow-wrap: anywhere;
+}
+
+.cc-fin-filters {
+  display: grid;
+  flex: 1 1 480px;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  max-width: 720px;
+}
+
+.cc-fin-late {
+  border-color: var(--cc-danger-text);
+  color: var(--cc-danger-text);
+}
+
+.cc-fin-note {
+  flex: 1 1 260px;
+  max-width: 64ch;
+}
+
+.cc-fin-line > .cc-field:is(:nth-child(5), :nth-child(6)) {
+  grid-column: span 3;
+}
+
+.cc-row-card .cc-fin-line > .cc-field:first-child {
+  grid-column: 1 / -1;
+}
+
+.cc-fin-sums {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--cc-border);
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-fin-sums > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.cc-fin-main {
+  font-weight: 700;
+}
+
+@media (max-width: 1100px) {
+  .cc-fin-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cc-fin-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Net income stays in sight on a phone, next to what came in. */
+  .cc-fin-card--main {
+    order: -1;
+  }
+}
+
+@media (max-width: 560px) {
+  .cc-fin-cards {
+    gap: 10px;
+  }
+
+  .cc-fin-card {
+    padding: 14px 12px;
+  }
+
+  .cc-fin-filters {
+    flex-basis: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cc-fin-period {
+    width: 100%;
+  }
+
+  .cc-fin-period .cc-select {
+    flex: 1;
+  }
+
+  .cc-fin-months span:nth-child(odd) {
+    visibility: hidden;
+  }
+
+  .cc-fin-line > .cc-field:nth-child(n) {
+    grid-column: 1 / -1;
+  }
+}

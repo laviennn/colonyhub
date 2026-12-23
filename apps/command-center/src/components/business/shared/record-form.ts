@@ -27,6 +27,8 @@ export type SubmitOptions<V extends FormValues, T> = {
   toBody: (values: V) => unknown;
   /** What a change says next to its `patch`, such as a confirmation. */
   extra?: Record<string, unknown>;
+  /** For what is neither making nor changing a record, such as issuing it. It takes the place of `url` and `toBody`. */
+  mutation?: (values: V) => Mutation;
   /** Where to read the record again, and how to find it in the answer. Null when it is gone. */
   latest?: { url: string; read: (value: never) => Stored<V> | null };
   /** Gets what was sent too, because the fields may have changed since. The form waits for it. */
@@ -55,14 +57,16 @@ export function createRecordForm<V extends FormValues>({
   const { getState, update } = store;
   const fail = (reason: Refusal) => update({ refusal: reason, failures: getState().failures + 1 });
 
-  const save = async <T>({ send, url, prepare, toBody, extra, latest, onSaved }: SubmitOptions<V, T>) => {
+  const save = async <T>({ send, url, prepare, toBody, extra, mutation, latest, onSaved }: SubmitOptions<V, T>) => {
     const { values: sent, revision: expectedRevision } = getState();
     const obstacle = await prepare?.(sent);
     if (obstacle) return fail(obstacle);
     const answer = await send(
-      expectedRevision === undefined
-        ? { method: 'POST', url, body: { input: toBody(sent) } }
-        : { method: 'PATCH', url, body: { ...extra, expectedRevision, patch: toBody(sent) } },
+      mutation
+        ? mutation(sent)
+        : expectedRevision === undefined
+          ? { method: 'POST', url, body: { input: toBody(sent) } }
+          : { method: 'PATCH', url, body: { ...extra, expectedRevision, patch: toBody(sent) } },
     );
     if (!answer) return;
     if (answer.ok) {

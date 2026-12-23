@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { formatRupiah } from '@colonyhub/content/business';
+import { MilestoneInvoiceButton } from '../finance/ProjectFinance';
 import { ConfirmDialog } from '../proposals/ConfirmDialog';
 import {
   formatDate,
@@ -26,10 +27,12 @@ export function MilestoneList({
   detail: { project, milestones },
   today,
   access,
+  canBill,
 }: {
   detail: ProjectView;
   today: string;
   access: ProjectAccess;
+  canBill: boolean;
 }) {
   const [turning, setTurning] = useState<MilestoneView | null>(null);
   const notify = useNotice();
@@ -72,6 +75,7 @@ export function MilestoneList({
                 </div>
               </div>
               <div className="cc-actions">
+                {access.money ? <MilestoneInvoiceButton milestone={item} today={today} canCreate={canBill} /> : null}
                 {access.edit ? (
                   <button type="button" className="cc-btn cc-btn--ghost" onClick={() => setTurning(item)}>
                     {isDone ? 'Buka lagi' : 'Tandai selesai'}

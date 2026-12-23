@@ -785,15 +785,6 @@ html:not([data-theme='dark']) .cc-textarea {
   gap: 10px;
 }
 
-.cc-upload-trial {
-  display: grid;
-  gap: 12px;
-}
-
-.cc-upload-trial .cc-upload {
-  margin-top: 8px;
-}
-
 .cc-upload-label {
   font-size: 0.8125rem;
   font-weight: 600;

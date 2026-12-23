@@ -17,6 +17,9 @@ export const ROLES = {
   proposalsCreate: { proposals: { view: true, create: true, edit: true } },
   proposalsSend: { proposals: { view: true, publish: true } },
   proposalsDelete: { proposals: { view: true, delete: true } },
+  financeView: { finance: { view: true } },
+  /** Makes drafts and expenses, and decides nothing. */
+  financeCreate: { finance: { view: true, create: true, edit: true } },
   /** Runs projects and the team without seeing any amount. */
   projectsNoMoney: {
     projects: { view: true, create: true, edit: true, publish: true, delete: true },

@@ -5,7 +5,7 @@ export const SESSION_COOKIE = 'colonyhub_cc_session';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type ApiAnswer = { status: number; body: any };
-type Options = { body?: unknown; headers?: Record<string, string> };
+type Options = { body?: unknown; raw?: string; headers?: Record<string, string> };
 
 /**
  * Calls the Command Center as the app itself does, with the session of one account or without any. It
@@ -42,7 +42,17 @@ export class Api {
   change = (path: string, expectedRevision: number, patch: unknown, operationId: string = crypto.randomUUID()) =>
     this.send('PATCH', path, { body: { operationId, expectedRevision, patch } });
 
-  private async request(method: string, path: string, { body, headers }: Options): Promise<Response> {
+  /** Stores a small PDF as a proof of an expense, and gives its id. */
+  async uploadProof(): Promise<string> {
+    const response = await this.request('POST', '/api/business/files/upload/pengeluaran', {
+      raw: '%PDF-1.4\n%contoh\n',
+      headers: { 'content-type': 'application/pdf', 'x-file-name': 'bukti.pdf', 'x-operation-id': crypto.randomUUID() },
+    });
+    if (response.status !== 201) throw new Error(`Uploading a proof failed with ${response.status}.`);
+    return (await response.json()).value.id;
+  }
+
+  private async request(method: string, path: string, { body, raw, headers }: Options): Promise<Response> {
     try {
       return await fetch(`${CC_URL}${path}`, {
         method,
@@ -54,7 +64,7 @@ export class Api {
           ...(body === undefined ? {} : { 'content-type': 'application/json' }),
           ...headers,
         },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
       });
     } catch {
       throw new Error(`${method} ${path} got no answer from the Command Center.`);

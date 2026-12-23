@@ -253,6 +253,9 @@ function EndForm({ verb, project, waiting, onClose, onDone }: EndProps) {
       }}
     >
       <p>{text}</p>
+      {project.model !== 'seed' ? (
+        <p>Tagihan bulanan proyek ini tidak ikut berhenti. Hentikan di Finance, bagian Retainer.</p>
+      ) : null}
       {waiting > 0 ? (
         <p>
           {waiting} hasil masih menunggu jawaban klien. Tautannya ditutup, jadi klien tidak bisa menjawab lagi.
