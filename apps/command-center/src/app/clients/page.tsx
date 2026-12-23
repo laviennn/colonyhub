@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { todayJakarta } from '@colonyhub/content/business';
-import { leadSourceFunnel, listClients, listLeads, listPeople, listRenewals } from '@colonyhub/db';
+import { leadSourceFunnel, listClients, listLeads, listPeople, listRenewals, listRetainerContracts } from '@colonyhub/db';
 import { AppShell } from '@/components/AppShell';
 import { ClientList } from '@/components/business/clients/ClientList';
 import { ClientsHead } from '@/components/business/clients/ClientsHead';
@@ -25,6 +25,7 @@ export default businessPage<Props>({ menu: 'clients', action: 'view' }, async ({
     edit: can('clients', 'edit'),
     delete: can('clients', 'delete'),
     createProposal: can('proposals', 'create'),
+    createInvoice: can('finance', 'create'),
   };
   return (
     <AppShell user={user}>
@@ -53,10 +54,11 @@ async function ClientsTab({ access }: TabProps) {
 }
 
 async function RenewalsTab({ access }: TabProps) {
-  const [renewals, clients] = await Promise.all([listRenewals(), listClients()]);
+  const [renewals, clients, contracts] = await Promise.all([listRenewals(), listClients(), listRetainerContracts()]);
   return (
     <RenewalList
       initial={renewals}
+      contracts={contracts}
       clientOptions={clients.items.map(({ id, name }) => [id, name] as const)}
       today={todayJakarta()}
       access={access}

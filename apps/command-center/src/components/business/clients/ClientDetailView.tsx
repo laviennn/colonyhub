@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { formatWhatsappDisplay, isClosedLeadStage } from '@colonyhub/content/business';
 import type { Person } from '@colonyhub/db';
 import { EmptyState, Fact, formatDate, LOCALE_LABELS, SidePanel, SOURCE_LABELS, useNotice } from '../shared';
+import { InvoiceSection } from '../finance/InvoiceList';
+import type { InvoiceItem } from '../finance/types';
 import { ProposalSection } from '../proposals/ProposalSection';
 import type { ProposalItem } from '../proposals/types';
 import { AccessSection } from './AccessSection';
@@ -16,9 +18,9 @@ import { LeadDetail } from './LeadDetail';
 import { ownerName } from './owners';
 import { ClientStageBadge, ContactLinks, FollowUp, LeadStageBadge } from './parts';
 import { RenewalSection } from './Renewals';
-import type { ClientAccess, ClientView, ContactView } from './types';
+import type { ClientAccess, ClientView, ContactView, ContractItem } from './types';
 
-const READ_ONLY: ClientAccess = { create: false, edit: false, delete: false, createProposal: false };
+const READ_ONLY: ClientAccess = { create: false, edit: false, delete: false, createProposal: false, createInvoice: false };
 
 /**
  * One client with everything that belongs to it. A later module adds its own section here, as a
@@ -29,15 +31,20 @@ export function ClientDetailView({
   isAnonymized,
   people,
   today,
+  contracts,
   proposals,
+  invoices,
   access: granted,
 }: {
   detail: ClientView;
   isAnonymized: boolean;
   people: Person[];
   today: string;
+  contracts: ContractItem[];
   /** Null for someone who may not see proposals. */
   proposals: ProposalItem[] | null;
+  /** Null for someone who may not see Finance. */
+  invoices: InvoiceItem[] | null;
   access: ClientAccess;
 }) {
   // Nothing can be written to an anonymized client, whoever asks.
@@ -186,9 +193,14 @@ export function ClientDetailView({
         <ProposalSection clientId={client.id} items={proposals} canCreate={access.createProposal} />
       ) : null}
 
+      {invoices ? (
+        <InvoiceSection clientId={client.id} items={invoices} today={today} canCreate={access.createInvoice} />
+      ) : null}
+
       <RenewalSection
         clientId={client.id}
         items={renewals.map((renewal) => ({ ...renewal, clientName: client.name }))}
+        contracts={contracts}
         today={today}
         access={access}
       />

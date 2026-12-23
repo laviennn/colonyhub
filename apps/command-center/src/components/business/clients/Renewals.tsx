@@ -8,18 +8,20 @@ import { ClientTabs } from './ClientsHead';
 import { RENEWAL_KIND_LABELS } from './labels';
 import { groupRenewals } from './renewal-groups';
 import { ExtendForm, RenewalForm, type ClientOption } from './RenewalForms';
-import type { ClientAccess, RenewalItem, SavedRenewal } from './types';
+import type { ClientAccess, ContractItem, RenewalItem, SavedRenewal } from './types';
 
 type Opened = { panel: 'add' } | { panel: 'edit' | 'extend'; renewal: RenewalItem };
 
 /** The tab with everything that ends some day, of all clients and of colonyhub itself. */
 export function RenewalList({
   initial: { items, limitReached },
+  contracts,
   clientOptions,
   today,
   access,
 }: {
   initial: ListData<RenewalItem>;
+  contracts: ContractItem[];
   clientOptions: ClientOption[];
   today: string;
   access: ClientAccess;
@@ -32,6 +34,12 @@ export function RenewalList({
             <ClientTabs current="perpanjangan" />
             {access.create ? <AddButton onClick={() => open({ panel: 'add' })} /> : null}
           </div>
+          {contracts.length > 0 ? (
+            <section className="cc-stack" aria-label="Kontrak retainer">
+              <h2 className="cc-card-title">Kontrak retainer ({contracts.length})</h2>
+              <ContractRows items={contracts} today={today} showOwner />
+            </section>
+          ) : null}
           {items.length === 0 ? (
             <EmptyState>
               Belum ada perpanjangan. Catat domain, hosting, lisensi, dan kontrak di sini supaya tidak ada yang lewat
@@ -58,11 +66,13 @@ export function RenewalList({
 export function RenewalSection({
   clientId,
   items,
+  contracts,
   today,
   access,
 }: {
   clientId: string;
   items: RenewalItem[];
+  contracts: ContractItem[];
   today: string;
   access: ClientAccess;
 }) {
@@ -76,11 +86,11 @@ export function RenewalSection({
             </h2>
             {access.create ? <AddButton onClick={() => open({ panel: 'add' })} /> : null}
           </div>
-          {items.length === 0 ? (
+          {items.length === 0 && contracts.length === 0 ? (
             <EmptyState>Belum ada domain, hosting, atau kontrak yang dicatat.</EmptyState>
-          ) : (
-            <RenewalRows items={items} today={today} access={access} onOpen={open} />
-          )}
+          ) : null}
+          {items.length > 0 ? <RenewalRows items={items} today={today} access={access} onOpen={open} /> : null}
+          {contracts.length > 0 ? <ContractRows items={contracts} today={today} /> : null}
         </section>
       )}
     </RenewalPanels>
@@ -212,6 +222,41 @@ function RenewalRows({
           ) : null}
         </li>
       ))}
+    </ul>
+  );
+}
+
+/** Retainers that end some day. They follow the retainer, so there is nothing to change here. */
+function ContractRows({ items, today, showOwner = false }: { items: ContractItem[]; today: string; showOwner?: boolean }) {
+  return (
+    <ul className="cc-list">
+      {items.map(({ retainerId, clientId, clientName, name, expiresOn }) => {
+        const { state, text } = dueState(expiresOn, today);
+        return (
+          <li key={retainerId} className="cc-list-row cc-client-row">
+            <div className="cc-list-main">
+              <p className="cc-list-title">{name}</p>
+              <p className="cc-anywhere">
+                Kontrak retainer
+                {showOwner ? (
+                  <>
+                    {' untuk '}
+                    <Link href={`/clients/${clientId}`} className="cc-text-link">
+                      {clientName}
+                    </Link>
+                  </>
+                ) : null}
+              </p>
+              <p className="cc-list-meta">
+                <span className={`cc-due cc-due--${state}`}>
+                  {state === 'late' ? `${text}, berakhir ${formatDate(expiresOn)}` : `Berakhir ${text}`}
+                </span>
+                <span>Tanggalnya diubah di Finance</span>
+              </p>
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
 }
