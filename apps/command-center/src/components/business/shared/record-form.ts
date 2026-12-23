@@ -1,5 +1,5 @@
 import { mergeLatest, type Difference, type FormValue, type FormValues } from './merge-latest';
-import { readBusiness, refusal, type Answer, type Mutation, type Refusal } from './requests';
+import { readBusiness, refusal, SAVED_ONLY, type Answer, type Mutation, type Refusal } from './requests';
 import { createStore } from './store';
 
 export type Stored<V extends FormValues> = { values: V; revision: number };
@@ -64,7 +64,7 @@ export function createRecordForm<V extends FormValues>({
       try {
         await onSaved(answer.value, sent);
       } catch {
-        fail(refusal('saved_only', 'Data sudah tersimpan, tetapi halaman ini gagal melanjutkan. Muat ulang halaman.'));
+        fail(refusal(SAVED_ONLY, 'Data sudah tersimpan, tetapi halaman ini gagal melanjutkan. Muat ulang halaman.'));
       }
       return;
     }
@@ -101,7 +101,10 @@ export function createRecordForm<V extends FormValues>({
     /** Drops what was typed and shows the latest stored values. */
     takeLatest: () => update({ values: getState().stored, conflict: null, refusal: null }),
     submit: async <T>(options: SubmitOptions<V, T>) => {
-      if (getState().busy) return;
+      const { busy, refusal: shown } = getState();
+      if (busy) return;
+      // It is stored, and its operation has ended, so sending it again would store it a second time.
+      if (shown?.code === SAVED_ONLY) return fail(shown);
       update({ busy: true });
       try {
         await save(options);

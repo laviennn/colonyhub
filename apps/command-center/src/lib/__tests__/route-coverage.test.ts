@@ -13,6 +13,8 @@ import { describe, expect, it } from 'vitest';
 const CORE_API = ['account', 'articles', 'auth', 'cron', 'roles', 'settings', 'site-settings', 'tracking', 'users'];
 /** Reads whose permission depends on the record, so they may use `allow` instead of a menu and action. */
 const RECORD_ROUTES = ['api/business/files/[id]/route.ts'];
+/** Lookups by POST that may skip the limit on changes, because their question holds personal data. */
+const READ_ONLY_ROUTES = ['api/business/clients/duplicates/route.ts'];
 const CORE_PAGES = ['', 'account', 'articles', 'changelog', 'login', 'settings', 'site-settings', 'tracking'];
 
 const APP_DIR = fileURLToPath(new URL('../../app', import.meta.url));
@@ -143,6 +145,7 @@ function checkFile(file: string, source: string): Problem[] {
     const options = plainProperties(expression.arguments[0]);
     if (!options) return false;
     if (options.has('also') && !isKnownList(options.get('also')!)) return false;
+    if (options.has('readOnly') && !(name === 'POST' && READ_ONLY_ROUTES.includes(file))) return false;
     if (options.has('allow')) {
       const isOnlyGuard = !['authorize', 'menu', 'action'].some((option) => options.has(option));
       return name === 'GET' && RECORD_ROUTES.includes(file) && isOnlyGuard;
@@ -156,7 +159,7 @@ function checkFile(file: string, source: string): Problem[] {
     if (isRoute ? !HTTP_METHODS.has(name) : name !== 'default' && name !== 'generateMetadata') return;
     exported += 1;
     if (!isGuarded(name, expression)) {
-      report(`${name} must be exported as ${guard}(...), with every permission written out in this file`);
+      report(`${name} must be exported as ${guard}(...), with every permission written out in this file, and readOnly only where it is listed`);
     }
   };
   for (const statement of tree.statements) {
@@ -286,6 +289,16 @@ describe('the check itself', () => {
     expect(checkFile(listed, source('DELETE'))).toHaveLength(1);
     expect(checkFile(listed, source('GET', "menu: 'finance', action: 'view', "))).toHaveLength(1);
     expect(checkFile('api/business/contoh/route.ts', source('GET'))).toHaveLength(1);
+  });
+
+  it('accepts readOnly only for a POST in the routes listed for it', () => {
+    const source = (method: string, value = 'true') =>
+      `${ROUTE}export const ${method} = businessRoute({ menu: 'insights', action: 'view', readOnly: ${value}, handler });`;
+    const listed = 'api/business/clients/duplicates/route.ts';
+    expect(checkFile(listed, source('POST'))).toEqual([]);
+    expect(checkFile(listed, source('PATCH'))).toHaveLength(1);
+    expect(checkFile('api/business/contoh/route.ts', source('POST'))).toHaveLength(1);
+    expect(checkFile('api/business/contoh/route.ts', source('POST', 'isLookup'))).toHaveLength(1);
   });
 
   it.each([

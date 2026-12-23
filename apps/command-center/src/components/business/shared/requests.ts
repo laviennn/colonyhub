@@ -23,6 +23,8 @@ const TIMEOUT_MS = 30_000;
 
 /** The code of the server for an operation id it already stored something else under. */
 export const OPERATION_REUSED = 'operation_reused';
+/** Of the browser alone: the change is stored, but what the form does after a save went wrong. */
+export const SAVED_ONLY = 'saved_only';
 
 export const refusal = (code: string, message: string, more: Partial<Refusal> = {}): Refusal => ({
   ok: false,

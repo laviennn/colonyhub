@@ -63,6 +63,20 @@ describe('createSender', () => {
     expect(sent(1).input).toEqual({ name: 'Contoh Dua' });
   });
 
+  it('keeps the id from a lost answer through a refusal until the success, then takes a new one', async () => {
+    const send = createSender();
+    fetchMock.mockRejectedValueOnce(new TypeError('offline'));
+    await send(save);
+    fetchMock.mockResolvedValueOnce(json(429, { ok: false, code: 'too_many_requests', error: 'Tunggu sebentar.' }));
+    await send(save);
+    fetchMock.mockImplementation(async () => json(201, { ok: true, value: { id: '1' } }));
+    expect(await send(save)).toEqual({ ok: true, value: { id: '1' } });
+    await send(save);
+    const ids = [0, 1, 2, 3].map((index) => sent(index).operationId);
+    expect(new Set(ids.slice(0, 3)).size).toBe(1);
+    expect(ids[3]).not.toBe(ids[0]);
+  });
+
   it('gives something else a new id after a lost answer, and a changed PATCH too', async () => {
     const send = createSender();
     fetchMock.mockRejectedValue(new TypeError('offline'));

@@ -76,6 +76,21 @@ it('says that it is stored when what comes after the save breaks', async () => {
   expect(form.getState()).toMatchObject({ busy: false, refusal: { code: 'saved_only' }, failures: 1 });
 });
 
+it.each([
+  ['a new record', newForm],
+  ['a change', changeForm],
+])('does not send %s again once it is stored, also after an edit', async (_name, makeForm) => {
+  const form = makeForm();
+  onSaved.mockRejectedValueOnce(new Error('rusak'));
+  fetchMock.mockImplementation(async () => json(200, { ok: true, value: stored() }));
+  await form.submit(options);
+  form.set('name', 'Contoh Dua');
+  await form.submit(options);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  // One more failure moves the focus back to the message, which says what to do.
+  expect(form.getState()).toMatchObject({ busy: false, refusal: { code: 'saved_only' }, failures: 2 });
+});
+
 it('keeps the input after a lost answer and cannot store a corrected version twice', async () => {
   const form = newForm();
   form.set('name', 'Contoh');
