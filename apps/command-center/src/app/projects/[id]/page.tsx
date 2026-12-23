@@ -38,6 +38,11 @@ export default businessPage<Props>({ menu: 'projects', action: 'view' }, async (
           profit={profit}
           canBill={money && can('finance', 'create')}
           webUrl={getPublicWebUrl()}
+          next={{
+            report: can('reports', 'create'),
+            work: can('portfolio', 'create'),
+            testimonial: can('portfolio', 'publish'),
+          }}
           access={{
             create: can('projects', 'create'),
             edit: can('projects', 'edit'),

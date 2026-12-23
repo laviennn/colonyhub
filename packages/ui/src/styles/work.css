@@ -13,7 +13,7 @@
 .work-hero-image { padding-bottom: clamp(48px, 7vw, 96px); }
 .work-text { white-space: pre-line; max-width: 68ch; font-size: 1.0625rem; line-height: 1.65; overflow-wrap: anywhere; }
 .work-note { padding: 14px 18px; border-radius: 14px; background: var(--mist); max-width: 68ch; }
-.work-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.work-gallery { margin-top: 28px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
 .work-gallery li:only-child { grid-column: 1 / -1; }
 .work-outcomes { display: grid; }
 .work-outcomes li { padding-block: 20px; border-top: 1px solid var(--mist); overflow-wrap: anywhere; }

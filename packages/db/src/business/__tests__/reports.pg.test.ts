@@ -3,11 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { endOfDayJakarta, shiftDate, todayJakarta, type ReportContent } from '@colonyhub/content/business';
 import {
   clientReports,
+  contentItems,
   createProject,
   deleteReport,
   getPostgresDb,
   getReport,
   getReviewByToken,
+  kolCampaigns,
+  kolPlacements,
+  kols,
   listReports,
   reissueReviewLink,
   reviewLinks,
@@ -117,8 +121,38 @@ describe.skipIf(!databaseUrl)('client reports', () => {
     expect(await getPostgresDb().select().from(clientReports).where(eq(clientReports.id, changed.id))).toEqual([]);
   });
 
-  // Phase 6 adds the numbers of content and creators to METRIC_SOURCES.
-  it('suggests nothing while no other module has numbers', async () => {
-    expect(await suggestReportMetrics((await addProject()).id, '2027-01')).toEqual([]);
+  it('suggests the content that went out and the results of creators, each with its source', async () => {
+    const project = await addProject();
+    expect(await suggestReportMetrics(project.id, '2027-01')).toEqual([]);
+
+    const { clientId } = project;
+    const item = { clientId, projectId: project.id, channel: 'instagram' as const, format: 'feed' as const, title: 'Konten' };
+    await getPostgresDb()
+      .insert(contentItems)
+      .values([
+        { ...item, status: 'tayang', publishedUrl: 'https://instagram.com/p/contoh', plannedOn: '2027-01-01' },
+        { ...item, status: 'tayang', publishedUrl: 'https://instagram.com/p/contoh', plannedOn: '2027-01-31' },
+        { ...item, status: 'disetujui', plannedOn: '2027-01-15' },
+        { ...item, status: 'tayang', publishedUrl: 'https://instagram.com/p/contoh', plannedOn: '2026-12-31' },
+        { ...item, projectId: null, status: 'tayang', publishedUrl: 'https://instagram.com/p/contoh', plannedOn: '2027-01-15' },
+      ]);
+    const [kol] = await getPostgresDb().insert(kols).values({ name: 'Kreator Contoh' }).returning();
+    const [campaign] = await getPostgresDb()
+      .insert(kolCampaigns)
+      .values({ clientId, projectId: project.id, name: 'Peluncuran', fund: 'bisnis' })
+      .returning();
+    const result = (recordedOn: string) => ({ metric: 'Tayangan', value: '12.000', source: 'Insight Instagram', recordedOn });
+    const placement = { campaignId: campaign!.id, kolId: kol!.id, deliverable: 'Satu video' };
+    await getPostgresDb()
+      .insert(kolPlacements)
+      .values([
+        { ...placement, status: 'tayang', agreedFee: 500_000, results: [result('2027-01-31'), result('2027-02-01')] },
+        { ...placement, status: 'batal', results: [result('2027-01-20')] },
+      ]);
+
+    expect(await suggestReportMetrics(project.id, '2027-01')).toEqual([
+      { label: 'Konten tayang', value: '2', previous: '1', source: 'Kalender konten colonyhub, Januari 2027' },
+      { label: 'Tayangan, Peluncuran', value: '12.000', previous: null, source: 'Insight Instagram' },
+    ]);
   });
 });

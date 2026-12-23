@@ -43,6 +43,7 @@ export function ProjectDetailView({
   profit,
   canBill,
   webUrl,
+  next,
   access: granted,
 }: {
   detail: ProjectView;
@@ -58,6 +59,8 @@ export function ProjectDetailView({
   canBill: boolean;
   /** Of the public site, where the client opens the link. */
   webUrl: string;
+  /** What this person may start from the project in Reports and Portfolio. */
+  next: { report: boolean; work: boolean; testimonial: boolean };
   access: ProjectAccess;
 }) {
   const { project, clientName, leadMemberName, proposal, isAnonymized } = detail;
@@ -73,6 +76,11 @@ export function ProjectDetailView({
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const { busy, send } = useMutation();
   const notify = useNotice();
+  const starts = [
+    { href: `/reports?project=${project.id}`, text: 'Buat laporan', may: next.report },
+    { href: `/portfolio?project=${project.id}`, text: 'Jadikan portofolio', may: next.work },
+    { href: `/portfolio?tab=testimoni&project=${project.id}`, text: 'Minta testimoni', may: next.testimonial },
+  ].filter(({ may }) => may && !isAnonymized && project.status !== 'batal');
   const top = useRef<HTMLHeadingElement>(null);
   const closeDialog = () => setDialog(null);
   const requestable = detail.deliverables.items.filter(canBeRequested);
@@ -215,6 +223,15 @@ export function ProjectDetailView({
             </Fact>
           ) : null}
         </dl>
+        {starts.length > 0 ? (
+          <div className="cc-actions">
+            {starts.map(({ href, text }) => (
+              <Link key={href} href={href} className="cc-btn cc-btn--ghost">
+                {text}
+              </Link>
+            ))}
+          </div>
+        ) : null}
       </section>
       {profit ? (
         <ProjectFinancePanel projectId={project.id} clientId={project.clientId} profit={profit} canCreate={canBill} />

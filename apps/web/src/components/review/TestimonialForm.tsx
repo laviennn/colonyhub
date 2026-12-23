@@ -44,7 +44,7 @@ export function TestimonialForm({
             {copy.preparedFor} <strong>{clientName}</strong>
           </p>
           <h1>{copy.title}</h1>
-          <p>{copy.intro}</p>
+          <p className="rv-intro">{copy.intro}</p>
           <dl className="rv-facts">
             {facts.map(({ term, text }) => (
               <div key={term}>

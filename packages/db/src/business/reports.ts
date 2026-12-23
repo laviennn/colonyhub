@@ -11,7 +11,6 @@ import {
   type ProjectStatus,
   type ReportContent,
   type ReportInput,
-  type ReportMetric,
   type ReportSnapshot,
   type ReportStatus,
   type ReviewRevokeReason,
@@ -24,6 +23,7 @@ import { projects } from '../schema';
 import { changedFields, conflict, invalid, NOT_FOUND, recordClientActivity } from './client-lock';
 import { isUsableFilter, LIST_LIMIT, limitedList, matchesText, type LimitedList } from './lists';
 import { lockProject } from './projects';
+import { creatorResults, publishedContent, type MetricSource } from './report-metrics';
 import { createReviewLink, replaceReviewLinks, reviewState, type ReviewKindRules } from './review-links';
 import {
   getBusinessDb,
@@ -182,13 +182,10 @@ export async function listShowcaseProjects(): Promise<ShowcaseProject[]> {
     .limit(LIST_LIMIT);
 }
 
-type MetricSource = (projectId: string, period: Period) => Promise<ReportMetric[]>;
-
 /**
- * What colonyhub already knows about that month, each number with its source and never an amount.
- * Phase 6 adds its two here: how much content went out, and the results of creators.
+ * What colonyhub already knows about that month. It is offered, and only counts once someone adds it.
  */
-const METRIC_SOURCES: readonly MetricSource[] = [];
+const METRIC_SOURCES: readonly MetricSource[] = [publishedContent, creatorResults];
 
 export async function suggestReportMetrics(projectId: string, period: Period): Promise<ReportContent['metrics']> {
   if (!isUuid(projectId)) return [];
