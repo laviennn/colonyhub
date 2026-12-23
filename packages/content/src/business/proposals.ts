@@ -118,6 +118,17 @@ export const proposalDraftSchema: z.ZodType<ProposalDraft> = z
     });
   });
 
+/** What a proposal is saved as. The client cannot be changed later. */
+export const proposalInputSchema = z
+  .object({
+    clientId: z.string().uuid(),
+    leadId: z.string().uuid().nullable(),
+    draft: proposalDraftSchema,
+    validUntil: isoDateSchema.nullable(),
+  })
+  .strict();
+export type ProposalInput = z.output<typeof proposalInputSchema>;
+
 /* ---------------------------------------------------------------- exclusions */
 
 /** What the service pages call a unit when they say that it does the work. */
@@ -162,7 +173,7 @@ function exactSum(amounts: number[]): number {
 }
 
 /** `passthrough` is a part of the other two, not an addition to them. */
-export function proposalTotals({ lines }: ProposalDraft): { once: number; monthly: number; passthrough: number } {
+export function proposalTotals({ lines }: Pick<ProposalDraft, 'lines'>): { once: number; monthly: number; passthrough: number } {
   const sumOf = (matches: (row: ProposalDraft['lines'][number]) => boolean) =>
     exactSum(lines.filter(matches).map(({ amount }) => amount));
   return {
@@ -183,6 +194,7 @@ export const PROPOSAL_MESSAGES = {
   unit_required: 'Pilih unit untuk baris jasa ini.',
   unit_not_selected: 'Unit ini tidak dipilih untuk proposal ini. Tambahkan unitnya, atau ganti di baris ini.',
   installments_mismatch: 'Jumlah semua termin harus sama dengan total biaya sekali bayar.',
+  installment_amount_required: 'Termin ini masih Rp0. Isi nominalnya, atau hapus terminnya.',
   installment_ambiguous: 'Termin ini punya milestone dan tanggal. Pilih salah satu.',
   milestone_reused: 'Milestone ini sudah dipakai termin lain. Satu milestone hanya untuk satu termin.',
   milestone_unknown: 'Milestone termin ini sudah tidak ada. Pilih yang lain.',
@@ -234,9 +246,10 @@ export function validateProposalForSend(
   }
   const milestones = new Set(draft.milestones.map(({ id }) => id));
   const billed = new Set<string>();
-  draft.installments.forEach(({ label, milestoneId, dueOn }, index) => {
+  draft.installments.forEach(({ label, amount, milestoneId, dueOn }, index) => {
     const path = `installments.${index}`;
     needText(label, `${path}.label`);
+    if (amount === 0) report('installment_amount_required', `${path}.amount`);
     if (milestoneId === null) return;
     if (!milestones.has(milestoneId)) report('milestone_unknown', `${path}.milestoneId`);
     else if (billed.has(milestoneId)) report('milestone_reused', `${path}.milestoneId`);

@@ -3,21 +3,22 @@ import type { IsoDate } from '@colonyhub/content/business';
 import { users } from '../schema';
 import { isUuid } from '../repository';
 import { getBusinessDb, type BusinessTx, type MutationFailure } from './runtime';
-import { clients, leads } from './schema';
+import { clients, leads, proposals } from './schema';
 
 /*
- * Lock order: the client first, then what belongs to it. Everything that writes a lead, a contact, an
- * access record or a renewal of a client holds the row of that client, so two of them never wait for
- * each other and nothing can be added to a client while it is being anonymized. Several clients are
- * locked in the order of their ids.
+ * Lock order: the client first, then what belongs to it: a proposal or another record that a client
+ * decides on, then its lead, then its link. Everything that writes one of these, or a contact, an access
+ * record or a renewal, holds the row of the client, so two of them never wait for each other and nothing
+ * can be added to a client while it is being anonymized. Several clients are locked in the order of
+ * their ids. What a write needs to find its client it reads without a lock, and reads again afterwards.
  */
 
 export type ClientRecord = typeof clients.$inferSelect;
 
 export const NOT_FOUND: MutationFailure = { ok: false, reason: 'not_found' };
 
-export function invalid(code: string, message: string): MutationFailure {
-  return { ok: false, reason: 'invalid', code, message };
+export function invalid(code: string, message: string, issues?: Record<string, string>): MutationFailure {
+  return { ok: false, reason: 'invalid', code, message, ...(issues && { issues }) };
 }
 
 export function conflict(currentRevision: number): MutationFailure {
@@ -49,11 +50,16 @@ export async function lockEditableClient(
  * and phase 5 "has an issued invoice". For the WHERE of a query on `clients`.
  */
 export function provenClient(): SQL | undefined {
-  const won = getBusinessDb()
+  const db = getBusinessDb();
+  const won = db
     .select({ id: leads.id })
     .from(leads)
     .where(and(eq(leads.clientId, clients.id), eq(leads.stage, 'menang')));
-  return or(clients.enteredAsClient, exists(won));
+  const approved = db
+    .select({ id: proposals.id })
+    .from(proposals)
+    .where(and(eq(proposals.clientId, clients.id), eq(proposals.status, 'disetujui')));
+  return or(clients.enteredAsClient, exists(won), exists(approved));
 }
 
 /**

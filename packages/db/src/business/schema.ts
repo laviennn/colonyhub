@@ -30,6 +30,9 @@ import type {
   RenewalKind,
   RenewalPayer,
   RenewalStatus,
+  ReviewDecision,
+  ReviewKind,
+  ReviewRevokeReason,
   UnitSlug,
 } from '@colonyhub/content/business';
 import { users } from '../schema';
@@ -350,9 +353,7 @@ export const reviewLinks = pgTable(
   'review_links',
   {
     id: uuid('id').defaultRandom().primaryKey(),
-    kind: text('kind')
-      .$type<'proposal' | 'deliverable' | 'content' | 'report' | 'portfolio' | 'testimonial'>()
-      .notNull(),
+    kind: text('kind').$type<ReviewKind>().notNull(),
     /** The record that is decided on. For `content` it is the client. */
     targetId: uuid('target_id').notNull(),
     clientId: uuid('client_id')
@@ -366,7 +367,7 @@ export const reviewLinks = pgTable(
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     /** Null together with `revokeReason`. */
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
-    revokeReason: text('revoke_reason').$type<'manual' | 'diganti'>(),
+    revokeReason: text('revoke_reason').$type<ReviewRevokeReason>(),
     firstOpenedAt: timestamp('first_opened_at', { withTimezone: true }),
     createdBy: uuid('created_by')
       .notNull()
@@ -389,7 +390,7 @@ export const reviewDecisions = pgTable(
       .notNull()
       .references(() => reviewLinks.id, { onDelete: 'restrict' }),
     itemRef: text('item_ref').notNull().default('utama'),
-    decision: text('decision').$type<'setuju' | 'revisi' | 'tolak'>().notNull(),
+    decision: text('decision').$type<ReviewDecision>().notNull(),
     note: text('note'),
     payloadJson: jsonb('payload_json'),
     /** Personal data. It is stored here only, never in the audit. */

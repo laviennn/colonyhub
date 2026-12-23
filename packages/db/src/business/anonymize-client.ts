@@ -1,5 +1,6 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
-import type { IsoDate } from '@colonyhub/content/business';
+import { and, eq, inArray, ne, notInArray, sql } from 'drizzle-orm';
+import type { ClientLocale, IsoDate, Model } from '@colonyhub/content/business';
+import { contentHash } from './canonical-json';
 import { inactiveProspect, invalid, lockClient, NOT_FOUND } from './client-lock';
 import { runMutation, writeAudit, type Actor, type BusinessTx, type MutationResult } from './runtime';
 import {
@@ -9,7 +10,11 @@ import {
   clients,
   leadActivities,
   leads,
+  proposals,
+  proposalVersions,
   renewals,
+  reviewDecisions,
+  reviewLinks,
 } from './schema';
 
 /**
@@ -22,19 +27,22 @@ const ACTIVE_WORK_CHECKS: readonly ((tx: BusinessTx, clientId: string) => Promis
 type AnonymizeStep = (tx: BusinessTx, clientId: string) => Promise<string[]>;
 
 const idsOf = (rows: { id: string }[]) => rows.map(({ id }) => id);
-const nextRevision = (column: typeof leads.revision | typeof renewals.revision | typeof clients.revision) =>
-  sql`${column} + 1`;
+const nextRevision = (
+  column: typeof leads.revision | typeof proposals.revision | typeof renewals.revision | typeof clients.revision,
+) => sql`${column} + 1`;
 
 /**
  * They run in this order, in one transaction, while the client is locked. Whoever writes to a client
  * must hold that lock as well, or a step could miss a new row. A phase that stores something about a
- * client adds its step before `clearClient`: 3 proposals and review links, 4 projects, 5 retainers and
- * payments, 6 content, 7 reports, portfolio and testimonials.
+ * client adds its step before `clearClient`: 4 projects, 5 retainers and payments, 6 content, 7 reports,
+ * portfolio and testimonials. The rows are locked in the order that client-lock.ts gives.
  */
 const ANONYMIZE_STEPS: readonly AnonymizeStep[] = [
   removeContacts,
   removeActivities,
+  clearProposals,
   clearLeads,
+  clearReviewLinks,
   clearAccessRecords,
   clearRenewals,
   clearClient,
@@ -51,6 +59,75 @@ async function removeActivities(tx: BusinessTx, clientId: string): Promise<strin
   return idsOf(
     await tx.delete(leadActivities).where(inArray(leadActivities.leadId, ofClient)).returning({ id: leadActivities.id }),
   );
+}
+
+/**
+ * What was never sent goes. What was sent stays as it was sent, because invoices are based on it, and
+ * the last version takes the place of changes that the client never got.
+ */
+async function clearProposals(tx: BusinessTx, clientId: string): Promise<string[]> {
+  const unsent = await tx
+    .delete(proposals)
+    .where(and(eq(proposals.clientId, clientId), eq(proposals.currentVersion, 0)))
+    .returning({ id: proposals.id });
+  const sent = await tx
+    .update(proposals)
+    .set({
+      title: sql<string>`${proposalVersions.contentJson}->>'title'`,
+      model: sql<Model>`${proposalVersions.contentJson}->>'model'`,
+      locale: sql<ClientLocale>`${proposalVersions.contentJson}->>'locale'`,
+      draftJson: sql`${proposalVersions.contentJson}`,
+      revision: nextRevision(proposals.revision),
+      updatedAt: new Date(),
+    })
+    .from(proposalVersions)
+    .where(
+      and(
+        eq(proposals.clientId, clientId),
+        eq(proposalVersions.proposalId, proposals.id),
+        eq(proposalVersions.versionNo, proposals.currentVersion),
+      ),
+    )
+    .returning({ id: proposals.id });
+  return [...idsOf(unsent), ...idsOf(sent)];
+}
+
+/**
+ * Closes every link, whatever its kind. The snapshot of a proposal stays with its versions, and who
+ * answered stays when the proposal was approved, because that is the proof of the agreement. Everything
+ * else that a client read or typed goes.
+ */
+async function clearReviewLinks(tx: BusinessTx, clientId: string): Promise<string[]> {
+  const now = new Date();
+  const ofClient = eq(reviewLinks.clientId, clientId);
+  const all = await tx
+    .update(reviewLinks)
+    .set({
+      revokedAt: sql`coalesce(${reviewLinks.revokedAt}, ${now.toISOString()}::timestamptz)`,
+      revokeReason: sql`coalesce(${reviewLinks.revokeReason}, 'manual')`,
+      updatedAt: now,
+    })
+    .where(ofClient)
+    .returning({ id: reviewLinks.id });
+  await tx
+    .update(reviewLinks)
+    .set({ snapshotJson: {}, snapshotHash: contentHash({}) })
+    .where(and(ofClient, ne(reviewLinks.kind, 'proposal')));
+  const proof = tx
+    .select({ id: reviewLinks.id })
+    .from(reviewLinks)
+    .innerJoin(proposals, eq(proposals.id, reviewLinks.targetId))
+    .where(and(ofClient, eq(reviewLinks.kind, 'proposal'), eq(proposals.status, 'disetujui')));
+  await tx
+    .update(reviewDecisions)
+    .set({ decidedByName: 'Terhapus', note: null, payloadJson: null, updatedAt: now })
+    .where(
+      and(
+        inArray(reviewDecisions.linkId, tx.select({ id: reviewLinks.id }).from(reviewLinks).where(ofClient)),
+        notInArray(reviewDecisions.linkId, proof),
+      ),
+    );
+  return idsOf(all);
 }
 
 /** Source, stage, furthest stage and dates stay, so the numbers per source do not change. */

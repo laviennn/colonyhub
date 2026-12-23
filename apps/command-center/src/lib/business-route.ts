@@ -116,6 +116,11 @@ export function changeBody<S extends z.ZodTypeAny>(patch: S, { from = 1 }: { fro
   return z.object({ operationId: operationIdSchema, expectedRevision: z.number().int().min(from), patch }).strict();
 }
 
+/** The body of a request that does something with a record as it is: `{ operationId, expectedRevision }`. */
+export const revisionBody = z
+  .object({ operationId: operationIdSchema, expectedRevision: z.number().int().min(1) })
+  .strict();
+
 /**
  * The only way to build a business API route; route-coverage.test.ts fails on any other export. It
  * refuses in a fixed order, and the handler only runs when every check passed.
@@ -307,7 +312,7 @@ function toResponse(result: BusinessResult): Response {
     case 'not_found':
       return refuse(404, 'not_found', 'Data tidak ditemukan.');
     case 'invalid':
-      return refuse(422, result.code, result.message);
+      return refuse(422, result.code, result.message, result.issues && { issues: result.issues });
   }
 }
 

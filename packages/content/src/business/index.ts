@@ -7,5 +7,6 @@ export * from './money';
 export * from './profile';
 export * from './proposal-draft';
 export * from './proposals';
+export * from './reviews';
 export * from './uuid';
 export { formatWhatsappDisplay } from '../whatsapp';

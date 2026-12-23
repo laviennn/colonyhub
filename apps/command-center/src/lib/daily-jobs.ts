@@ -1,5 +1,7 @@
+import { todayJakarta } from '@colonyhub/content/business';
 import {
   errorName,
+  expireProposals,
   isBusinessSuiteEnabled,
   removeExpiredFiles,
   removeOldRateLimits,
@@ -40,6 +42,11 @@ const FILES_JOB = 'stored-files';
 
 /** In the order they run. Files come last, because they can use up the time that is left. */
 export const DAILY_JOBS: readonly DailyJob[] = [
+  {
+    name: 'expire-proposals',
+    kind: 'business',
+    run: async ({ now }) => ({ expired: await expireProposals(todayJakarta(now)) }),
+  },
   { name: 'rate-limits', kind: 'cleanup', run: async ({ now }) => ({ removed: await removeOldRateLimits(now) }) },
   { name: 'worker-runs', kind: 'cleanup', run: async ({ now }) => ({ removed: await removeOldWorkerRuns(now) }) },
   {

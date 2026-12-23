@@ -1,0 +1,160 @@
+import { drizzle } from 'drizzle-orm/postgres-js';
+import { eq } from 'drizzle-orm';
+import postgres from 'postgres';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { shiftDate, todayJakarta } from '@colonyhub/content/business';
+import {
+  anonymizeClient,
+  cancelProposal,
+  expireProposals,
+  proposals,
+  proposalVersions,
+  reissueReviewLink,
+  revokeReviewLink,
+  sendProposal,
+  updateLead,
+} from '../../index';
+import * as schema from '../../schema';
+import { databaseUrl, done, op } from './client-fixtures';
+import { CLOSED, decide, stored, useProposalDatabase, type SentProposal } from './proposal-fixtures';
+
+const CONNECTIONS = 20;
+
+/** The app itself has five connections; with twenty, many more of these changes really overlap. */
+const pool = vi.hoisted(() => ({ db: undefined as unknown, end: async () => {} }));
+vi.mock('../../client', async (original) => ({
+  ...(await original<object>()),
+  getPostgresDb: () => {
+    if (!pool.db) {
+      const client = postgres(process.env.DATABASE_URL!, { max: CONNECTIONS, onnotice: () => {} });
+      pool.db = drizzle(client, { schema });
+      pool.end = () => client.end();
+    }
+    return pool.db;
+  },
+}));
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Fails the test with the first error, such as a deadlock, instead of with a missing result. */
+async function settle<T>(work: Promise<T>[]): Promise<T[]> {
+  const results = await Promise.allSettled(work);
+  const errors = results.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []));
+  if (errors.length > 0) throw new Error(`${errors.length} of ${work.length} failed, the first with: ${errors[0]}`);
+  return results.map((result) => (result as PromiseFulfilledResult<T>).value);
+}
+
+describe.skipIf(!databaseUrl)('client answers next to everything else', () => {
+  const { state, addLead, addSent, edit, proposalNow, overlap } = useProposalDatabase();
+  const db = () => pool.db as ReturnType<typeof drizzle<typeof schema>>;
+  afterAll(() => pool.end());
+
+  async function addMany(clients: number, perClient: number, validUntil?: string): Promise<SentProposal[]> {
+    const sent: SentProposal[] = [];
+    for (let n = 0; n < clients; n += 1) {
+      const { clientId } = await addLead();
+      for (let m = 0; m < perClient; m += 1) sent.push(await addSent({ lead: await addLead({ clientId }), validUntil }));
+    }
+    return sent;
+  }
+
+  /** What was approved is what was sent, whatever else happened. */
+  async function expectApprovedIsSent() {
+    const rows = await db()
+      .select({ proposal: proposals, version: proposalVersions })
+      .from(proposals)
+      .innerJoin(proposalVersions, eq(proposalVersions.proposalId, proposals.id))
+      .where(eq(proposals.status, 'disetujui'));
+    for (const { proposal, version } of rows) {
+      expect(proposal.currentVersion).toBe(version.versionNo);
+      expect(proposal.draftJson).toEqual(version.contentJson);
+    }
+    return rows.length;
+  }
+
+  it('50 answers and 50 edits at once: one of each pair wins, and nothing deadlocks', { timeout: 60_000 }, async () => {
+    // Two of each client in every wave, so changes also meet on one client.
+    const byClient = await addMany(5, 10);
+    const sent = byClient.map((_, n) => byClient[(n % 5) * 10 + Math.floor(n / 5)]!);
+    let [busy, waiting] = [0, 0];
+    const watch = setInterval(async () => {
+      const [row] = await state.sql`
+        SELECT count(*)::int AS busy, count(*) FILTER (WHERE wait_event_type = 'Lock')::int AS waiting
+        FROM pg_stat_activity WHERE datname = current_database() AND state <> 'idle'`;
+      busy = Math.max(busy, row!.busy);
+      waiting = Math.max(waiting, row!.waiting);
+    }, 2);
+    const results: [Awaited<ReturnType<typeof decide>>, Awaited<ReturnType<typeof edit>>][] = [];
+    try {
+      // Ten pairs at a time, so that every change has a connection of its own and none waits for one.
+      for (let first = 0; first < sent.length; first += CONNECTIONS / 2) {
+        results.push(
+          ...(await settle(
+            sent.slice(first, first + CONNECTIONS / 2).map(async ({ rawToken, proposal }, n) => {
+              // They take turns to go first by a few milliseconds, or the same one would always win.
+              const [answerAfter, editAfter] = n % 2 === 0 ? [0, 1] : [3, 0];
+              const answering = sleep(answerAfter).then(() => decide(rawToken, 'setuju'));
+              const editing = sleep(editAfter).then(() => edit(proposal));
+              return settle<unknown>([answering, editing]) as Promise<(typeof results)[number]>;
+            }),
+          )),
+        );
+      }
+    } finally {
+      clearInterval(watch);
+    }
+
+    let approvals = 0;
+    for (const [n, [approval, saved]] of results.entries()) {
+      const { status, title } = await proposalNow(sent[n]!.proposal.id);
+      if (saved.ok) {
+        expect([approval, status, title]).toEqual([CLOSED, 'draft', 'Judul baru']);
+      } else {
+        approvals += 1;
+        expect([approval, status, title]).toEqual([stored(), 'disetujui', 'Website perusahaan']);
+        expect(saved).toEqual({ ok: false, reason: 'conflict', currentRevision: 3 });
+      }
+    }
+    // They really overlapped and waited for each other, and neither side always came first.
+    expect(busy).toBeGreaterThan(5);
+    expect(waiting).toBeGreaterThan(1);
+    expect(approvals).toBeGreaterThan(0);
+    expect(approvals).toBeLessThan(50);
+    expect(await expectApprovedIsSent()).toBe(approvals);
+  });
+
+  it('neither order of an edit and an answer on one client deadlocks', async () => {
+    for (let n = 0; n < 2; n += 1) {
+      const { rawToken, proposal, lead } = await addSent();
+      const changes = [() => edit(proposal), () => decide(rawToken, 'setuju')];
+      const results = await overlap<unknown[]>(lead.clientId, ...(n === 0 ? changes : changes.reverse()));
+      expect(results[1]).toMatchObject({ ok: false });
+    }
+  });
+
+  it('every change at once, on the same clients: no deadlock and no approval of something else', { timeout: 60_000 }, async () => {
+    const today = todayJakarta();
+    const sent = await addMany(4, 5, today);
+    const { actor } = state;
+    await settle([
+      ...sent.flatMap(({ rawToken, proposal, linkId, lead }, n): Promise<unknown>[] => [
+        ...(n % 4 === 0 ? [expireProposals(shiftDate(today, { days: 1 }))] : []),
+        decide(rawToken, n % 3 === 0 ? 'revisi' : 'setuju'),
+        reissueReviewLink(linkId, actor, op()),
+        edit(proposal).then((saved) =>
+          saved.ok
+            ? Promise.all([
+                sendProposal(proposal.id, saved.value.revision, actor, op()),
+                cancelProposal(proposal.id, saved.value.revision, actor, op()),
+              ])
+            : null,
+        ),
+        revokeReviewLink(linkId, 'manual', actor),
+        updateLead(lead.id, { stage: 'menang' }, lead.revision + 1, actor, op()),
+      ]),
+      anonymizeClient(sent[0]!.lead.clientId, actor, op()),
+    ]);
+    await expectApprovedIsSent();
+    expect((await done(anonymizeClient(sent[0]!.lead.clientId, actor, op()))).clientId).toBe(sent[0]!.lead.clientId);
+  });
+});

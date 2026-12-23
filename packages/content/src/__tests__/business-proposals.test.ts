@@ -365,6 +365,17 @@ describe('validateProposalForSend', () => {
       'text_required lines.0.description',
       'text_required milestones.0.title',
       'text_required installments.0.label',
+      'installment_amount_required installments.1.amount',
+    ]);
+  });
+
+  it('refuses an installment of nothing, which could never be billed', () => {
+    expect(problems({ installments: [installment(10_000_000), installment(0)] })).toEqual([
+      'installment_amount_required installments.1.amount',
+    ]);
+    const lines = [line(5, { billing: 'bulanan' }), line(0, { description: 'Konsultasi awal' })];
+    expect(problems({ lines, monthly, installments: [installment(0)] })).toEqual([
+      'installment_amount_required installments.0.amount',
     ]);
   });
 

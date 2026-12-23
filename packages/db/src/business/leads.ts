@@ -8,6 +8,7 @@ import {
   periodRange,
   periodSchema,
   todayJakarta,
+  type ClientStage,
   type LeadActivityInput,
   type LeadPatch,
   type LeadSource,
@@ -212,6 +213,25 @@ export async function createQuickLead(
   });
 }
 
+/** For what follows from a lead or an approval. The caller holds the client. */
+export async function setClientStage(
+  tx: BusinessTx,
+  client: ClientRecord,
+  stage: ClientStage,
+  actor: Actor,
+): Promise<void> {
+  if (stage === client.stage) return;
+  // The revision moves only here: an open client form would otherwise put the old stage back.
+  await tx.update(clients).set({ stage, revision: client.revision + 1 }).where(eq(clients.id, client.id));
+  await writeAudit(tx, {
+    actor,
+    action: 'client.update',
+    entityType: 'client',
+    entityId: client.id,
+    fields: ['stage'],
+  });
+}
+
 /** Call it after the lead has moved. A client that someone archived stays archived until it wins again. */
 async function followLeadStage(
   tx: BusinessTx,
@@ -230,22 +250,43 @@ async function followLeadStage(
       .where(and(eq(clients.id, client.id), provenClient()));
     if (!proven) stage = 'prospek';
   }
-  if (stage === client.stage) return;
-  // The revision moves only here: an open client form would otherwise put the old stage back.
-  await tx.update(clients).set({ stage, revision: client.revision + 1 }).where(eq(clients.id, client.id));
-  await writeAudit(tx, {
-    actor,
-    action: 'client.update',
-    entityType: 'client',
-    entityId: client.id,
-    fields: ['stage'],
-  });
+  await setClientStage(tx, client, stage, actor);
 }
 
 /** Closing a lead is not a step, so a mistaken win that is undone leaves no trace here. */
 function furthestStage(reached: OpenLeadStage, stage: LeadStage): OpenLeadStage {
   const order: readonly LeadStage[] = OPEN_LEAD_STAGES;
   return OPEN_LEAD_STAGES[Math.max(order.indexOf(reached), order.indexOf(stage))]!;
+}
+
+/** Everything in the row of a lead that follows from its stage, except the reason why it was lost. */
+function stageColumns(lead: LeadRecord, stage: LeadStage): Pick<LeadRecord, 'stage' | 'reachedStage' | 'closedAt'> {
+  let { closedAt } = lead;
+  if (stage !== lead.stage) closedAt = isClosedLeadStage(stage) ? new Date() : null;
+  return { stage, reachedStage: furthestStage(lead.reachedStage, stage), closedAt };
+}
+
+/**
+ * Moves the lead on because its proposal was sent or approved. A lead that someone has closed stays
+ * closed, with its reason: only a person opens it again. False when the lead did not move. The caller
+ * holds the client.
+ */
+export async function advanceLead(
+  tx: BusinessTx,
+  client: ClientRecord,
+  leadId: string,
+  to: 'proposal' | 'menang',
+  actor: Actor,
+): Promise<boolean> {
+  const [lead] = await tx.select().from(leads).where(eq(leads.id, leadId)).for('no key update');
+  if (!lead || !canMoveLead(lead.stage, to)) return false;
+  await tx
+    .update(leads)
+    .set({ ...stageColumns(lead, to), revision: lead.revision + 1, updatedAt: new Date() })
+    .where(eq(leads.id, lead.id));
+  await writeAudit(tx, { actor, action: 'lead.update', entityType: 'lead', entityId: lead.id, fields: ['stage'] });
+  await followLeadStage(tx, client, { from: lead.stage, to }, actor);
+  return true;
 }
 
 export async function updateLead(
@@ -299,14 +340,11 @@ export async function updateLead(
         ownerId,
         lostReason,
       };
-      let { closedAt } = lead;
-      if (isMoving) closedAt = isClosedLeadStage(stage) ? new Date() : null;
       await tx
         .update(leads)
         .set({
           ...values,
-          reachedStage: furthestStage(lead.reachedStage, stage),
-          closedAt,
+          ...stageColumns(lead, stage),
           revision: lead.revision + 1,
           updatedAt: new Date(),
         })

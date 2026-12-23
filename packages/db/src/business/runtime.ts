@@ -1,7 +1,7 @@
-import crypto from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { operationIdSchema } from '@colonyhub/content/business';
 import { getPostgresDb, hasDatabaseUrl } from '../client';
+import { contentHash } from './canonical-json';
 import { businessAudit, businessOperations } from './schema';
 
 type BusinessDb = ReturnType<typeof getPostgresDb>;
@@ -13,7 +13,8 @@ export type Actor = { userId: string | null; label: string; correlationId: strin
 export type MutationFailure =
   | { ok: false; reason: 'conflict'; currentRevision: number }
   | { ok: false; reason: 'not_found' }
-  | { ok: false; reason: 'invalid'; code: string; message: string };
+  /** `issues` has a message for every field that has to change first, by its path: `lines.0.unit`. */
+  | { ok: false; reason: 'invalid'; code: string; message: string; issues?: Record<string, string> };
 
 export type MutationResult<T> = { ok: true; value: T; replayed: boolean } | MutationFailure;
 
@@ -54,29 +55,6 @@ export async function writeAudit(tx: BusinessTx, entry: AuditEntry): Promise<voi
   });
 }
 
-/**
- * JSON with sorted keys, so the same content always gives the same text. Like JSON it leaves out
- * undefined fields. It throws on anything JSON would flatten into something else, such as a Map or
- * NaN, because two different inputs would then look the same.
- */
-function canonicalJson(value: unknown): string {
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') return JSON.stringify(value);
-  if (typeof value === 'number' && Number.isFinite(value)) return JSON.stringify(value);
-  if (value instanceof Date) return JSON.stringify(value.toISOString());
-  if (Array.isArray(value)) return `[${value.map((item) => canonicalJson(item ?? null)).join(',')}]`;
-  if (typeof value === 'object') {
-    const prototype: unknown = Object.getPrototypeOf(value);
-    if (prototype === Object.prototype || prototype === null) {
-      const fields = Object.entries(value)
-        .filter(([, field]) => field !== undefined)
-        .sort(([a], [b]) => (a < b ? -1 : 1))
-        .map(([key, field]) => `${JSON.stringify(key)}:${canonicalJson(field)}`);
-      return `{${fields.join(',')}}`;
-    }
-  }
-  throw new TypeError('A mutation input may only hold plain JSON values and dates.');
-}
-
 /** Carries a refusal out of the transaction, so everything `run` wrote is rolled back. */
 class MutationRefused extends Error {
   constructor(readonly failure: MutationFailure) {
@@ -111,7 +89,7 @@ export async function runMutation<T>(input: {
     return { ok: false, reason: 'invalid', code: 'invalid_operation_id', message: 'Kode operasi tidak valid.' };
   }
 
-  const inputHash = crypto.createHash('sha256').update(canonicalJson(input.input)).digest('hex');
+  const inputHash = contentHash(input.input);
 
   try {
     return await db.transaction(async (tx): Promise<MutationResult<T>> => {

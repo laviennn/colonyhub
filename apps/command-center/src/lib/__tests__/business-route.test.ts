@@ -444,6 +444,11 @@ describe.skipIf(!databaseUrl)('with Postgres', () => {
       status: 422,
       body: { ok: false, code: 'possible_duplicate', error: 'Sudah ada.' },
     });
+    const issues = { 'lines.0.unit': 'Pilih unit.', validUntil: 'Isi tanggal.' };
+    expect(await send(answerWith({ ...invalid, issues }))).toEqual({
+      status: 422,
+      body: { ok: false, code: 'possible_duplicate', error: 'Sudah ada.', issues },
+    });
     const finance = businessRoute({
       menu: 'insights',
       action: 'edit',

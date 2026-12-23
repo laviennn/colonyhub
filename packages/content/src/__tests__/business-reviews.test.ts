@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { buildProposalDraft, proposalInputSchema, reviewSubmissionSchema } from '../business';
+
+const answer = (more: Record<string, unknown> = {}) => ({
+  itemRef: 'utama',
+  decision: 'setuju',
+  note: null,
+  payload: null,
+  ...more,
+});
+const submission = (more: Record<string, unknown> = {}) => ({ name: 'Budi Contoh', decisions: [answer()], ...more });
+/** The fields the schema complains about; empty when it accepts the answer. */
+const refused = (value: unknown) =>
+  reviewSubmissionSchema.safeParse(value).error?.issues.map((issue) => issue.path.join('.')) ?? [];
+
+describe('reviewSubmissionSchema', () => {
+  it('cleans up the name and the note and keeps line breaks', () => {
+    const decisions = [answer({ decision: 'revisi', note: ' Baris satu\r\nBaris <b>dua</b> ' })];
+    expect(reviewSubmissionSchema.parse(submission({ name: '  Budi   Contoh ', decisions }))).toEqual({
+      name: 'Budi Contoh',
+      decisions: [{ itemRef: 'utama', decision: 'revisi', note: 'Baris satu\nBaris <b>dua</b>', payload: null }],
+    });
+    expect(reviewSubmissionSchema.parse(submission({ decisions: [answer({ note: '  ' })] })).decisions[0]!.note).toBeNull();
+  });
+
+  it('gives the same result when it reads its own result', () => {
+    const once = reviewSubmissionSchema.parse(submission({ decisions: [answer({ note: ' a\tb\r\n' })] }));
+    expect(reviewSubmissionSchema.parse(once)).toEqual(once);
+  });
+
+  it('needs a name that can be read', () => {
+    for (const name of ['', '   ', 'Bu\u200bdi', 'x'.repeat(121), undefined]) {
+      expect(refused(submission({ name })), String(name)).toEqual(['name']);
+    }
+  });
+
+  it('needs a note for a revision and a rejection, not for an approval', () => {
+    for (const decision of ['revisi', 'tolak']) {
+      for (const note of [null, ' \n ']) {
+        expect(refused(submission({ decisions: [answer({ decision, note })] }))).toEqual(['decisions.0.note']);
+      }
+    }
+    expect(refused(submission())).toEqual([]);
+  });
+
+  it('takes 1 to 40 answers, each item once, and nothing it does not know', () => {
+    const many = (count: number) => Array.from({ length: count }, (_, n) => answer({ itemRef: `butir-${n}` }));
+    expect(refused(submission({ decisions: many(40) }))).toEqual([]);
+    expect(refused(submission({ decisions: many(41) }))).toEqual(['decisions']);
+    expect(refused(submission({ decisions: [] }))).toEqual(['decisions']);
+    expect(refused(submission({ decisions: [answer(), answer()] }))).toEqual(['decisions.1.itemRef']);
+    expect(refused(submission({ decisions: [answer({ decision: 'mungkin' })] }))).toEqual(['decisions.0.decision']);
+    expect(refused(submission({ decisions: [answer({ itemRef: 'a b' })] }))).toEqual(['decisions.0.itemRef']);
+    expect(refused(submission({ decisions: [answer({ extra: 1 })] }))).toEqual(['decisions.0']);
+  });
+});
+
+describe('proposalInputSchema', () => {
+  const clientId = '11111111-1111-4111-8111-11111111111A';
+  const draft = buildProposalDraft({ title: 'Contoh', model: 'seed', units: ['strategy'], locale: 'id' });
+  it('names the client, the lead and the date, also when there are none', () => {
+    const input = { clientId, leadId: null, draft, validUntil: null };
+    expect(proposalInputSchema.parse(input)).toEqual(input);
+    for (const wrong of [{ clientId: 'x' }, { leadId: undefined }, { validUntil: '2027-02-30' }, { number: 'PRO-1' }]) {
+      expect(proposalInputSchema.safeParse({ ...input, ...wrong }).success, JSON.stringify(wrong)).toBe(false);
+    }
+  });
+});
