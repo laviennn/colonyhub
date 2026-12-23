@@ -4,6 +4,7 @@ import { contentHash } from './canonical-json';
 import { clearInputHashes, inactiveProspect, invalid, lockClient, NOT_FOUND } from './client-lock';
 import { openAmount } from './finance-shared';
 import { runMutation, writeAudit, type Actor, type BusinessTx, type MutationResult } from './runtime';
+import { clearPortfolio } from './showcase';
 import {
   clientAccessRecords,
   clientContacts,
@@ -95,6 +96,7 @@ const ANONYMIZE_STEPS: readonly AnonymizeStep[] = [
   clearRetainers,
   clearInvoices,
   removeReports,
+  clearPortfolio,
   clearReviewLinks,
   clearAccessRecords,
   clearRenewals,

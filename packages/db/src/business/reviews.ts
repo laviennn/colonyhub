@@ -4,6 +4,7 @@ import {
   reviewSubmissionSchema,
   type ClientLocale,
   type DeliverableSnapshot,
+  type PortfolioReviewSnapshot,
   type ProposalSnapshot,
   type ReportSnapshot,
   type ReviewDecision,
@@ -18,6 +19,7 @@ import { invalid, lockClient, lockEditableClient, NOT_FOUND } from './client-loc
 import { deliverableReview } from './deliverable-reviews';
 import { proposalReview } from './proposals';
 import { reportReview } from './reports';
+import { portfolioReview } from './showcase';
 import {
   hasExpired,
   newReviewToken,
@@ -47,6 +49,7 @@ const KIND_RULES: Partial<Record<ReviewKind, ReviewKindRules>> = {
   proposal: proposalReview,
   deliverable: deliverableReview,
   report: reportReview,
+  portfolio: portfolioReview,
 };
 
 export type ReviewLinkRecord = {
@@ -59,8 +62,9 @@ export type ReviewLinkRecord = {
   | { kind: 'proposal'; snapshot: ProposalSnapshot | null }
   | { kind: 'deliverable'; snapshot: DeliverableSnapshot | null }
   | { kind: 'report'; snapshot: ReportSnapshot | null }
+  | { kind: 'portfolio'; snapshot: PortfolioReviewSnapshot | null }
   /** `snapshot` is null when the link is not to be read any more. */
-  | { kind: Exclude<ReviewKind, 'proposal' | 'deliverable' | 'report'>; snapshot: unknown }
+  | { kind: Exclude<ReviewKind, 'proposal' | 'deliverable' | 'report' | 'portfolio'>; snapshot: unknown }
 );
 
 export type ReviewDecisionRecord = {

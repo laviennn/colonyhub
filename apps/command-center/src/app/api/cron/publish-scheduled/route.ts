@@ -7,6 +7,7 @@ import {
   type WorkerRunResult,
 } from '@colonyhub/db';
 import { authorizeCron, refuseCron } from '@/lib/cron-auth';
+import { syncPublicShowcase } from '@/lib/public-showcase';
 import { revalidatePublicWeb } from '@/lib/revalidate-web';
 
 export const dynamic = 'force-dynamic';
@@ -38,6 +39,8 @@ async function handleTrigger(request: Request) {
           workerId: `cron:${correlationId.slice(0, 8)}`,
         });
         const revalResult = await flushArticleRevalidationQueue((paths) => revalidatePublicWeb(paths));
+        // Portfolio and testimonials that the site did not hear about when they changed.
+        const showcase = await syncPublicShowcase();
         published = workerResult.published;
         return {
           event: 'articles.schedule_worker_run',
@@ -46,8 +49,8 @@ async function handleTrigger(request: Request) {
           publishedCount: workerResult.published.length,
           failedCount: workerResult.failed.length,
           skipped: workerResult.skipped,
-          revalidationSent: revalResult.sent,
-          revalidationFailed: revalResult.failed,
+          revalidationSent: revalResult.sent + showcase.sent,
+          revalidationFailed: revalResult.failed + showcase.failed,
         };
       },
       hasFailures,

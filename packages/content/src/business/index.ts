@@ -16,3 +16,4 @@ export * from './uuid';
 export { formatWhatsappDisplay } from '../whatsapp';
 export * from './showcase';
 export * from './report-document';
+export * from './work-text';

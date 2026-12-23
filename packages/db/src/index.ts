@@ -42,3 +42,19 @@ export {
   type ShowcaseLink,
   type ShowcaseProject,
 } from './business/reports';
+export { enqueuePublicSync, flushPublicSync } from './business/public-sync';
+export {
+  createOwnWork,
+  createPortfolioFromProject,
+  getPortfolio,
+  getPublishedWork,
+  listPortfolio,
+  listPublishedWork,
+  publishPortfolio,
+  requestPortfolioPermission,
+  savePortfolio,
+  withdrawPortfolio,
+  type PortfolioDetail,
+  type PortfolioListItem,
+  type PortfolioRecord,
+} from './business/showcase';

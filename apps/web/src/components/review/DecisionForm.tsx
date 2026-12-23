@@ -52,8 +52,18 @@ export function AnswerStatus({
   );
 }
 
-type Draft = { decision: ReviewDecision; name: string; note: string };
-type Errors = Partial<Record<'choice' | 'name' | 'note', string>>;
+/**
+ * What an approval says besides yes. It is asked once that answer is chosen, and becomes the `payload`.
+ * Only data, so that the page can hand it over from the server.
+ */
+export type ExtraField = { name: string; label: string; /** In the list to check before sending. */ term: string } & (
+  | { kind: 'choice'; error: string; options: { value: boolean; label: string; hint: string }[] }
+  | { kind: 'consent'; error: string; hint: string }
+  | { kind: 'text'; hint?: string; rows?: number; autoComplete?: string; max: number; tooLong: string; /** Left out when the field is optional. */ min?: { length: number; error: string } }
+);
+
+type Draft = { decision: ReviewDecision; name: string; note: string; extras: Record<string, string> };
+type Errors = Record<string, string | undefined>;
 
 const isRunning = () => true;
 const isNotRunning = () => false;
@@ -70,6 +80,8 @@ export function DecisionForm({
   copy,
   subject,
   decisions = DECISIONS,
+  extras = [],
+  hasApprovalNote = true,
 }: {
   itemRef: string;
   copy: FormCopy;
@@ -77,6 +89,9 @@ export function DecisionForm({
   subject: { term: string; text: string }[];
   /** The answers this kind of document can get. */
   decisions?: ReviewDecision[];
+  extras?: ExtraField[];
+  /** Whether an approval can come with a message. */
+  hasApprovalNote?: boolean;
 }) {
   const { recorded, record } = useAnswer();
   // Until the script runs, a press on the button could only reload the page.
@@ -118,23 +133,34 @@ export function DecisionForm({
 
   function show(found: Errors) {
     setErrors(found);
-    const first = found.choice ? 'decision' : found.name ? 'name' : 'note';
+    const first = found.choice ? 'decision' : ([...extras.map(({ name }) => name), 'name', 'note'].find((name) => found[name]) ?? 'note');
     form.current?.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
   }
 
   function check(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const { decision, name, note } = read(event.currentTarget);
+    const { decision, name, note: typedNote } = read(event.currentTarget);
     const found: Errors = {};
     if (!decision) found.choice = copy.errors.choice;
+    const isApproval = decision === 'setuju';
+    const typed: Record<string, string> = {};
+    for (const field of isApproval ? extras : []) {
+      const value = readText(event.currentTarget, field.name);
+      typed[field.name] = value;
+      if (field.kind !== 'text') found[field.name] = value ? undefined : field.error;
+      else if (field.min && value.length < field.min.length) found[field.name] = field.min.error;
+      else if (value.length > field.max) found[field.name] = fill(field.tooLong, { length: grouped(value.length) });
+    }
+    // What is typed in a field that is closed stays there, but does not go along.
+    const note = isApproval && !hasApprovalNote ? '' : typedNote;
     if (!name) found.name = copy.errors.name;
     else if (name.length > MAX_NAME) found.name = copy.errors.nameTooLong;
     if (decision && decision !== 'setuju' && !note) found.note = copy.errors.note[decision];
     else if (note.length > MAX_NOTE) found.note = fill(copy.errors.noteTooLong, { length: grouped(note.length) });
-    if (!decision || Object.keys(found).length > 0) return show(found);
+    if (!decision || Object.values(found).some(Boolean)) return show(found);
     setErrors({});
     setFailure(null);
-    setDraft({ decision, name, note });
+    setDraft({ decision, name, note, extras: typed });
     setIsChecking(true);
   }
 
@@ -154,7 +180,7 @@ export function DecisionForm({
     isBusy.current = true;
     setIsSending(true);
     setFailure(null);
-    const outcome = await submit(itemRef, draft);
+    const outcome = await submit(itemRef, draft, draft.decision === 'setuju' ? extras : []);
     isBusy.current = false;
     setIsSending(false);
     if (outcome.kind === 'recorded') {
@@ -163,10 +189,10 @@ export function DecisionForm({
     }
     if (outcome.kind === 'invalid') {
       const found: Errors = {};
-      for (const field of ['name', 'note'] as const) {
+      for (const field of ['name', 'note']) {
         if (outcome.fields.some((path) => path.split('.').includes(field))) found[field] = copy.errors.unreadable;
       }
-      if (found.name || found.note) {
+      if (Object.keys(found).length > 0) {
         goBack();
         return show(found);
       }
@@ -220,6 +246,30 @@ export function DecisionForm({
 
   const problems = Object.values(errors).filter(Boolean).length;
   const described = (...ids: (string | false | undefined)[]) => ids.filter(Boolean).join(' ') || undefined;
+  const hasNote = choice !== null && choice !== 'setuju';
+  const noteField = (
+    <div className="rv-field">
+      <label htmlFor="answer-note">{copy.note[choice ?? 'setuju']}</label>
+      <textarea
+        id="answer-note"
+        name="note"
+        rows={4}
+        required={choice === 'revisi' || choice === 'tolak'}
+        aria-invalid={Boolean(errors.note)}
+        aria-describedby={described(choice !== null && choice !== 'setuju' && 'note-hint', errors.note && 'note-error')}
+      />
+      {choice !== null && choice !== 'setuju' ? (
+        <p id="note-hint" className="rv-hint">
+          {copy.noteHint}
+        </p>
+      ) : null}
+      {errors.note ? (
+        <p id="note-error" className="rv-error">
+          {errors.note}
+        </p>
+      ) : null}
+    </div>
+  );
   return (
     <section ref={section} id="answer" className="rv-answer" aria-labelledby="answer-heading">
       <h2 id="answer-heading">{copy.heading}</h2>
@@ -258,6 +308,16 @@ export function DecisionForm({
             ) : null}
           </fieldset>
 
+          {extras.length > 0 ? (
+            <div className={choice === 'setuju' ? 'rv-step rv-extras' : 'rv-step rv-extras is-closed'} inert={choice !== 'setuju'}>
+              <div>
+                {extras.map((field) => (
+                  <Extra key={field.name} field={field} error={errors[field.name]} />
+                ))}
+              </div>
+            </div>
+          ) : null}
+
           <div className="rv-field">
             <label htmlFor="answer-name">{copy.name}</label>
             <input
@@ -279,27 +339,13 @@ export function DecisionForm({
             ) : null}
           </div>
 
-          <div className="rv-field">
-            <label htmlFor="answer-note">{copy.note[choice ?? 'setuju']}</label>
-            <textarea
-              id="answer-note"
-              name="note"
-              rows={4}
-              required={choice === 'revisi' || choice === 'tolak'}
-              aria-invalid={Boolean(errors.note)}
-              aria-describedby={described(choice !== null && choice !== 'setuju' && 'note-hint', errors.note && 'note-error')}
-            />
-            {choice !== null && choice !== 'setuju' ? (
-              <p id="note-hint" className="rv-hint">
-                {copy.noteHint}
-              </p>
-            ) : null}
-            {errors.note ? (
-              <p id="note-error" className="rv-error">
-                {errors.note}
-              </p>
-            ) : null}
-          </div>
+          {hasApprovalNote ? (
+            noteField
+          ) : (
+            <div className={hasNote ? 'rv-step rv-extras' : 'rv-step rv-extras is-closed'} inert={!hasNote}>
+              {noteField}
+            </div>
+          )}
 
           <div role="alert">
             {problems > 0 ? (
@@ -325,6 +371,10 @@ export function DecisionForm({
               {[
                 { term: copy.confirmTerms.answer, text: copy.choices[draft.decision].label },
                 ...subject,
+                ...(draft.decision === 'setuju' ? extras : []).flatMap((field) => {
+                  const text = shownExtra(field, draft.extras[field.name] ?? '');
+                  return text ? [{ term: field.term, text }] : [];
+                }),
                 { term: copy.confirmTerms.name, text: draft.name },
                 ...(draft.note ? [{ term: copy.confirmTerms.note, text: draft.note }] : []),
               ].map(({ term, text }) => (
@@ -373,13 +423,99 @@ function Quote({ title, children }: { title: string; children: string }) {
   );
 }
 
+function Extra({ field, error }: { field: ExtraField; error: string | undefined }) {
+  const { name, label } = field;
+  const id = `answer-${name}`;
+  const errorText = error ? (
+    <p id={`${id}-error`} className="rv-error">
+      {error}
+    </p>
+  ) : null;
+  if (field.kind === 'choice') {
+    return (
+      <fieldset>
+        <legend>{label}</legend>
+        {field.options.map((option) => (
+          <label key={String(option.value)} className="rv-choice">
+            <input
+              type="radio"
+              name={name}
+              value={String(option.value)}
+              aria-describedby={error ? `${id}-${option.value} ${id}-error` : `${id}-${option.value}`}
+            />
+            <span>
+              <strong>{option.label}</strong>
+              <span id={`${id}-${option.value}`}>{option.hint}</span>
+            </span>
+          </label>
+        ))}
+        {errorText}
+      </fieldset>
+    );
+  }
+  const describedBy = [field.hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined;
+  if (field.kind === 'consent') {
+    return (
+      <div className="rv-field">
+        <label className="rv-choice">
+          <input type="checkbox" name={name} value="true" required aria-invalid={Boolean(error)} aria-describedby={describedBy} />
+          <span>
+            <strong>{label}</strong>
+            <span id={`${id}-hint`}>{field.hint}</span>
+          </span>
+        </label>
+        {errorText}
+      </div>
+    );
+  }
+  const control = {
+    id,
+    name,
+    required: field.min !== undefined,
+    'aria-invalid': Boolean(error),
+    'aria-describedby': describedBy,
+  };
+  return (
+    <div className="rv-field">
+      <label htmlFor={id}>{label}</label>
+      {field.rows ? (
+        <textarea {...control} rows={field.rows} />
+      ) : (
+        <input {...control} type="text" autoComplete={field.autoComplete ?? 'off'} />
+      )}
+      {field.hint ? (
+        <p id={`${id}-hint`} className="rv-hint">
+          {field.hint}
+        </p>
+      ) : null}
+      {errorText}
+    </div>
+  );
+}
+
+function shownExtra(field: ExtraField, value: string): string {
+  if (field.kind === 'choice') return field.options.find((option) => String(option.value) === value)?.label ?? '';
+  return field.kind === 'consent' ? field.label : value;
+}
+
+const payloadOf = (extras: ExtraField[], typed: Record<string, string>) =>
+  Object.fromEntries(
+    extras.map(({ kind, name }) => {
+      const value = typed[name] ?? '';
+      return [name, kind === 'text' ? value || null : value === 'true'];
+    }),
+  );
+
+function readText(form: HTMLFormElement, name: string): string {
+  return String(new FormData(form).get(name) ?? '').trim().replace(/\r\n?/g, '\n');
+}
+
 function read(form: HTMLFormElement) {
-  const fields = new FormData(form);
-  const text = (name: string) => String(fields.get(name) ?? '').trim();
+  const chosen = readText(form, 'decision');
   return {
-    decision: DECISIONS.find((decision) => decision === fields.get('decision')) ?? null,
-    name: text('name'),
-    note: text('note').replace(/\r\n?/g, '\n'),
+    decision: DECISIONS.find((decision) => decision === chosen) ?? null,
+    name: readText(form, 'name'),
+    note: readText(form, 'note'),
   };
 }
 
@@ -392,15 +528,16 @@ type Outcome =
   | { kind: 'closed' | 'refused' | 'unknown' };
 
 /** `unknown` is every case in which the answer may have been stored. Sending the same again is safe. */
-async function submit(itemRef: string, { decision, name, note }: Draft): Promise<Outcome> {
+async function submit(itemRef: string, { decision, name, note, extras: typed }: Draft, extras: ExtraField[]): Promise<Outcome> {
   // By hand, because AbortSignal.timeout is missing on phones that are a few years old.
   const waiting = new AbortController();
   const timer = setTimeout(() => waiting.abort(), ANSWER_LIMIT_MS);
+  const payload = extras.length > 0 ? { payload: payloadOf(extras, typed) } : {};
   try {
     const response = await fetch(reviewEndpoint(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, decisions: [{ itemRef, decision, note: note || null }] }),
+      body: JSON.stringify({ name, decisions: [{ itemRef, decision, note: note || null, ...payload }] }),
       signal: waiting.signal,
     });
     if (response.status >= 500) return { kind: 'unknown' };

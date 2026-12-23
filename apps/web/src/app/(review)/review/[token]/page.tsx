@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { BothLanguages } from '@/components/review/BothLanguages';
 import { CLOSED_COPY } from '@/components/review/copy';
 import { DeliverableReview } from '@/components/review/DeliverableReview';
+import { PortfolioReview } from '@/components/review/PortfolioReview';
 import { ProposalReview } from '@/components/review/ProposalReview';
 import { ReportView } from '@/components/review/ReportView';
 import { readReview } from '@/lib/review';
@@ -23,6 +24,8 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
       return <ProposalReview snapshot={document.snapshot} {...shared} />;
     case 'deliverable':
       return <DeliverableReview snapshot={document.snapshot} until={document.until} {...shared} />;
+    case 'portfolio':
+      return <PortfolioReview snapshot={document.snapshot} until={document.until} {...shared} />;
     case 'report':
       return (
         <ReportView snapshot={document.snapshot} until={document.until} locale={locale} isFirstVisit={isFirstVisit} />

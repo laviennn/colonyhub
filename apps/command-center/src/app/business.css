@@ -1266,3 +1266,11 @@ html:has(.cc-biz .cc-form-actions) {
     animation: none;
   }
 }
+
+/* The images of a portfolio page, in the editor. */
+.cc-work-image {
+  width: 100%;
+  max-width: 360px;
+  height: auto;
+  border-radius: var(--cc-r-sm);
+}

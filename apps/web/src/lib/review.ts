@@ -1,5 +1,5 @@
 import { cache } from 'react';
-import { clientMoment, type ClientLocale, type DeliverableSnapshot, type ProposalSnapshot, type ReportSnapshot, type ReviewDecision } from '@colonyhub/content/business';
+import { clientMoment, type ClientLocale, type DeliverableSnapshot, type PortfolioReviewSnapshot, type ProposalSnapshot, type ReportSnapshot, type ReviewDecision } from '@colonyhub/content/business';
 import { errorName, getReviewByToken, isBusinessSuiteEnabled, type ReviewDecisionRecord, type ReviewLinkRecord } from '@colonyhub/db';
 
 /** An answer as the page shows it, with nothing that is only for colonyhub. */
@@ -32,7 +32,8 @@ export type OpenReview = {
         /** The last moment to answer, in words. A new link can move it, so it is not in the snapshot. */
         until: string;
       }
-    | { kind: 'report'; snapshot: ReportSnapshot; until: string };
+    | { kind: 'report'; snapshot: ReportSnapshot; until: string }
+    | { kind: 'portfolio'; snapshot: PortfolioReviewSnapshot; until: string };
 };
 
 /** Null when there is nothing to show, also for a kind that has no page yet. */
@@ -42,6 +43,9 @@ function documentOf(link: ReviewLinkRecord): OpenReview['document'] | null {
     return { kind: link.kind, snapshot: link.snapshot, until: clientMoment(link.expiresAt, link.locale) };
   }
   if (link.kind === 'report' && link.snapshot) {
+    return { kind: link.kind, snapshot: link.snapshot, until: clientMoment(link.expiresAt, link.locale) };
+  }
+  if (link.kind === 'portfolio' && link.snapshot) {
     return { kind: link.kind, snapshot: link.snapshot, until: clientMoment(link.expiresAt, link.locale) };
   }
   return null;

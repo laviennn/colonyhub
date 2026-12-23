@@ -17,6 +17,8 @@ const REVIEW_HEADERS = [
       "default-src 'self'",
       `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''}`,
       "style-src 'self' 'unsafe-inline'",
+      // The images of a portfolio page that waits for permission.
+      "img-src 'self' https://*.public.blob.vercel-storage.com",
       "object-src 'none'",
       "base-uri 'none'",
       "form-action 'none'",

@@ -227,6 +227,11 @@ export function portfolioProblems(
 
 export const ownWorkSchema = z.object({ kind: z.enum(['internal', 'concept']), title: requiredLine(120) }).strict();
 export type OwnWorkInput = z.output<typeof ownWorkSchema>;
+/** Work for a client starts from its project. */
+export const newWorkSchema = z.union([
+  z.object({ kind: z.literal('client'), clientProjectId: idSchema }).strict(),
+  ownWorkSchema,
+]);
 
 export type PublicImage = { src: string; width: number; height: number; alt: string };
 export type PublicWorkItem = {
@@ -318,8 +323,7 @@ export const SHOWCASE_MESSAGES = {
   outcome_source_missing: 'Setiap hasil harus punya sumber.',
   image_missing: 'Ada gambar yang belum diunggah.',
   image_unavailable: 'Gambar ini tidak bisa dipakai. Unggah ulang gambarnya.',
-  permission_missing: 'Belum bisa diterbitkan: izin klien dan catatan izinnya belum lengkap.',
-  permission_pending: 'Portofolio ini sedang menunggu jawaban klien. Buat tautan baru bila tautannya hilang.',
+  permission_missing: 'Belum bisa diterbitkan: belum ada persetujuan klien atau catatan izin untuk isi ini.',
   permission_given: 'Klien sudah mengizinkan isi ini.',
   portfolio_not_waiting: 'Isi portofolio ini sudah berubah atau sudah dijawab. Minta izin lagi untuk membuat tautan.',
   client_name_shown: 'Klien tidak ingin namanya tampil, tetapi nama itu masih ada di alamat atau teks. Hapus dulu, lalu minta izin lagi.',

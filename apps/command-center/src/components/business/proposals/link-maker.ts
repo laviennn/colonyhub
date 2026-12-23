@@ -10,6 +10,7 @@ export type LinkTarget =
   | { proposalId: string; revision: number }
   | { deliverableId: string; revision: number; reviewPointId: string | null }
   | { reportId: string; revision: number }
+  | { portfolioId: string; revision: number }
   | { linkId: string };
 
 const requestFor = (target: Exclude<LinkTarget, { linkId: string }>): Mutation =>
@@ -19,6 +20,12 @@ const requestFor = (target: Exclude<LinkTarget, { linkId: string }>): Mutation =
         url: `/api/business/reports/${target.reportId}/share`,
         body: { expectedRevision: target.revision },
       }
+    : 'portfolioId' in target
+      ? {
+          method: 'POST',
+          url: `/api/business/portfolio/${target.portfolioId}/request-permission`,
+          body: { expectedRevision: target.revision },
+        }
     : 'proposalId' in target
     ? {
         method: 'POST',
