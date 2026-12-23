@@ -24,3 +24,4 @@ export * from './business/proposals';
 export * from './business/reviews';
 export { listProjectNames } from './business/social-shared';
 export * from './business/content-items';
+export * from './business/kol';

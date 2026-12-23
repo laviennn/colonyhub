@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNull, ne, notInArray, sql } from 'drizzle-orm';
 import { OPEN_PROJECT_STATUSES, type ClientLocale, type IsoDate, type Model } from '@colonyhub/content/business';
+import { clearCampaigns, hasOpenPlacement, removeContentItems } from './anonymize-social';
 import { contentHash } from './canonical-json';
 import { clearInputHashes, inactiveProspect, invalid, lockClient, NOT_FOUND } from './client-lock';
 import { runMutation, writeAudit, type Actor, type BusinessTx, type MutationResult } from './runtime';
@@ -26,7 +27,10 @@ import {
  * Work that has to end first. One true answer refuses the request with `has_active_work`. Phase 5 adds
  * active or paused retainers and invoices with an open amount.
  */
-const ACTIVE_WORK_CHECKS: readonly ((tx: BusinessTx, clientId: string) => Promise<boolean>)[] = [hasOpenProject];
+const ACTIVE_WORK_CHECKS: readonly ((tx: BusinessTx, clientId: string) => Promise<boolean>)[] = [
+  hasOpenProject,
+  hasOpenPlacement,
+];
 
 async function hasOpenProject(tx: BusinessTx, clientId: string): Promise<boolean> {
   const [open] = await tx
@@ -57,7 +61,7 @@ const nextRevision = (
 /**
  * They run in this order, in one transaction, while the client is locked. Whoever writes to a client
  * must hold that lock as well, or a step could miss a new row. A phase that stores something about a
- * client adds its step before `clearClient`: 5 retainers and payments, 6 content, 7 reports,
+ * client adds its step before `clearClient`: 5 retainers and payments, 7 reports,
  * portfolio and testimonials. The rows are locked in the order that client-lock.ts gives.
  */
 const ANONYMIZE_STEPS: readonly AnonymizeStep[] = [
@@ -66,6 +70,8 @@ const ANONYMIZE_STEPS: readonly AnonymizeStep[] = [
   clearProposals,
   clearLeads,
   clearProjects,
+  removeContentItems,
+  clearCampaigns,
   clearReviewLinks,
   clearAccessRecords,
   clearRenewals,
@@ -335,7 +341,7 @@ export async function anonymizeClient(
         if (await hasActiveWork(tx, clientId)) {
           return invalid(
             'has_active_work',
-            'Klien ini masih punya proyek, retainer, atau invoice yang belum selesai. Selesaikan dulu, lalu coba lagi.',
+            'Klien ini masih punya proyek, honor KOL, retainer, atau invoice yang belum selesai. Selesaikan dulu, lalu coba lagi.',
           );
         }
       }

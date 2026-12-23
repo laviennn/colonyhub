@@ -7,7 +7,18 @@ import type { BillWhen, IsoDate, MilestoneInput } from '@colonyhub/content/busin
  */
 
 /** The unit of a rate belongs to it: whoever changes it to another one changes what someone is paid. */
-const MONEY_FIELDS = ['amount', 'defaultRate', 'rateUnit'] as const;
+const MONEY_FIELDS = [
+  'amount',
+  'defaultRate',
+  'rateUnit',
+  // Creators: what they ask, what was agreed, and what a campaign may cost and has cost.
+  'rates',
+  'agreedFee',
+  'budget',
+  'agreed',
+  'paid',
+  'remaining',
+] as const;
 type MoneyField = (typeof MONEY_FIELDS)[number];
 
 const isMoney = (field: string): field is MoneyField => (MONEY_FIELDS as readonly string[]).includes(field);

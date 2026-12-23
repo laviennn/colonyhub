@@ -40,7 +40,7 @@ function phoneDigits(q: string): string | null {
 const searchText = (q: string | undefined) => q?.replaceAll('\0', '').trim() || undefined;
 
 /** Finds the text in these columns only. Pass none that the readers of the list may not see. */
-export function matchesText(q: string | undefined, ...columns: PgColumn[]): SQL | undefined {
+export function matchesText(q: string | undefined, ...columns: (PgColumn | SQL)[]): SQL | undefined {
   const text = searchText(q);
   return text === undefined ? undefined : or(...columns.map((column) => ilike(column, containing(text))));
 }
