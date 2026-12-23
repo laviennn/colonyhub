@@ -43,7 +43,9 @@ export function RecordFormView<V extends FormValues>({
   }, [failures]);
 
   // Issues of fields this form does not show would otherwise go unseen.
-  const others = Object.entries(form.issues).filter(([name]) => !(name.split('.')[0]! in form.fields));
+  const others = Object.entries(form.issues).filter(
+    ([name]) => !(name in form.fields) && !(name.split('.')[0]! in form.fields),
+  );
   return (
     <form
       ref={element}

@@ -7,18 +7,23 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import type {
+  BankAccount,
+  BusinessProfile,
   ClientKind,
   ClientLocale,
   ClientStage,
   LeadChannel,
   LeadSource,
   LeadStage,
+  Model,
   OpenLeadStage,
   RenewalKind,
   RenewalPayer,
@@ -253,4 +258,146 @@ export const renewals = pgTable(
     index('renewals_client_idx').on(t.clientId),
     index('renewals_status_expires_idx').on(t.status, t.expiresOn),
   ],
+);
+
+/** Proposals and client links (phase 3). The CHECK constraints are in 0007_proposals_reviews.sql. */
+export const businessProfile = pgTable('business_profile', {
+  /** Always 1: there is one row, made by the first save. */
+  id: smallint('id').primaryKey().default(1),
+  legalName: text('legal_name').notNull(),
+  address: text('address').notNull(),
+  email: text('email').notNull(),
+  phone: text('phone').notNull(),
+  taxId: text('tax_id'),
+  bankAccounts: jsonb('bank_accounts').$type<BankAccount[]>().notNull().default([]),
+  documentFooter: jsonb('document_footer').$type<BusinessProfile['documentFooter']>().notNull(),
+  revision: integer('revision').notNull().default(1),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+/** Only `nextDocumentNumber` writes here. */
+export const documentCounters = pgTable(
+  'document_counters',
+  {
+    kind: text('kind').$type<'PRO' | 'INV'>().notNull(),
+    year: integer('year').notNull(),
+    lastNo: integer('last_no').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.kind, t.year] })],
+);
+
+export const proposals = pgTable(
+  'proposals',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => clients.id, { onDelete: 'restrict' }),
+    leadId: uuid('lead_id').references(() => leads.id, { onDelete: 'restrict' }),
+    /** Null until it is sent for the first time. */
+    number: text('number'),
+    title: text('title').notNull(),
+    model: text('model').$type<Model>().notNull(),
+    locale: text('locale').$type<ClientLocale>().notNull(),
+    status: text('status')
+      .$type<'draft' | 'terkirim' | 'disetujui' | 'ditolak' | 'revisi' | 'kedaluwarsa' | 'dibatalkan'>()
+      .notNull()
+      .default('draft'),
+    draftJson: jsonb('draft_json').notNull(),
+    /** The `versionNo` that was sent last, 0 before the first time. */
+    currentVersion: integer('current_version').notNull().default(0),
+    validUntil: date('valid_until'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    revision: integer('revision').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('proposals_number_uidx').on(t.number),
+    index('proposals_client_idx').on(t.clientId),
+    index('proposals_lead_idx').on(t.leadId),
+    index('proposals_status_valid_until_idx').on(t.status, t.validUntil),
+  ],
+);
+
+/** What a client was sent. A trigger refuses every UPDATE and DELETE, so a change is a new version. */
+export const proposalVersions = pgTable(
+  'proposal_versions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    proposalId: uuid('proposal_id')
+      .notNull()
+      .references(() => proposals.id, { onDelete: 'restrict' }),
+    versionNo: integer('version_no').notNull(),
+    contentJson: jsonb('content_json').notNull(),
+    contentHash: text('content_hash').notNull(),
+    onceTotal: bigint('once_total', { mode: 'number' }).notNull(),
+    monthlyTotal: bigint('monthly_total', { mode: 'number' }).notNull(),
+    sentAt: timestamp('sent_at', { withTimezone: true }).notNull(),
+    sentBy: uuid('sent_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex('proposal_versions_number_uidx').on(t.proposalId, t.versionNo)],
+);
+
+/** Opens one document for a client, without an account. */
+export const reviewLinks = pgTable(
+  'review_links',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    kind: text('kind')
+      .$type<'proposal' | 'deliverable' | 'content' | 'report' | 'portfolio' | 'testimonial'>()
+      .notNull(),
+    /** The record that is decided on. For `content` it is the client. */
+    targetId: uuid('target_id').notNull(),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => clients.id, { onDelete: 'restrict' }),
+    locale: text('locale').$type<ClientLocale>().notNull(),
+    /** SHA-256 in hex. The token itself is never stored. */
+    tokenHash: text('token_hash').notNull(),
+    snapshotJson: jsonb('snapshot_json').notNull(),
+    snapshotHash: text('snapshot_hash').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    /** Null together with `revokeReason`. */
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    revokeReason: text('revoke_reason').$type<'manual' | 'diganti'>(),
+    firstOpenedAt: timestamp('first_opened_at', { withTimezone: true }),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('review_links_token_hash_uidx').on(t.tokenHash),
+    index('review_links_target_idx').on(t.kind, t.targetId),
+    index('review_links_client_idx').on(t.clientId),
+  ],
+);
+
+export const reviewDecisions = pgTable(
+  'review_decisions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    linkId: uuid('link_id')
+      .notNull()
+      .references(() => reviewLinks.id, { onDelete: 'restrict' }),
+    itemRef: text('item_ref').notNull().default('utama'),
+    decision: text('decision').$type<'setuju' | 'revisi' | 'tolak'>().notNull(),
+    note: text('note'),
+    payloadJson: jsonb('payload_json'),
+    /** Personal data. It is stored here only, never in the audit. */
+    decidedByName: text('decided_by_name').notNull(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex('review_decisions_item_uidx').on(t.linkId, t.itemRef)],
 );

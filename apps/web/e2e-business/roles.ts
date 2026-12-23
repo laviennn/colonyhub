@@ -12,6 +12,8 @@ export const ROLES = {
   clientsView: { clients: { view: true } },
   clientsCreate: { clients: { view: true, create: true } },
   clientsEdit: { clients: { view: true, edit: true } },
+  /** Everything in Settings that a custom role can get. */
+  settingsAll: { settings: { view: true, create: true, edit: true, delete: true } },
 } as const satisfies Record<string, Grants | 'superadmin'>;
 
 export type Role = keyof typeof ROLES;

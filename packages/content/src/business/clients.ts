@@ -9,6 +9,7 @@ import {
   type LeadSource,
   type UnitSlug,
 } from './common';
+import { clearable, emailSchema, line, paragraph, requiredLine, requiredParagraph } from './fields';
 import { rupiahSchema } from './money';
 
 export const CLIENT_KINDS = ['perusahaan', 'perorangan'] as const;
@@ -52,8 +53,6 @@ export function canMoveLead(from: LeadStage, to: LeadStage): boolean {
 }
 
 /* ---------------------------------------------------------------- contact */
-
-const emailSchema = z.string().trim().toLowerCase().max(254).email();
 
 function parseEmail(input: string): string | null {
   return emailSchema.safeParse(input).data ?? null;
@@ -106,44 +105,6 @@ export function parseContact(input: string): { email: string } | { whatsappDigit
 }
 
 /* ---------------------------------------------------------------- schemas */
-
-const CONTROL_CHARACTERS = /[\u0000-\u0009\u000b-\u001f\u007f]/;
-
-function storable(max: number) {
-  return z
-    .string()
-    .max(max, `Paling panjang ${max.toLocaleString('id-ID')} karakter.`)
-    .refine((text) => !CONTROL_CHARACTERS.test(text), 'Teks memuat karakter yang tidak bisa disimpan.');
-}
-
-/** One line of text: line breaks and repeated spaces become one space. */
-function line(max: number) {
-  return z
-    .string()
-    .transform((text) => text.replace(/\s+/g, ' ').trim())
-    .pipe(storable(max));
-}
-
-function paragraph(max: number) {
-  return z
-    .string()
-    .transform((text) => text.replace(/\r\n?/g, '\n').replaceAll('\t', ' ').trim())
-    .pipe(storable(max));
-}
-
-const REQUIRED = 'Wajib diisi.';
-const requiredLine = (max: number) => line(max).refine((text) => text !== '', REQUIRED);
-const requiredParagraph = (max: number) => paragraph(max).refine((text) => text !== '', REQUIRED);
-
-/** An emptied field arrives as '' and is stored as null. Left out means: keep what is stored. */
-function clearable<T extends z.ZodType<string, z.ZodTypeDef, string>>(schema: T) {
-  return z
-    .string()
-    .nullable()
-    .transform((text) => text?.trim() || null)
-    .pipe(schema.nullable())
-    .optional();
-}
 
 function parsedWith(parse: (input: string) => string | null, message: string) {
   return z.string().transform((input, context) => {

@@ -68,6 +68,11 @@ type BusinessRouteOptions<S extends z.ZodTypeAny> = (
     }
 ) & {
   also?: Access[];
+  /**
+   * For what no custom role may see or change, whatever its permissions say. It comes on top of the
+   * menu and action.
+   */
+  superadminOnly?: true;
   /** Without a schema the handler gets the raw body in `request`, for example an uploaded file. */
   schema?: S;
   /** For a POST that only looks something up. It does not count as one of the changes per minute. */
@@ -103,9 +108,12 @@ export function createBody<S extends z.ZodTypeAny>(input: S) {
   return z.object({ operationId: operationIdSchema, input }).strict();
 }
 
-/** The body of a request that changes a record: `{ operationId, expectedRevision, patch }`. */
-export function changeBody<S extends z.ZodTypeAny>(patch: S) {
-  return z.object({ operationId: operationIdSchema, expectedRevision: z.number().int().positive(), patch }).strict();
+/**
+ * The body of a request that changes a record: `{ operationId, expectedRevision, patch }`. Only a record
+ * that its first change makes, such as the business profile, has revisions from 0.
+ */
+export function changeBody<S extends z.ZodTypeAny>(patch: S, { from = 1 }: { from?: 0 | 1 } = {}) {
+  return z.object({ operationId: operationIdSchema, expectedRevision: z.number().int().min(from), patch }).strict();
 }
 
 /**
@@ -170,8 +178,11 @@ async function guardAndHandle<S extends z.ZodTypeAny>(
   }
   if (isAllowed === null) return refuse(404, 'not_found', 'Data tidak ditemukan.');
   const missing = required.filter(({ menu, action }) => !hasMenuPermission(user, menu, action));
-  if (!isAllowed || missing.length > 0) {
-    await recordDenied(actor, 'allow' in options ? options.recordType : missing[0]!.menu, missing, params);
+  const needsSuperadmin = Boolean(options.superadminOnly) && !user.isSuperAdmin;
+  if (!isAllowed || needsSuperadmin || missing.length > 0) {
+    const refusedFor = missing.map(({ menu, action }) => `${menu}:${action}`);
+    if (needsSuperadmin) refusedFor.push('superadmin');
+    await recordDenied(actor, 'allow' in options ? options.recordType : (missing[0] ?? required[0]!).menu, refusedFor, params);
     return refuse(403, 'forbidden', 'Peran Anda belum punya izin untuk ini.');
   }
 
@@ -303,7 +314,7 @@ function toResponse(result: BusinessResult): Response {
 async function recordDenied(
   actor: Actor,
   entityType: string,
-  missing: Access[],
+  refusedFor: string[],
   params: RouteParams,
 ): Promise<void> {
   if (!hasDatabaseUrl()) return;
@@ -317,7 +328,7 @@ async function recordDenied(
       entityType,
       // A text param can hold anything, so only a real id is kept.
       entityId: params.id && isUuid(params.id) ? params.id : null,
-      fields: missing.map(({ menu, action }) => `${menu}:${action}`),
+      fields: refusedFor,
       result: 'denied',
     }),
   );

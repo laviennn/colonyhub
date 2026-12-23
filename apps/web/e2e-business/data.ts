@@ -1,15 +1,19 @@
 import crypto from 'node:crypto';
-import type { AccessRecordInput, ClientInput, QuickLeadInput, RenewalInput } from '@colonyhub/content/business';
+import type { AccessRecordInput, BusinessProfileInput, ClientInput, QuickLeadInput, RenewalInput } from '@colonyhub/content/business';
 import { shiftDate, todayJakarta } from '@colonyhub/content/business';
 import {
+  businessProfile,
   createQuickLead,
+  getBusinessProfile,
   getClient,
   getLead,
+  getPostgresDb,
   getRenewal,
   listClients,
   listLeads,
   listRenewals,
   saveAccessRecord,
+  saveBusinessProfile,
   saveClient,
   saveRenewal,
   updateLead,
@@ -96,6 +100,23 @@ export const data = {
       ),
     ),
 
+  /** There is one profile, so a test starts by emptying it or by filling it. */
+  clearProfile: async () => void (await getPostgresDb().delete(businessProfile)),
+  fillProfile: async (overrides: Partial<BusinessProfileInput> = {}) => {
+    const input: BusinessProfileInput = {
+      legalName: 'PT Contoh Satu',
+      address: 'Jalan Contoh 1, Jakarta',
+      email: 'tagihan@contoh.test',
+      phone: '021 555 0100',
+      taxId: null,
+      bankAccounts: [{ bank: 'Bank Contoh', number: '1234567890', holder: 'PT Contoh Satu' }],
+      documentFooter: { id: '', en: '' },
+      ...overrides,
+    };
+    const revision = (await getBusinessProfile())?.revision ?? 0;
+    return done(saveBusinessProfile(input, revision, actorOf('superadmin'), newOperation()));
+  },
+
   /** Changes a lead the way a colleague would while a test has it open. */
   changeLead: async (id: string, patch: Parameters<typeof updateLead>[1]) =>
     done(updateLead(id, patch, (await getLead(id))!.revision, actorOf('clientsEdit'), newOperation())),
@@ -109,6 +130,7 @@ export const data = {
   lead: getLead,
   client: getClient,
   renewal: getRenewal,
+  profile: getBusinessProfile,
 };
 
 export type Data = typeof data;

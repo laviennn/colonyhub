@@ -15,3 +15,4 @@ export * from './business/clients';
 export * from './business/leads';
 export * from './business/renewals';
 export * from './business/anonymize-client';
+export * from './business/profile';

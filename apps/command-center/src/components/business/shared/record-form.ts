@@ -92,10 +92,13 @@ export function createRecordForm<V extends FormValues>({
     subscribe: store.subscribe,
     set: (name: keyof V & string, value: FormValue) => {
       const { values: before, refusal: shown } = getState();
-      const { [name]: fixed, ...issues } = shown?.issues ?? {};
+      // Issues inside a list go too: `rows.1.number` may be another row now.
+      const issues = Object.entries(shown?.issues ?? {}).filter(
+        ([field]) => field !== name && !field.startsWith(`${name}.`),
+      );
       update({
         values: { ...before, [name]: value },
-        ...(shown && fixed !== undefined ? { refusal: { ...shown, issues } } : {}),
+        ...(shown ? { refusal: { ...shown, issues: Object.fromEntries(issues) } } : {}),
       });
     },
     /** Drops what was typed and shows the latest stored values. */

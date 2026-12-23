@@ -156,3 +156,13 @@ it('keeps the form as it was when the latest values cannot be read', async () =>
     busy: false,
   });
 });
+
+it('forgets the messages of a list as soon as something in the list changes', async () => {
+  const form = createRecordForm<{ name: string; rows: string[] }>({ values: { name: '', rows: ['a', 'b'] } });
+  const issues = { 'input.rows.1.number': 'Salah.', 'input.name': 'Wajib diisi.', 'input.rowsNote': 'Lain.' };
+  fetchMock.mockResolvedValueOnce(json(400, { ok: false, code: 'invalid_input', error: 'Periksa.', issues }));
+  await form.submit({ send: createSender(), url: '/api/business/contoh', toBody: (values) => values, onSaved: vi.fn() });
+  // Without its first row, number 1 would be another row.
+  form.set('rows', ['b']);
+  expect(form.getState().refusal!.issues).toEqual({ name: 'Wajib diisi.', rowsNote: 'Lain.' });
+});

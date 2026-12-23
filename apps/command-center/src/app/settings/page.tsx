@@ -1,11 +1,16 @@
 import {
+  getBusinessProfile,
+  hasDatabaseUrl,
   hasMenuPermission,
+  isBusinessSuiteEnabled,
   listAuthors,
   listCategories,
   listRoles,
   listUsers,
 } from '@colonyhub/db';
 import { AppShell } from '@/components/AppShell';
+import { BusinessProfilePanel } from '@/components/business/settings/BusinessProfilePanel';
+import { BusinessScreen } from '@/components/business/shared/BusinessScreen';
 import { SettingsClient } from '@/components/SettingsClient';
 import { requireUser } from '@/lib/session';
 
@@ -34,11 +39,14 @@ export default async function SettingsPage() {
     );
   }
 
-  const [roles, authors, categories, users] = await Promise.all([
+  // The profile holds the bank accounts: for anyone else it is not even read.
+  const showsProfile = user.isSuperAdmin && isBusinessSuiteEnabled();
+  const [roles, authors, categories, users, profile] = await Promise.all([
     listRoles(),
     listAuthors(),
     listCategories(),
     listUsers(),
+    showsProfile && hasDatabaseUrl() ? getBusinessProfile() : null,
   ]);
 
   return (
@@ -51,6 +59,12 @@ export default async function SettingsPage() {
           </p>
         </div>
       </div>
+
+      {showsProfile ? (
+        <BusinessScreen>
+          <BusinessProfilePanel profile={profile} hasDatabase={hasDatabaseUrl()} />
+        </BusinessScreen>
+      ) : null}
 
       <SettingsClient
         isSuperAdmin={user.isSuperAdmin}

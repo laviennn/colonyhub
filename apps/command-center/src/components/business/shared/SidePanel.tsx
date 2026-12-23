@@ -8,6 +8,8 @@ import { createPanelGuard } from './panel-guard';
 const CLOSE_MS = 300;
 
 type Panel = {
+  /** Something was changed without typing, for example with a button that removes a row. */
+  touch: () => void;
   /** Nothing typed is left to lose. */
   clean: () => void;
   /** Keeps the panel open during a save. Call what it returns when that has ended. */
@@ -75,6 +77,7 @@ export function SidePanel({
 
   const context = useMemo<Panel>(
     () => ({
+      touch: guard.touch,
       clean: () => {
         guard.clean();
         setIsAsking(false);
