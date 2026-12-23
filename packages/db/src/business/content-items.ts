@@ -53,11 +53,21 @@ export type ContentItemRecord = ContentItemRow & {
   projectName: string | null;
   assigneeName: string | null;
   assigneeStatus: TeamStatus | null;
+  /** It waits for the client, but no link takes an answer to it as it is now. */
+  needsResend: boolean;
 };
 
 const LINK_DAYS = 14;
 
 /* ---------------------------------------------------------------- reading */
+
+/** Whether the client can answer it now. In plain text for the reason given in finance-shared.ts. */
+const isAnswerable = sql`(content_items.status = 'menunggu_klien' and exists (
+  select 1 from review_links link, jsonb_array_elements(coalesce(link.snapshot_json->'items', '[]'::jsonb)) shown
+  where link.id = content_items.review_link_id and link.revoked_at is null and link.expires_at > now()
+    and shown->>'id' = content_items.id::text
+    and (shown->>'reviewRevision')::int = content_items.review_revision
+))`;
 
 const selectItems = (db: Pick<BusinessTx, 'select'>) =>
   db
@@ -67,6 +77,7 @@ const selectItems = (db: Pick<BusinessTx, 'select'>) =>
       projectName: clientProjects.name,
       assigneeName: teamMembers.name,
       assigneeStatus: teamMembers.status,
+      needsResend: sql<boolean>`(content_items.status = 'menunggu_klien' and not ${isAnswerable})`,
     })
     .from(contentItems)
     .innerJoin(clients, eq(clients.id, contentItems.clientId))
@@ -112,6 +123,15 @@ export async function listContentItems(filter: {
     .orderBy(asc(contentItems.plannedOn), asc(contentItems.plannedTime), asc(contentItems.title), asc(contentItems.id))
     .limit(LIST_LIMIT + 1);
   return limitedList(rows.map(({ item, ...names }) => ({ ...item, ...names })));
+}
+
+/** What the client can still answer through this link, for its page. */
+export async function answerableContentIds(linkId: string): Promise<string[]> {
+  const rows = await getBusinessDb()
+    .select({ id: contentItems.id })
+    .from(contentItems)
+    .where(and(eq(contentItems.reviewLinkId, linkId), isAnswerable));
+  return rows.map(({ id }) => id);
 }
 
 /* ---------------------------------------------------------------- writing */

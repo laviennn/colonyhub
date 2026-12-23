@@ -3,6 +3,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import {
   reviewSubmissionSchema,
   type ClientLocale,
+  type ContentSnapshot,
   type DeliverableSnapshot,
   type ProposalSnapshot,
   type ReviewDecision,
@@ -39,8 +40,7 @@ import { reviewDecisions, reviewLinks } from './schema';
 export { createReviewLink } from './review-links';
 
 /**
- * What an answer does, per kind of link. Phase 6 adds `content`, and 7 `report`, `portfolio` and
- * `testimonial`. Until then such a link answers a client with `closed`, and cannot get a
+ * What an answer does, per kind of link. Phase 7 adds `report`, `portfolio` and `testimonial`. Until then such a link answers a client with `closed`, and cannot get a
  * new token (`review_kind_unsupported`). It can always be revoked.
  */
 const KIND_RULES: Partial<Record<ReviewKind, ReviewKindRules>> = {
@@ -58,8 +58,9 @@ export type ReviewLinkRecord = {
 } & (
   | { kind: 'proposal'; snapshot: ProposalSnapshot | null }
   | { kind: 'deliverable'; snapshot: DeliverableSnapshot | null }
+  | { kind: 'content'; snapshot: ContentSnapshot | null }
   /** `snapshot` is null when the link is not to be read any more. */
-  | { kind: Exclude<ReviewKind, 'proposal' | 'deliverable'>; snapshot: unknown }
+  | { kind: Exclude<ReviewKind, 'proposal' | 'deliverable' | 'content'>; snapshot: unknown }
 );
 
 export type ReviewDecisionRecord = {

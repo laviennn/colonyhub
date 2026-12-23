@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { ContentItemInput, ContentMove, ReviewDecision } from '@colonyhub/content/business';
 import {
   anonymizeClient,
+  answerableContentIds,
   businessAudit,
   cancelContentItem,
   contentItems,
@@ -244,6 +245,25 @@ describe.skipIf(!databaseUrl)('content calendar', () => {
       const { linkId } = await send(client.id, [item]);
       await done(move(await now(item.id), { status: 'dikerjakan' }));
       expect(await reissueReviewLink(linkId, state.actor, op())).toEqual(refused('content_not_waiting'));
+    });
+
+    it('says which content the client can still answer, and which has to be sent again', async () => {
+      const client = await addClient();
+      const items = [await add(client.id), await add(client.id, { title: 'Promo' }), await add(client.id, { title: 'Kuis' })];
+      const [edited, same, moved] = items as [ContentItemRecord, ContentItemRecord, ContentItemRecord];
+      expect(edited.needsResend).toBe(false);
+      const { linkId } = await send(client.id, items);
+      expect((await answerableContentIds(linkId)).sort()).toEqual(items.map(({ id }) => id).sort());
+      await done(change(await now(edited.id), { caption: 'Baru' }));
+      await done(change(await now(same.id), { brief: 'Hanya untuk tim' }));
+      await done(move(await now(moved.id), { status: 'dikerjakan' }));
+      expect(await answerableContentIds(linkId)).toEqual([same.id]);
+      const needs = async ({ id }: { id: string }) => (await now(id)).needsResend;
+      expect([await needs(edited), await needs(same), await needs(moved)]).toEqual([true, false, false]);
+      await send(client.id, [edited]);
+      expect(await needs(edited)).toBe(false);
+      await revokeReviewLink(linkId, 'manual', state.actor);
+      expect(await needs(same)).toBe(true);
     });
 
     it('takes an answer and a change of the same item one after the other', async () => {

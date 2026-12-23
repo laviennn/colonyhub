@@ -99,7 +99,7 @@ export function TextField<V extends FormValues>({
   inputProps,
   ...props
 }: FieldProps<V, string> & {
-  type?: 'text' | 'date' | 'url' | 'email' | 'tel';
+  type?: 'text' | 'date' | 'time' | 'url' | 'email' | 'tel';
   inputProps?: InputHTMLAttributes<HTMLInputElement>;
 }) {
   const { control, label, notes } = fieldParts(props, useId());
