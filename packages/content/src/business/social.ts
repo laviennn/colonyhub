@@ -314,6 +314,7 @@ export const SOCIAL_MESSAGES = {
   pay_separately: 'Bayar honor lewat tombol Bayar honor, supaya pengeluarannya ikut tercatat.',
   fee_required: 'Isi honornya dulu. Tanpa honor, kerja sama hanya bisa berstatus ditawarkan.',
   nothing_to_pay: 'Honor kerja sama ini Rp0, jadi tidak ada yang perlu dibayar.',
+  linked_to_kol: 'Pengeluaran ini membayar honor KOL. Batalkan pengeluarannya, lalu bayar honornya lagi dari kampanye.',
   finance_not_connected: 'Pembayaran honor belum terhubung ke Finance.',
 } as const;
 export type SocialRefusalCode = keyof typeof SOCIAL_MESSAGES;

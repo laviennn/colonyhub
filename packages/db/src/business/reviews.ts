@@ -13,6 +13,7 @@ import { hashToken } from '../auth';
 import { isUuid } from '../repository';
 import { canonicalJson } from './canonical-json';
 import { invalid, lockClient, lockEditableClient, NOT_FOUND } from './client-lock';
+import { contentReview } from './content-items';
 import { proposalReview } from './proposals';
 import {
   hasExpired,
@@ -40,7 +41,10 @@ export { createReviewLink } from './review-links';
  * `portfolio` and `testimonial`. Until then such a link answers a client with `closed`, and cannot get a
  * new token (`review_kind_unsupported`). It can always be revoked.
  */
-const KIND_RULES: Partial<Record<ReviewKind, ReviewKindRules>> = { proposal: proposalReview };
+const KIND_RULES: Partial<Record<ReviewKind, ReviewKindRules>> = {
+  proposal: proposalReview,
+  content: contentReview,
+};
 
 export type ReviewLinkRecord = {
   id: string;

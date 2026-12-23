@@ -678,7 +678,7 @@ test.describe('The API', () => {
       [body('revisi'), {}, 400],
       [body('setuju', null, '\u200B'), {}, 400],
       [{ ...body('setuju'), extra: 1 }, {}, 400],
-      [body('revisi', 'x'.repeat(65 * 1024)), {}, 413],
+      [body('revisi', 'x'.repeat(385 * 1024)), {}, 413],
     ];
     for (const [payload, headers, status] of cases) {
       const response = await post(rawToken, payload, { ...from('203.0.113.1'), ...headers });

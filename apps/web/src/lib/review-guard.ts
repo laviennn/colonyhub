@@ -1,6 +1,7 @@
 import { consumeRateLimit, getClientIp, hashToken } from '@colonyhub/db';
 
-export const MAX_REVIEW_BODY_BYTES = 64 * 1024;
+/** Room for 40 answers with the longest note each. */
+export const MAX_REVIEW_BODY_BYTES = 384 * 1024;
 
 const WINDOW_SECONDS = 10 * 60;
 /** Counted apart, so that telling us that the page was opened can never use up the room for an answer. */

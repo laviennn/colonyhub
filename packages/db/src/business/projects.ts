@@ -247,7 +247,7 @@ export async function lockOpenProject(tx: BusinessTx, id: string): Promise<Locke
  * Null when this person can get work. Whoever has it already keeps it, so that needs no check. The lock
  * makes a deactivation that happens now wait, and the other way around.
  */
-async function refuseMember(tx: BusinessTx, memberId: string): Promise<MutationFailure | null> {
+export async function refuseMember(tx: BusinessTx, memberId: string): Promise<MutationFailure | null> {
   const [member] = isUuid(memberId)
     ? await tx.select({ status: teamMembers.status }).from(teamMembers).where(eq(teamMembers.id, memberId)).for('share')
     : [];
