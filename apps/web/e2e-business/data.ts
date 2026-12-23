@@ -3,6 +3,11 @@ import type {
   AccessRecordInput,
   BusinessProfileInput,
   ClientInput,
+  ExpenseInput,
+  InvoiceDraftInput,
+  InvoiceLineInput,
+  MilestoneInput,
+  ProjectInput,
   ProposalDraft,
   ProposalInput,
   QuickLeadInput,
@@ -12,27 +17,35 @@ import type {
 import { MAIN_ITEM, shiftDate, todayJakarta } from '@colonyhub/content/business';
 import {
   businessProfile,
+  createProject,
   createQuickLead,
   getBusinessProfile,
   getClient,
+  getInvoice,
   getLead,
   getPostgresDb,
   getProposal,
   getRenewal,
+  issueInvoice,
   listClients,
   listLeads,
   listProjectBoard,
   listProposals,
   listRenewals,
+  recordPayment,
   revokeReviewLink,
   saveAccessRecord,
   saveBusinessProfile,
   saveClient,
+  saveExpense,
+  saveInvoiceDraft,
+  saveMilestone,
   saveProposal,
   saveRenewal,
   sendProposal,
   submitReviewDecisions,
   updateLead,
+  voidPayment,
   type Actor,
   type LeadRecord,
   type MutationResult,
@@ -205,6 +218,87 @@ export const data = {
     return async () => void (await sql.unsafe(`DROP FUNCTION IF EXISTS ${trigger}() CASCADE`));
   },
   projectsNamed: async (name: string) => (await listProjectBoard()).items.filter((project) => project.name === name),
+
+  /** Made by hand, for a new client unless `clientId` is given. */
+  addProject: async (overrides: Partial<ProjectInput> = {}) => {
+    const clientId = overrides.clientId ?? (await data.addClient()).id;
+    const input = { name: uniqueName('Proyek'), model: 'seed' as const, units: ['creative' as const], startOn: todayJakarta() };
+    return done(createProject({ ...input, ...overrides, clientId }, actorOf('superadmin'), newOperation()));
+  },
+  addMilestone: (projectId: string, overrides: Partial<MilestoneInput> = {}) =>
+    done(
+      saveMilestone(
+        { projectId, title: uniqueName('Termin'), ...overrides },
+        { canSeeMoney: true },
+        actorOf('superadmin'),
+        newOperation(),
+      ),
+    ),
+
+  invoiceLine: (unitPrice: number, overrides: Partial<InvoiceLineInput> = {}): InvoiceLineInput => ({
+    kind: 'jasa',
+    unit: 'creative',
+    description: 'Pekerjaan',
+    quantity: 1,
+    unitPrice,
+    discount: 0,
+    ...overrides,
+  }),
+  /** A draft, for a new client unless `clientId` is given. */
+  async addInvoice(overrides: Partial<InvoiceDraftInput> = {}) {
+    const clientId = overrides.clientId ?? (await data.addClient()).id;
+    const input = { lines: [data.invoiceLine(1_000_000)], ...overrides, clientId };
+    return done(saveInvoiceDraft(input, actorOf('superadmin'), newOperation()));
+  },
+  /** Needs `fillProfile` first, as an invoice says where to pay. */
+  async addIssued(overrides: Partial<InvoiceDraftInput> = {}, issueOn = todayJakarta(), dueOn = issueOn) {
+    const { id, revision } = await data.addInvoice(overrides);
+    return done(issueInvoice(id, { issueOn, dueOn }, revision, actorOf('superadmin'), newOperation()));
+  },
+  addPayment: (invoiceId: string, receivedOn: string, cashAmount: number, withheldAmount = 0) =>
+    done(
+      recordPayment(
+        { invoiceId, receivedOn, cashAmount, withheldAmount, method: 'transfer' },
+        actorOf('superadmin'),
+        newOperation(),
+      ),
+    ),
+  addExpense: (overrides: Partial<ExpenseInput> = {}) =>
+    done(
+      saveExpense(
+        { spentOn: todayJakarta(), categoryKey: 'tools', amount: 100_000, description: uniqueName('Langganan'), fund: 'bisnis', ...overrides },
+        actorOf('superadmin'),
+        newOperation(),
+      ),
+    ),
+
+  /** The reference data F1 of the data contract, in January and February of `year` instead of 2027. */
+  async addF1(year: number) {
+    const on = (day: string) => `${year}-${day}`;
+    const { invoiceLine: line } = data;
+    const billed = async (source: QuickLeadInput['source'], issueOn: string, dueOn: string, lines: InvoiceLineInput[]) => {
+      const { id: leadId, clientId } = await data.addLead({ source });
+      return data.addIssued({ clientId, leadId, lines }, on(issueOn), on(dueOn));
+    };
+    const first = await billed('referensi', '01-05', '01-19', [line(6_000_000), line(4_000_000, { unit: 'web-development' })]);
+    const second = await billed('instagram', '01-20', '02-03', [
+      line(5_000_000, { unit: 'growth' }),
+      line(3_000_000, { kind: 'titipan', unit: null, description: 'Budget iklan' }),
+    ]);
+    const third = await billed('artikel', '02-01', '02-15', [line(10_000_000, { unit: 'strategy' })]);
+    await data.addPayment(first.id, on('01-10'), 10_000_000);
+    await data.addPayment(second.id, on('02-02'), 4_000_000);
+    await data.addPayment(third.id, on('02-15'), 9_800_000, 200_000);
+    await data.addExpense({ spentOn: on('01-12'), categoryKey: 'freelancer', amount: 2_000_000 });
+    await data.addExpense({ spentOn: on('02-05'), amount: 500_000 });
+    await data.addExpense({ spentOn: on('02-10'), categoryKey: 'iklan', amount: 1_000_000, fund: 'titipan', clientId: second.clientId });
+    // What must not count.
+    await data.addInvoice({ clientId: first.clientId, lines: [line(99_000_000)] });
+    const mistake = await data.addPayment(second.id, on('02-03'), 1_000_000);
+    await done(voidPayment(mistake.id, 'Salah catat', actorOf('superadmin'), newOperation()));
+    return { first, second, third };
+  },
+  invoice: getInvoice,
 
   /** Changes a proposal the way a colleague would while a test has it open. */
   async changeProposal(id: string, change: Partial<ProposalDraft>) {
