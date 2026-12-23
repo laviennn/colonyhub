@@ -69,11 +69,14 @@ export function DecisionForm({
   itemRef,
   copy,
   subject,
+  decisions = DECISIONS,
 }: {
   itemRef: string;
   copy: FormCopy;
   /** What the answer is about, to read once more before it is sent. */
   subject: { term: string; text: string }[];
+  /** The answers this kind of document can get. */
+  decisions?: ReviewDecision[];
 }) {
   const { recorded, record } = useAnswer();
   // Until the script runs, a press on the button could only reload the page.
@@ -230,7 +233,7 @@ export function DecisionForm({
           {isInDoubt ? <p className="rv-notice-line">{copy.inDoubt.note}</p> : null}
           <fieldset>
             <legend>{copy.legend}</legend>
-            {DECISIONS.map((decision) => (
+            {decisions.map((decision) => (
               <label key={decision} className="rv-choice">
                 <input
                   type="radio"

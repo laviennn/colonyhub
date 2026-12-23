@@ -13,7 +13,7 @@ import {
   type ClosingQuestion,
   type Refusal,
 } from '../shared';
-import { createLinkMaker, reviewUrl, type NewLink } from './link-maker';
+import { createLinkMaker, reviewUrl, type LinkTarget, type NewLink } from './link-maker';
 
 const NOT_COPIED: ClosingQuestion = {
   label: 'Tautan belum disalin',
@@ -23,12 +23,19 @@ const NOT_COPIED: ClosingQuestion = {
 };
 
 /** Neutral, and without the link: an address with the link in it would stay in the browser's history. */
-const MESSAGES: Record<ClientLocale, string> = {
-  id: 'Halo, ini proposal dari colonyhub. Silakan dibuka lewat tautan berikut:\n',
-  en: 'Hello, here is your proposal from colonyhub. You can open it with this link:\n',
+const MESSAGES: Record<Subject, Record<ClientLocale, string>> = {
+  proposal: {
+    id: 'Halo, ini proposal dari colonyhub. Silakan dibuka lewat tautan berikut:\n',
+    en: 'Hello, here is your proposal from colonyhub. You can open it with this link:\n',
+  },
+  deliverable: {
+    id: 'Halo, ada hasil kerja dari colonyhub untuk Anda tinjau. Silakan dibuka lewat tautan berikut:\n',
+    en: 'Hello, colonyhub has a result for you to review. You can open it with this link:\n',
+  },
 };
 
-export type LinkTarget = Parameters<typeof createLinkMaker>[1];
+type Subject = 'proposal' | 'deliverable';
+const SUBJECTS: Record<Subject, string> = { proposal: 'Proposal', deliverable: 'Hasil' };
 
 /**
  * Makes a link for the client and shows it, once. The link is only in the state of this dialog: not in
@@ -45,6 +52,8 @@ export function ReviewLinkDialog({
 }: {
   /** Null keeps it closed. */
   target: LinkTarget | null;
+  /** What the client gets to see. */
+  subject?: Subject;
   title: string;
   submitLabel: string;
   /** What will happen, before it does. */
@@ -71,6 +80,7 @@ export function ReviewLinkDialog({
 
 function LinkSteps({
   target,
+  subject = 'proposal',
   submitLabel,
   children,
   webUrl,
@@ -87,7 +97,8 @@ function LinkSteps({
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [isLost, setIsLost] = useState(false);
   const [link, setLink] = useState<NewLink | null>(null);
-  const isSending = 'proposalId' in target;
+  const isSending = !('linkId' in target);
+  const name = SUBJECTS[subject];
   // This dialog is about something that changed since, so asking again would bring the same answer.
   const isOver = refusal !== null && !isUnsettled(refusal) && refreshAfter(refusal) === 'now';
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -112,7 +123,7 @@ function LinkSteps({
   };
 
   if (link) {
-    return <LinkShown url={reviewUrl(webUrl, link.rawToken)} text={MESSAGES[locale]} digits={whatsappDigits} />;
+    return <LinkShown url={reviewUrl(webUrl, link.rawToken)} text={MESSAGES[subject][locale]} digits={whatsappDigits} />;
   }
   return (
     <div className="cc-form">
@@ -121,11 +132,11 @@ function LinkSteps({
           <p>
             <strong>Jawaban server tidak sampai.</strong>{' '}
             {isSending
-              ? 'Proposal ini mungkin sudah terkirim, tetapi tautannya belum sempat ditampilkan.'
+              ? `${name} ini mungkin sudah terkirim, tetapi tautannya belum sempat ditampilkan.`
               : 'Tautan baru mungkin sudah dibuat, dan tautan lama mungkin sudah tidak berlaku.'}{' '}
             {isOver
               ? null
-              : `Pilih Buat tautan baru untuk mendapatkannya.${isSending ? ' Proposal tidak akan terkirim dua kali.' : ''}`}
+              : `Pilih Buat tautan baru untuk mendapatkannya.${isSending ? ` ${name} tidak akan terkirim dua kali.` : ''}`}
           </p>
           {isUnsettled(refusal) ? null : <p>{refusal.message}</p>}
         </div>
