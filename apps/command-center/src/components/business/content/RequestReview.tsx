@@ -41,7 +41,7 @@ export function RequestReview({
       <p>
         {unsent.length > 0
           ? `${unsent.length} konten ${client.name} belum dikirim ke klien.`
-          : 'Tidak ada konten yang perlu dikirim ke klien.'}
+          : 'Tidak ada konten di daftar ini yang perlu dikirim ke klien.'}
       </p>
       {sendable.length > 0 ? (
         <button

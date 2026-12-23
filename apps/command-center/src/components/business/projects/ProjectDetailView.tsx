@@ -40,6 +40,7 @@ export function ProjectDetailView({
   canSeeClient,
   canSeeProposal,
   today,
+  startsWithMilestones,
   profit,
   canBill,
   webUrl,
@@ -53,6 +54,7 @@ export function ProjectDetailView({
   canSeeClient: boolean;
   canSeeProposal: boolean;
   today: string;
+  startsWithMilestones: boolean;
   /** From `getProjectProfit`, or null for people who may not see money. */
   profit: { income: number; expense: number; profit: number } | null;
   /** `finance:view` and `finance:create`. */
@@ -69,7 +71,7 @@ export function ProjectDetailView({
   const access: ProjectAccess = canWrite
     ? granted
     : { create: false, edit: false, publish: false, delete: false, money: granted.money };
-  const [tab, setTab] = useState<Tab>('deliverable');
+  const [tab, setTab] = useState<Tab>(startsWithMilestones ? 'milestone' : 'deliverable');
   const [dialog, setDialog] = useState<'move' | 'edit' | 'notes' | 'close' | 'cancel' | 'reopen' | null>(null);
   const [picking, setPicking] = useState<ReviewPointView | null>(null);
   const [sending, setSending] = useState<Sending | null>(null);

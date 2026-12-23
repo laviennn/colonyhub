@@ -584,7 +584,7 @@ export async function duplicateInvoice(id: string, actor: Actor, operationId: st
         : [];
       const [original] = await tx.select().from(invoices).where(eq(invoices.id, source.id)).for('update');
       if (original!.status !== 'batal') return refusal('invoice_not_void');
-      const { clientId, projectId, leadId, retainerId, retainerPeriod, kind, model, locale, notes } = original!;
+      const { clientId, projectId, leadId, retainerId, retainerPeriod, kind, model, locale, notes, issueOn, dueOn } = original!;
       if (milestone && milestone.invoiceId !== null) return refusal('already_billed');
       if (retainerId && retainerPeriod) {
         const [other] = await tx
@@ -598,7 +598,13 @@ export async function duplicateInvoice(id: string, actor: Actor, operationId: st
       const lines = await tx.select().from(invoiceLines).where(eq(invoiceLines.invoiceId, source.id)).orderBy(asc(invoiceLines.sort));
       const entityId = await insertInvoiceDraft(
         tx,
-        { clientId, projectId, leadId, retainerId, retainerPeriod, kind, model, locale, notes, sourceMilestoneId: milestone?.id },
+        {
+          ...{ clientId, projectId, leadId, retainerId, retainerPeriod, kind, model, locale, notes },
+          sourceMilestoneId: milestone?.id,
+          // Only the days between them count: issuing it asks for the dates.
+          issueOn,
+          dueOn,
+        },
         lines,
         actor,
       );

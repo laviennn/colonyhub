@@ -3,7 +3,7 @@ import { OPEN_PROJECT_STATUSES, type ClientLocale, type IsoDate, type Model } fr
 import { clearCampaigns, hasOpenPlacement, removeContentItems } from './anonymize-social';
 import { contentHash } from './canonical-json';
 import { clearInputHashes, inactiveProspect, invalid, lockClient, NOT_FOUND } from './client-lock';
-import { openAmount } from './finance-shared';
+import { openAmount, passthroughBalances } from './finance-shared';
 import { runMutation, writeAudit, type Actor, type BusinessTx, type MutationResult } from './runtime';
 import { clearPortfolio } from './showcase';
 import { clearTestimonials } from './testimonials';
@@ -37,7 +37,13 @@ const ACTIVE_WORK_CHECKS: readonly ((tx: BusinessTx, clientId: string) => Promis
   hasRunningRetainer,
   hasOpenInvoice,
   hasOpenPlacement,
+  hasPassthroughMoney,
 ];
+
+/** Money of the client that was not spent or paid back. Nothing could be recorded about it afterwards. */
+async function hasPassthroughMoney(tx: BusinessTx, clientId: string): Promise<boolean> {
+  return (await passthroughBalances(tx, { clientId })).some(({ balance }) => balance !== 0);
+}
 
 async function hasOpenProject(tx: BusinessTx, clientId: string): Promise<boolean> {
   const [open] = await tx
@@ -417,7 +423,7 @@ export async function anonymizeClient(
         if (await hasActiveWork(tx, clientId)) {
           return invalid(
             'has_active_work',
-            'Klien ini masih punya proyek, honor KOL, retainer, atau invoice yang belum selesai. Selesaikan dulu, lalu coba lagi.',
+            'Klien ini masih punya proyek, honor KOL, retainer, invoice, atau dana titipan yang belum selesai. Selesaikan dulu, lalu coba lagi.',
           );
         }
       }

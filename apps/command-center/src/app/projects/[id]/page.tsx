@@ -12,9 +12,10 @@ import { getPublicWebUrl } from '@/lib/revalidate-web';
 /** Never the name or the client: titles end up in the history of the browser and in screen shares. */
 export const metadata: Metadata = { title: 'Proyek | colonyhub' };
 
-type Props = { params: Promise<{ id: string }> };
+/** `?bagian=milestone` opens that part, for a link from a reminder. */
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ bagian?: string | string[] }> };
 
-export default businessPage<Props>({ menu: 'projects', action: 'view' }, async ({ params }, { user, can }) => {
+export default businessPage<Props>({ menu: 'projects', action: 'view' }, async ({ params, searchParams }, { user, can }) => {
   const today = todayJakarta();
   const detail = await getProject((await params).id);
   if (!detail) notFound();
@@ -35,6 +36,7 @@ export default businessPage<Props>({ menu: 'projects', action: 'view' }, async (
           canSeeClient={canSeeClient}
           canSeeProposal={can('proposals', 'view')}
           today={today}
+          startsWithMilestones={(await searchParams).bagian === 'milestone'}
           profit={profit}
           canBill={money && can('finance', 'create')}
           webUrl={getPublicWebUrl()}

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { eq } from 'drizzle-orm';
@@ -16,7 +17,10 @@ import {
   listClientAnswers,
   normalizePermissionsForMenus,
   proposals,
+  publicSyncJobs,
   retainers,
+  reviewDecisions,
+  reviewLinks,
   saveDeliverable,
   saveMilestone,
   saveRenewal,
@@ -115,7 +119,7 @@ describe.skipIf(!databaseUrl)('attention items', () => {
     await done(completeMilestone({ projectId: project.id, id: last.id, expectedRevision: last.revision }, state.actor, op()));
     const both = await of('milestone_to_invoice');
     expect(both.map(({ title }) => title).sort()).toEqual(['Siap ditagih: DP', 'Siap ditagih: Pelunasan']);
-    expect(both).toMatchObject(Array(2).fill({ dueOn: TODAY, href: `/projects/${project.id}` }));
+    expect(both).toMatchObject(Array(2).fill({ dueOn: TODAY, href: `/projects/${project.id}?bagian=milestone` }));
     // Someone without projects gets there through Finance.
     expect((await of('milestone_to_invoice', seeing('finance')))[0]!.href).toBe('/finance');
 
@@ -141,6 +145,10 @@ describe.skipIf(!databaseUrl)('attention items', () => {
       [`Invoice ${soon.number}`, 'mendatang'],
     ]);
     expect(await of('invoice_draft')).toMatchObject([{ dueOn: '2027-01-05', href: `/finance/invoices/${waiting.id}` }]);
+    await db()
+      .insert(retainers)
+      .values({ clientId, name: 'Kelola sosial', linesJson: [line(1)], issueDay: 1, status: 'menunggu', createdAt: new Date('2027-01-05T03:00:00Z') });
+    expect((await of('invoice_draft')).map(({ title }) => title)).toContain('Retainer belum diaktifkan: Kelola sosial');
   });
 
   it('renewal: within its longest reminder, contracts within 30 days', async () => {
@@ -201,6 +209,11 @@ describe.skipIf(!databaseUrl)('attention items', () => {
     expect(await titles()).toEqual([]);
     await queue(16);
     expect(await titles()).toEqual(['Penyegaran situs tertunda']);
+    const waiting = { reason: 'portofolio' as const, createdAt: new Date(NOW.getTime() - 16 * 60_000) };
+    await db().insert(publicSyncJobs).values([{ ...waiting, status: 'terkirim' }]);
+    expect(await titles()).toHaveLength(1);
+    await db().insert(publicSyncJobs).values([{ ...waiting, status: 'gagal' }]);
+    expect(await titles()).toEqual(['Penyegaran situs tertunda', 'Perubahan karya atau testimoni belum sampai ke situs']);
   });
 
   it('gives each person only their own menus, and no private text', async () => {
@@ -236,6 +249,26 @@ describe.skipIf(!databaseUrl)('attention items', () => {
     ]);
     expect(await answers(seeing('projects', 'clients'))).toEqual([]);
     expect(await answers(ADMIN, new Date(Date.now() + 8 * 24 * 3_600_000))).toEqual([]);
+  });
+
+  it('links an answer to the record that was answered, and content to its month', async () => {
+    const { id: clientId } = await addClient();
+    const tokenHash = () => crypto.randomBytes(32).toString('hex');
+    const add = async (kind: 'content' | 'portfolio' | 'testimonial', snapshotJson: object) => {
+      const targetId = kind === 'content' ? clientId : op();
+      const [link] = await db()
+        .insert(reviewLinks)
+        .values({ kind, targetId, clientId, locale: 'id', snapshotJson, snapshotHash: tokenHash(), tokenHash: tokenHash(), expiresAt: inTwoWeeks, createdBy: state.actor.userId! })
+        .returning();
+      await db().insert(reviewDecisions).values({ linkId: link!.id, itemRef: 'utama', decision: 'setuju', decidedByName: 'Budi Contoh', decidedAt: new Date() });
+      return targetId;
+    };
+    const inTwoWeeks = new Date(Date.now() + 14 * 24 * 3_600_000);
+    await add('content', { items: [{ plannedOn: null }, { plannedOn: '2027-02-03' }, { plannedOn: '2027-01-30' }] });
+    const work = await add('portfolio', {});
+    const quote = await add('testimonial', {});
+    const hrefs = (await listClientAnswers({ sinceDays: 7, now: new Date(), subject: ADMIN })).map(({ href }) => href).sort();
+    expect(hrefs).toEqual([`/content-calendar?klien=${clientId}&bulan=2027-01`, `/portfolio/${work}`, `/portfolio/testimonials/${quote}`].sort());
   });
 
   it('stays quick with 200 clients and 2,000 deliverables', async () => {
@@ -277,7 +310,7 @@ describe.skipIf(!databaseUrl)('attention items', () => {
     await addProject({ clientId: project.clientId, name: 'Baru', model: 'scale', startOn: '2027-01-01' });
     await addProject({ clientId: project.clientId, name: 'Situs', model: 'seed' });
     const due = (today: string) => reportDue.find({ today, now: NOW, subject: ADMIN });
-    expect(await due('2027-01-05')).toMatchObject([{ title: 'Laporan bulanan Kelola', state: 'hari_ini', href: '/reports' }]);
+    expect(await due('2027-01-05')).toMatchObject([{ title: 'Laporan bulanan Kelola', state: 'hari_ini', href: `/reports?project=${project.id}` }]);
     expect(await due(TODAY)).toMatchObject([{ state: 'terlambat' }]);
     await state.sql`INSERT INTO client_reports (client_id, project_id, period, locale, status, content_json, shared_at)
       VALUES (${project.clientId}, ${project.id}, '2026-12', 'id', 'dibagikan', '{}', now())`;

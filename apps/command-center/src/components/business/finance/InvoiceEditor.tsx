@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { InvoiceRecord } from '@colonyhub/db';
 import type { PickedClient } from '../proposals/ClientPicker';
 import type { AsJson } from '../proposals/types';
@@ -198,6 +198,11 @@ export function InvoiceEditor({
     },
   });
   const isDirty = JSON.stringify(form.values) !== JSON.stringify(form.stored);
+  // Someone else changed the draft: show that, unless something is typed here. Saving that finds the difference.
+  useEffect(() => {
+    if (!isDirty && !form.busy && invoice.revision > form.revision!) form.accept(valuesOf(invoice), invoice.revision, form.values);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the page brings another revision
+  }, [invoice.revision]);
   const submit = async () => {
     await form.submit();
     isIssuing.current = false;

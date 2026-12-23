@@ -123,7 +123,7 @@ export function ReportEditor({
   const issues = { ...refused, ...form.issues };
   const name = `${formatPeriod(report.period)}, ${projectName}`;
   const added = suggestions.filter(
-    ({ label, source }) => !fromRows<ReportMetric & Record<string, string>>(values.metrics).some((row) => row.label === label && row.source === source),
+    ({ label, value, source }) => !fromRows<ReportMetric & Record<string, string>>(values.metrics).some((row) => row.label === label && row.value === value && row.source === source),
   );
 
   return (

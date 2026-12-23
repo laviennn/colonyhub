@@ -49,7 +49,7 @@ describe.skipIf(!databaseUrl)('portfolio', () => {
     expect(await publish(work.id)).toEqual(refused('permission_missing'));
     const rawToken = await ask(work.id);
     expect((await workNow(work.id)).status).toBe('review');
-    expect(await publish(work.id)).toEqual(refused('permission_missing'));
+    expect(await publish(work.id)).toEqual(refused('permission_waiting'));
     const wrong = { itemRef: 'utama', decision: 'setuju' as const, note: null, payload: null };
     expect(await submitReviewDecisions({ rawToken, name: 'Budi Contoh', decisions: [wrong] })).toMatchObject({ reason: 'invalid' });
     await permit(rawToken);
@@ -83,6 +83,23 @@ describe.skipIf(!databaseUrl)('portfolio', () => {
     expect(await publish(work.id)).toEqual(refused('permission_missing'));
   });
 
+  it('is not published with a note against what the client answers, or while the client can still answer', async () => {
+    const { work, complete } = await addReady();
+    const noted = { ...complete, permissionNote: 'OK lewat WhatsApp, 8 Januari 2027' };
+    await done(save(await workNow(work.id), noted));
+    const rawToken = await ask(work.id);
+    expect(await publish(work.id)).toEqual(refused('permission_waiting'));
+    const decline = { itemRef: 'utama', decision: 'tolak' as const, note: 'Belum', payload: null };
+    await submitReviewDecisions({ rawToken, name: 'Budi Contoh', decisions: [decline] });
+    expect(await publish(work.id)).toEqual(refused('permission_missing'));
+    expect(await listPublishedWork('id')).toEqual([]);
+  });
+
+  it('forgets the name of a client that wants to stay unnamed, so a later version cannot show it', async () => {
+    const { work } = await addPublished({ showClientName: false });
+    expect(work).toMatchObject({ clientName: null, bodyJson: { draft: { clientName: null } } });
+  });
+
   it('keeps the permitted version on the site until a new one is permitted', async () => {
     const { work, complete, rawToken } = await addPublished();
     const image = await addImage();
@@ -114,7 +131,7 @@ describe.skipIf(!databaseUrl)('portfolio', () => {
     for (const secret of ['Contoh Satu', work.clientProjectId!, 'permission', 'fileId', 'amount', work.permissionLinkId!]) {
       expect(all).not.toContain(secret);
     }
-    const named = { ...complete, body: { en: text('A site for PT Contoh Satu'), id: complete.body.id } };
+    const named = { ...complete, body: { en: text('A site for Contoh Satu'), id: complete.body.id } };
     await done(save(await workNow(work.id), named));
     await permit(await ask(work.id), false);
     expect(await publish(work.id)).toEqual(refused('client_name_shown'));

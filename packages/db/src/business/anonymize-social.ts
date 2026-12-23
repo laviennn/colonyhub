@@ -33,10 +33,11 @@ export async function clearCampaigns(tx: BusinessTx, clientId: string): Promise<
     .set({ name: 'Kampanye terhapus', brief: '', revision: sql`${kolCampaigns.revision} + 1`, updatedAt: new Date() })
     .where(eq(kolCampaigns.clientId, clientId))
     .returning({ id: kolCampaigns.id });
-  // For the hash of what someone typed.
+  // A post names the brand.
   const placements = await tx
-    .select({ id: kolPlacements.id })
-    .from(kolPlacements)
-    .where(inArray(kolPlacements.campaignId, campaignsOf(tx, clientId)));
+    .update(kolPlacements)
+    .set({ postUrl: null, revision: sql`${kolPlacements.revision} + 1`, updatedAt: new Date() })
+    .where(inArray(kolPlacements.campaignId, campaignsOf(tx, clientId)))
+    .returning({ id: kolPlacements.id });
   return [...cleared, ...placements].map(({ id }) => id);
 }

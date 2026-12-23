@@ -16,8 +16,8 @@ export const reportDue: AttentionRule = {
     const thisMonth = periodOf(context.today);
     const period = shiftPeriod(thisMonth, -1);
     const { start, end } = periodRange(period);
-    const rows = await getBusinessDb().execute<{ name: string; reportId: string | null; clientName: string }>(sql`
-      select p.name, r.id as "reportId", c.name as "clientName"
+    const rows = await getBusinessDb().execute<{ name: string; projectId: string; reportId: string | null; clientName: string }>(sql`
+      select p.name, p.id as "projectId", r.id as "reportId", c.name as "clientName"
       from client_projects p
       join clients c on c.id = p.client_id and c.anonymized_at is null
       left join client_reports r on r.project_id = p.id and r.period = ${period}
@@ -27,14 +27,14 @@ export const reportDue: AttentionRule = {
         and r.status is distinct from 'dibagikan'
       order by lower(p.name), p.id
       limit ${LIST_LIMIT}`);
-    return rows.map(({ name, reportId, clientName }) =>
+    return rows.map(({ name, projectId, reportId, clientName }) =>
       attentionItem(context, {
         clientName,
         dueOn: clampDay(thisMonth, DUE_DAY),
         kind: 'report_due',
         menu: 'reports',
         title: `Laporan bulanan ${name}`,
-        href: reportId ? `/reports/${reportId}` : '/reports',
+        href: reportId ? `/reports/${reportId}` : `/reports?project=${projectId}`,
       }),
     );
   },

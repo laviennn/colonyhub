@@ -133,12 +133,13 @@ export async function listProjectBoard(
     unit?: UnitSlug;
     leadMemberId?: string;
     status?: ProjectStatus | readonly ProjectStatus[];
+    clientId?: string;
     /** Looked for in the names of the project and its client only: readers may not have `clients:view`. */
     q?: string;
   } = {},
 ): Promise<LimitedList<ProjectCard>> {
-  const { unit, leadMemberId, status = OPEN_PROJECT_STATUSES, q } = filter;
-  if (!isUsableFilter({ ids: [leadMemberId] })) return limitedList<ProjectCard>([]);
+  const { unit, leadMemberId, clientId, status = OPEN_PROJECT_STATUSES, q } = filter;
+  if (!isUsableFilter({ ids: [leadMemberId, clientId] })) return limitedList<ProjectCard>([]);
   const statuses = typeof status === 'string' ? [status] : [...status];
   const areOver = statuses.every((each) => each === 'selesai' || each === 'batal');
   const deliverablesOf = sql`from ${projectDeliverables} where ${projectDeliverables.projectId} = ${clientProjects.id}`;
@@ -173,6 +174,7 @@ export async function listProjectBoard(
         inArray(clientProjects.status, statuses),
         unit ? arrayContains(clientProjects.units, [unit]) : undefined,
         leadMemberId ? eq(clientProjects.leadMemberId, leadMemberId) : undefined,
+        clientId ? eq(clientProjects.clientId, clientId) : undefined,
         matchesText(q, clientProjects.name, clients.name),
       ),
     )

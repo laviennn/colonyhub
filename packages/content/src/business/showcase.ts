@@ -325,6 +325,7 @@ export const SHOWCASE_MESSAGES = {
   image_missing: 'Ada gambar yang belum diunggah.',
   image_unavailable: 'Gambar ini tidak bisa dipakai. Unggah ulang gambarnya.',
   permission_missing: 'Belum bisa diterbitkan: belum ada persetujuan klien atau catatan izin untuk isi ini.',
+  permission_waiting: 'Klien masih bisa menjawab tautan izinnya. Tunggu jawabannya, atau cabut tautannya dulu.',
   permission_given: 'Klien sudah mengizinkan isi ini.',
   portfolio_not_waiting: 'Isi portofolio ini sudah berubah atau sudah dijawab. Minta izin lagi untuk membuat tautan.',
   client_name_shown: 'Klien tidak ingin namanya tampil, tetapi nama itu masih ada di alamat atau teks. Hapus dulu, lalu minta izin lagi.',

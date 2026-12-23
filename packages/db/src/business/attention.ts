@@ -29,6 +29,7 @@ import {
   projectDeliverables,
   projectMilestones,
   proposals,
+  publicSyncJobs,
   renewals,
   retainers,
   reviewDecisions,
@@ -171,7 +172,7 @@ const milestoneToInvoice: AttentionRule = {
         kind: 'milestone_to_invoice',
         menu: 'finance',
         title: `Siap ditagih: ${name}`,
-        href: canOpenProject ? `/projects/${projectId}` : '/finance',
+        href: canOpenProject ? `/projects/${projectId}?bagian=milestone` : '/finance',
       }),
     );
   },
@@ -180,23 +181,45 @@ const milestoneToInvoice: AttentionRule = {
 const invoiceDraft: AttentionRule = {
   menu: 'finance',
   async find(context) {
-    const rows = await getBusinessDb()
-      .select({ id: invoices.id, createdAt: invoices.createdAt, clientName: clients.name })
-      .from(invoices)
-      .innerJoin(clients, eq(clients.id, invoices.clientId))
-      .where(and(isKnown, eq(invoices.status, 'draft')))
-      .orderBy(asc(invoices.createdAt), asc(invoices.id))
-      .limit(LIST_LIMIT);
-    return rows.map(({ id, createdAt, clientName }) =>
-      attentionItem(context, {
-        clientName,
-        dueOn: todayJakarta(createdAt),
-        kind: 'invoice_draft',
-        menu: 'finance',
-        title: 'Draft invoice belum diterbitkan',
-        href: `/finance/invoices/${id}`,
-      }),
-    );
+    const db = getBusinessDb();
+    const [drafts, waiting] = await Promise.all([
+      db
+        .select({ id: invoices.id, createdAt: invoices.createdAt, clientName: clients.name })
+        .from(invoices)
+        .innerJoin(clients, eq(clients.id, invoices.clientId))
+        .where(and(isKnown, eq(invoices.status, 'draft')))
+        .orderBy(asc(invoices.createdAt), asc(invoices.id))
+        .limit(LIST_LIMIT),
+      // Until someone activates it, a retainer bills nothing.
+      db
+        .select({ name: retainers.name, createdAt: retainers.createdAt, clientName: clients.name })
+        .from(retainers)
+        .innerJoin(clients, eq(clients.id, retainers.clientId))
+        .where(and(isKnown, eq(retainers.status, 'menunggu')))
+        .orderBy(asc(retainers.createdAt), asc(retainers.id))
+        .limit(LIST_LIMIT),
+    ]);
+    const shared = { kind: 'invoice_draft', menu: 'finance' } as const;
+    return [
+      ...drafts.map(({ id, createdAt, clientName }) =>
+        attentionItem(context, {
+          ...shared,
+          clientName,
+          dueOn: todayJakarta(createdAt),
+          title: 'Draft invoice belum diterbitkan',
+          href: `/finance/invoices/${id}`,
+        }),
+      ),
+      ...waiting.map(({ name, createdAt, clientName }) =>
+        attentionItem(context, {
+          ...shared,
+          clientName,
+          dueOn: todayJakarta(createdAt),
+          title: `Retainer belum diaktifkan: ${name}`,
+          href: '/finance?daftar=retainer',
+        }),
+      ),
+    ];
   },
 };
 
@@ -288,7 +311,7 @@ const workerLate: AttentionRule = {
   async find({ today, now }) {
     const db = getBusinessDb();
     const before = new Date(now.getTime() - QUEUE_LIMIT_MS);
-    const [isLate, articles, refreshes] = await Promise.all([
+    const [isLate, articles, refreshes, workRefreshes] = await Promise.all([
       isDailyWorkerLate(now),
       db
         .select({ id: articleScheduleJobs.id })
@@ -300,11 +323,17 @@ const workerLate: AttentionRule = {
         .from(articleRevalidationQueue)
         .where(and(inArray(articleRevalidationQueue.status, ['pending', 'failed']), lt(articleRevalidationQueue.createdAt, before)))
         .limit(1),
+      db
+        .select({ id: publicSyncJobs.id })
+        .from(publicSyncJobs)
+        .where(and(ne(publicSyncJobs.status, 'terkirim'), lt(publicSyncJobs.createdAt, before)))
+        .limit(1),
     ]);
     const titles = [
       isLate ? 'Penjadwal harian tidak sukses selama 26 jam' : null,
       articles.length > 0 ? 'Artikel terjadwal belum terbit' : null,
       refreshes.length > 0 ? 'Penyegaran situs tertunda' : null,
+      workRefreshes.length > 0 ? 'Perubahan karya atau testimoni belum sampai ke situs' : null,
     ].filter((title) => title !== null);
     return titles.map((title) => ({
       kind: 'worker_late' as const,
@@ -385,6 +414,10 @@ export async function listClientAnswers({
       targetId: reviewLinks.targetId,
       projectId: projectDeliverables.projectId,
       clientName: clients.name,
+      // The month of the content that was sent, because the calendar shows one month.
+      period: sql<string | null>`case when ${reviewLinks.kind} = 'content' then (
+        select left(min(item ->> 'plannedOn'), 7) from jsonb_path_query(${reviewLinks.snapshotJson}, '$.items[*]') as item
+      ) end`,
       decision: reviewDecisions.decision,
       decidedAt,
       count: sql<number>`count(*)::int`,
@@ -406,27 +439,28 @@ export async function listClientAnswers({
     .groupBy(reviewLinks.id, projectDeliverables.projectId, clients.name, reviewDecisions.decision)
     .orderBy(sql`${decidedAt} desc`, asc(reviewLinks.id))
     .limit(ANSWERS_LIMIT);
-  return rows.map(({ kind, targetId, projectId, clientName, decision, decidedAt: at, count }) => ({
+  return rows.map(({ kind, targetId, projectId, period, clientName, decision, decidedAt: at, count }) => ({
     kind,
     decision,
     count,
     clientName: withoutPrivateText(clientName),
     decidedAt: at!.toISOString(),
-    href: answerHref(kind, targetId, projectId),
+    href: answerHref(kind, targetId, projectId, period),
   }));
 }
 
-function answerHref(kind: ReviewKind, targetId: string, projectId: string | null): string {
+function answerHref(kind: ReviewKind, targetId: string, projectId: string | null, period: string | null): string {
   switch (kind) {
     case 'proposal':
       return `/proposals/${targetId}`;
     case 'deliverable':
       return projectId ? `/projects/${projectId}` : '/projects';
     case 'content':
-      return `/content-calendar?klien=${targetId}`;
+      return `/content-calendar?klien=${targetId}${period ? `&bulan=${period}` : ''}`;
     case 'portfolio':
+      return `/portfolio/${targetId}`;
     case 'testimonial':
-      return '/portfolio';
+      return `/portfolio/testimonials/${targetId}`;
     case 'report':
       return `/reports/${targetId}`;
   }

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { formatWhatsappDisplay, isClosedLeadStage } from '@colonyhub/content/business';
 import type { Person } from '@colonyhub/db';
 import { EmptyState, Fact, formatDate, LOCALE_LABELS, SidePanel, SOURCE_LABELS, useNotice } from '../shared';
@@ -34,6 +34,7 @@ export function ClientDetailView({
   contracts,
   proposals,
   invoices,
+  work,
   access: granted,
 }: {
   detail: ClientView;
@@ -45,6 +46,8 @@ export function ClientDetailView({
   proposals: ProposalItem[] | null;
   /** Null for someone who may not see Finance. */
   invoices: InvoiceItem[] | null;
+  /** Its projects, content and reports. */
+  work: ReactNode;
   access: ClientAccess;
 }) {
   // Nothing can be written to an anonymized client, whoever asks.
@@ -192,6 +195,8 @@ export function ClientDetailView({
       {proposals ? (
         <ProposalSection clientId={client.id} items={proposals} canCreate={access.createProposal} />
       ) : null}
+
+      {work}
 
       {invoices ? (
         <InvoiceSection clientId={client.id} items={invoices} today={today} canCreate={access.createInvoice} />

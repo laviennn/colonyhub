@@ -20,7 +20,7 @@ import {
 } from '@colonyhub/content/business';
 import { isUuid } from '../repository';
 import { projects } from '../schema';
-import { changedFields, conflict, invalid, NOT_FOUND, recordClientActivity } from './client-lock';
+import { changedFields, clearInputHashes, conflict, invalid, NOT_FOUND, recordClientActivity } from './client-lock';
 import { isUsableFilter, LIST_LIMIT, limitedList, matchesText, type LimitedList } from './lists';
 import { lockProject } from './projects';
 import { creatorResults, publishedContent, type MetricSource } from './report-metrics';
@@ -99,10 +99,10 @@ export type ReportListItem = Pick<ReportRecord, 'id' | 'period' | 'status' | 'sh
 
 /** The latest month first. `q` looks in the names of the project and the client. */
 export async function listReports(
-  filter: { q?: string; status?: ReportStatus; period?: Period; projectId?: string } = {},
+  filter: { q?: string; status?: ReportStatus; period?: Period; projectId?: string; clientId?: string } = {},
 ): Promise<LimitedList<ReportListItem>> {
-  const { q, status, period, projectId } = filter;
-  if (!isUsableFilter({ ids: [projectId] })) return limitedList<ReportListItem>([]);
+  const { q, status, period, projectId, clientId } = filter;
+  if (!isUsableFilter({ ids: [projectId, clientId] })) return limitedList<ReportListItem>([]);
   return limitedList(
     await getBusinessDb()
       .select({
@@ -122,6 +122,7 @@ export async function listReports(
           status ? eq(clientReports.status, status) : undefined,
           period ? eq(clientReports.period, period) : undefined,
           projectId ? eq(clientReports.projectId, projectId) : undefined,
+          clientId ? eq(clientReports.clientId, clientId) : undefined,
           matchesText(q, clientProjects.name, clients.name),
         ),
       )
@@ -347,6 +348,7 @@ export async function deleteReport(
       if (report.revision !== expectedRevision) return conflict(report.revision);
       if (report.status !== 'draft') return showcaseRefusal('report_not_draft');
       await tx.delete(clientReports).where(eq(clientReports.id, report.id));
+      await clearInputHashes(tx, [report.id]);
       await writeAudit(tx, { actor, action: 'report.delete', entityType: 'report', entityId: report.id });
       return { entityId: report.id };
     },

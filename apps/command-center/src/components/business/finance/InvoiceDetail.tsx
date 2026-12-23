@@ -26,6 +26,12 @@ import type { FinanceAccess, InvoiceView, PaymentView } from './types';
 import { WriteOffDialog } from './WriteOffDialog';
 
 const DUE_IN_DAYS = 14;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The days a client gets to pay: those of the draft, for example of its retainer, or two weeks. */
+const termOf = ({ issueOn, dueOn }: InvoiceView['invoice']) =>
+  issueOn && dueOn ? Math.round((Date.parse(dueOn) - Date.parse(issueOn)) / DAY_MS) : DUE_IN_DAYS;
+
 type Dialog =
   | { kind: 'issue'; revision: number }
   | { kind: 'pay' | 'void' | 'write-off' | 'undo-write-off' }
@@ -285,11 +291,12 @@ export function InvoiceDetail({
         title="Terbitkan invoice"
         submitLabel="Terbitkan"
         fields={{ issueOn: { label: 'Tanggal terbit', type: 'date' }, dueOn: { label: 'Jatuh tempo', type: 'date' } }}
-        values={{ issueOn: today, dueOn: shiftDate(today, { days: DUE_IN_DAYS }) }}
+        values={{ issueOn: today, dueOn: shiftDate(today, { days: termOf(invoice) }) }}
         mutation={(patch) => ({
           method: 'POST',
           url: `${url}/issue`,
-          body: { expectedRevision: Math.max(revision, dialog?.kind === 'issue' ? dialog.revision : 0), patch },
+          // Of the content that was on the screen. A newer one has to be read first.
+          body: { expectedRevision: dialog?.kind === 'issue' ? dialog.revision : revision, patch },
         })}
         onClose={close}
         onDone={finish('Invoice terbit.')}

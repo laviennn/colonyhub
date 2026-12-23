@@ -12,6 +12,7 @@ import {
   payments,
   projectMilestones,
   retainers,
+  saveExpense,
   saveMilestone,
   saveRetainer,
   setRetainerStatus,
@@ -54,6 +55,15 @@ describe.skipIf(!databaseUrl)('clients with invoices', () => {
     await done(setRetainerStatus(retainer.id, 'aktif', retainer.revision, state.actor, op()));
     expect(await anonymize(client.id)).toEqual(refused('has_active_work'));
     await done(setRetainerStatus(retainer.id, 'selesai', 2, state.actor, op()));
+    await done(anonymize(client.id));
+  });
+
+  it('refuses to anonymize while money of the client is left', async () => {
+    const client = await addClient();
+    const ads = line(3_000, { kind: 'titipan', unit: null });
+    await done(pay((await done(issue(await draft(client.id, [ads]), TODAY, TODAY))).id, TODAY, 3_000));
+    expect(await anonymize(client.id)).toEqual(refused('has_active_work'));
+    await done(saveExpense({ spentOn: TODAY, categoryKey: 'iklan', description: 'Iklan', amount: 3_000, fund: 'titipan', clientId: client.id }, state.actor, op()));
     await done(anonymize(client.id));
   });
 

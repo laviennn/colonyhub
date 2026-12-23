@@ -1,9 +1,19 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { todayJakarta } from '@colonyhub/content/business';
-import { getClient, isUuid, listInvoices, listPeople, listProposals, listRetainerContracts } from '@colonyhub/db';
+import { PROJECT_STATUSES, todayJakarta } from '@colonyhub/content/business';
+import {
+  getClient,
+  isUuid,
+  listInvoices,
+  listPeople,
+  listProjectBoard,
+  listProposals,
+  listReports,
+  listRetainerContracts,
+} from '@colonyhub/db';
 import { AppShell } from '@/components/AppShell';
 import { ClientDetailView } from '@/components/business/clients/ClientDetailView';
+import { ClientWork } from '@/components/business/clients/ClientWork';
 import { BusinessScreen } from '@/components/business/shared';
 import { businessPage } from '@/lib/business-page';
 
@@ -16,12 +26,14 @@ export default businessPage<Props>({ menu: 'clients', action: 'view' }, async ({
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const today = todayJakarta();
-  const [detail, people, contracts, proposals, invoices] = await Promise.all([
+  const [detail, people, contracts, proposals, invoices, projects, reports] = await Promise.all([
     getClient(id),
     listPeople(),
     listRetainerContracts({ clientId: id }),
     can('proposals', 'view') ? listProposals({ clientId: id }) : null,
     can('finance', 'view') ? listInvoices({ clientId: id }, { today }) : null,
+    can('projects', 'view') ? listProjectBoard({ clientId: id, status: PROJECT_STATUSES }) : null,
+    can('reports', 'view') ? listReports({ clientId: id }) : null,
   ]);
   if (!detail) notFound();
   return (
@@ -36,6 +48,14 @@ export default businessPage<Props>({ menu: 'clients', action: 'view' }, async ({
           contracts={contracts}
           proposals={proposals?.items ?? null}
           invoices={invoices?.items ?? null}
+          work={
+            <ClientWork
+              clientId={id}
+              projects={projects?.items ?? null}
+              canSeeContent={can('content-calendar', 'view')}
+              reports={reports?.items ?? null}
+            />
+          }
           access={{
             create: can('clients', 'create'),
             edit: can('clients', 'edit'),

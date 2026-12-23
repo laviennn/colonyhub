@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { and, desc, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import {
   endOfDayJakarta,
   MAIN_ITEM,
@@ -35,7 +35,7 @@ import { enqueuePublicSync } from './public-sync';
 import { showcaseLinks, showcaseRefusal, withToken, type ShowcaseLink } from './reports';
 import { createReviewLink, replaceReviewLinks, type ReviewKindRules } from './review-links';
 import { getBusinessDb, runMutation, writeAudit, type Actor, type BusinessTx, type MutationFailure, type MutationResult } from './runtime';
-import { clientProjects, clients, reviewDecisions } from './schema';
+import { clientProjects, clients, reviewDecisions, reviewLinks } from './schema';
 
 /*
  * The portfolio of the public site: rows of `projects`. `body_json.draft` is what colonyhub works on, and
@@ -480,6 +480,28 @@ export async function requestPortfolioPermission(
   );
 }
 
+/** Whether the client can still answer. Then nothing is published without that answer. */
+async function isWaitingForClient(tx: BusinessTx, workId: string): Promise<boolean> {
+  const [waiting] = await tx
+    .select({ id: reviewLinks.id })
+    .from(reviewLinks)
+    .leftJoin(reviewDecisions, eq(reviewDecisions.linkId, reviewLinks.id))
+    .where(
+      and(
+        eq(reviewLinks.kind, 'portfolio'),
+        eq(reviewLinks.targetId, workId),
+        isNull(reviewLinks.revokedAt),
+        gte(reviewLinks.expiresAt, new Date()),
+        isNull(reviewDecisions.linkId),
+      ),
+    )
+    .limit(1);
+  return waiting !== undefined;
+}
+
+/** "PT Contoh Satu Tbk" is just as known as "Contoh Satu". */
+const withoutLegalForm = (name: string) => name.replace(/^(pt|cv|ud|pd|fa)\.?\s+/i, '').replace(/[\s,]+(\(persero\)|persero|tbk)\.?$/i, '');
+
 /** The parts in which a reader could see who the client is. */
 function namesClient(work: PortfolioSnapshot, names: string[]): boolean {
   const texts = [
@@ -490,7 +512,7 @@ function namesClient(work: PortfolioSnapshot, names: string[]): boolean {
     ...imagesOf(work).flatMap(({ alt }) => [alt.en, alt.id]),
   ].map((text) => text.toLowerCase());
   return names
-    .map((name) => name.trim().toLowerCase())
+    .map((name) => withoutLegalForm(name.trim()).toLowerCase())
     .filter((name) => name.length >= 3)
     .some((name) => work.slug.includes(slugOf(name)) || texts.some((text) => text.includes(name)));
 }
@@ -515,10 +537,13 @@ export async function publishPortfolio(
       const problems = portfolioProblems(body.draft);
       if (problems) return showcaseRefusal(problems.code, problems.issues);
       const permission = await permissionOf(tx, work);
-      if (!permission && !work.permissionNote) return showcaseRefusal('permission_missing');
+      if (!permission) {
+        if (await isWaitingForClient(tx, work.id)) return showcaseRefusal('permission_waiting');
+        if (!work.permissionNote) return showcaseRefusal('permission_missing');
+      }
       const draft = portfolioSnapshotSchema.parse(body.draft);
       const published = permission?.showClientName === false ? { ...draft, clientName: null } : draft;
-      if (permission?.showClientName === false && namesClient(published, [client!.name, draft.clientName ?? ''])) {
+      if (permission?.showClientName === false && namesClient(published, [client!.name, client!.billingName ?? '', draft.clientName ?? ''])) {
         return showcaseRefusal('client_name_shown');
       }
       if (canonicalJson(published) === canonicalJson(body.published)) return showcaseRefusal('already_published');
@@ -631,12 +656,19 @@ export const portfolioReview: ReviewKindRules = {
     const isWaiting = work.permissionLinkId === null;
     return {
       isOpen: () => isWaiting,
-      apply: async ({ decision }, decidedAt) => {
+      apply: async ({ decision, payload }, decidedAt) => {
         const isPermitted = decision === 'setuju';
+        // The name leaves the draft as well, or a later version could bring it back with only a note.
+        const isUnnamed = portfolioAnswerSchema.safeParse(payload).data?.showClientName === false;
         await tx
           .update(projects)
           .set({
             permissionLinkId: isPermitted ? link.id : null,
+            // An older note does not outweigh what the client says now.
+            ...(isPermitted ? {} : { permissionNote: null }),
+            ...(isUnnamed
+              ? { clientName: null, bodyJson: { ...body, draft: { ...body.draft, clientName: null } } satisfies WorkBody }
+              : {}),
             status: body.published ? 'published' : isPermitted ? 'review' : 'draft',
             revision: work.revision + 1,
             updatedAt: decidedAt,
