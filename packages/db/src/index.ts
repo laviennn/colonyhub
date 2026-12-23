@@ -5,6 +5,7 @@ export * from './auth';
 export * from './repository';
 export * from './accounts';
 export { authenticateUser, signIn } from './sign-in';
+export * from './request-guard';
 export * from './business/flag';
 export * from './business/runtime';
 export * from './business/files';

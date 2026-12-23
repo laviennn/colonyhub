@@ -3,11 +3,12 @@ import {
   consumeRateLimit,
   describeDevice,
   generateSessionToken,
+  getClientIp,
   hashToken,
   signIn,
 } from '@colonyhub/db';
 import { readJsonBody } from '@/lib/request-guard';
-import { getClientIp, setSessionCookie } from '@/lib/session';
+import { setSessionCookie } from '@/lib/session';
 
 const MAX_BODY_BYTES = 8 * 1024;
 

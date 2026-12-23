@@ -72,12 +72,3 @@ export async function clearSessionCookie(): Promise<void> {
   await deleteSession(await getSessionToken());
   (await cookies()).delete(SESSION_COOKIE_NAME);
 }
-
-export function getClientIp(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for');
-  if (forwarded) {
-    const first = forwarded.split(',')[0]?.trim();
-    if (first) return first;
-  }
-  return request.headers.get('x-real-ip')?.trim() || '127.0.0.1';
-}

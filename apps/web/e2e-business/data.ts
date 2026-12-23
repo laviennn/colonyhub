@@ -23,6 +23,7 @@ import {
   listLeads,
   listProposals,
   listRenewals,
+  revokeReviewLink,
   saveAccessRecord,
   saveBusinessProfile,
   saveClient,
@@ -169,6 +170,27 @@ export const data = {
     const decisions = [{ itemRef: MAIN_ITEM, decision, note, payload: null }];
     const answer = await submitReviewDecisions({ rawToken, name, decisions });
     if (!answer.ok) throw new Error(`Refused: ${JSON.stringify(answer)}`);
+  },
+
+  /** Lets the last day of a link pass. */
+  expireLink: async (linkId: string) =>
+    void (await getPostgresDb().$client`UPDATE review_links SET expires_at = now() - interval '1 second' WHERE id = ${linkId}`),
+  async revokeLink(linkId: string) {
+    const result = await revokeReviewLink(linkId, 'manual', actorOf('superadmin'));
+    if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
+  },
+
+  /** The tables in which this text is anywhere, also inside JSON. */
+  async tablesWith(text: string): Promise<string[]> {
+    const sql = getPostgresDb().$client;
+    const tables = await sql<{ name: string }[]>`
+      SELECT table_name AS name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`;
+    const found: string[] = [];
+    for (const { name } of tables) {
+      const rows = await sql`SELECT 1 FROM ${sql(name)} AS row WHERE strpos(row::text, ${text}) > 0 LIMIT 1`;
+      if (rows.length > 0) found.push(name);
+    }
+    return found;
   },
 
   /** Changes a proposal the way a colleague would while a test has it open. */

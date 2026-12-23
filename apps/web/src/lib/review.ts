@@ -1,0 +1,55 @@
+import { cache } from 'react';
+import { clientMoment, type ClientLocale, type ProposalSnapshot, type ReviewDecision } from '@colonyhub/content/business';
+import { errorName, getReviewByToken, isBusinessSuiteEnabled, type ReviewDecisionRecord } from '@colonyhub/db';
+
+/** An answer as the page shows it, with nothing that is only for colonyhub. */
+export type RecordedAnswer = {
+  itemRef: string;
+  decision: ReviewDecision;
+  note: string | null;
+  name: string;
+  /** In words, in Jakarta time. */
+  when: string;
+};
+
+export const recordedAnswer = (
+  { itemRef, decision, note, decidedByName, decidedAt }: ReviewDecisionRecord,
+  locale: ClientLocale,
+): RecordedAnswer => ({ itemRef, decision, note, name: decidedByName, when: clientMoment(decidedAt, locale) });
+
+export type OpenReview = {
+  status: 'open';
+  locale: ClientLocale;
+  /** No person has seen the page yet, as far as we know. */
+  isFirstVisit: boolean;
+  answers: RecordedAnswer[];
+  /** A new kind of link adds its own here. */
+  document: { kind: 'proposal'; snapshot: ProposalSnapshot };
+};
+
+/**
+ * What the page shows for a link, read once per request. `unknown` and `closed` look the same to a
+ * visitor. Reading changes nothing: messengers open links for a preview.
+ */
+export const readReview = cache(
+  async (token: string): Promise<OpenReview | { status: 'unknown' | 'closed' | 'failed' }> => {
+    if (!isBusinessSuiteEnabled()) return { status: 'unknown' };
+    try {
+      const found = await getReviewByToken(token);
+      if (!found) return { status: 'unknown' };
+      if (found.link.kind !== 'proposal' || !found.link.snapshot) return { status: 'closed' };
+      const { locale, firstOpenedAt, kind, snapshot } = found.link;
+      return {
+        status: 'open',
+        locale,
+        isFirstVisit: firstOpenedAt === null,
+        answers: found.decisions.map((decision) => recordedAnswer(decision, locale)),
+        document: { kind, snapshot },
+      };
+    } catch (error) {
+      // Neither the address nor the message, which can quote what it failed on.
+      console.error(`[review] ${JSON.stringify({ event: 'read_failed', name: errorName(error) })}`);
+      return { status: 'failed' };
+    }
+  },
+);

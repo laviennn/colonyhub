@@ -1,5 +1,30 @@
 import type { NextConfig } from 'next';
 
+/**
+ * The pages that clients open with a link, and their API. The address holds the key to a document, so it
+ * goes to nobody else, and the policy lets nothing load or send outside this site. Scripts and styles that
+ * Next puts in the page itself are inline; React needs eval for its messages in development only.
+ */
+const REVIEW_HEADERS = [
+  { key: 'Referrer-Policy', value: 'no-referrer' },
+  { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
+  { key: 'Cache-Control', value: 'private, no-store' },
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  {
+    key: 'Content-Security-Policy',
+    value: [
+      "default-src 'self'",
+      `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''}`,
+      "style-src 'self' 'unsafe-inline'",
+      "object-src 'none'",
+      "base-uri 'none'",
+      "form-action 'none'",
+      "frame-ancestors 'none'",
+    ].join('; '),
+  },
+];
+
 const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || '.next',
   transpilePackages: ['@colonyhub/ui', '@colonyhub/content', '@colonyhub/db'],
@@ -8,6 +33,9 @@ const nextConfig: NextConfig = {
   experimental: {
     // Multiple root layouts ((en), (id)): unmatched URLs need a document-level 404.
     globalNotFound: true,
+  },
+  async headers() {
+    return ['/review/:path*', '/api/review/:path*'].map((source) => ({ source, headers: REVIEW_HEADERS }));
   },
   async redirects() {
     return [
