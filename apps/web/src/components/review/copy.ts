@@ -1,4 +1,4 @@
-import { PROPOSAL_TEXT, type ClientLocale, type ReviewDecision } from '@colonyhub/content/business';
+import { PROPOSAL_TEXT, type ClientLocale, type ContentChannel, type ContentFormat, type ReviewDecision } from '@colonyhub/content/business';
 
 /*
  * Every text of the pages that clients open with a link, except those of the proposal itself: paper has
@@ -423,6 +423,155 @@ const idDeliverable: DeliverableCopy = {
 };
 
 export const DELIVERABLE_COPY: Record<ClientLocale, DeliverableCopy> = { en: enDeliverable, id: idDeliverable };
+
+/** The content of a month: every item gets an answer of its own, and they are sent together. */
+export type ContentCopy = {
+  preparedFor: string;
+  title: string;
+  intro: string;
+  facts: { count: string; sentOn: string; until: string };
+  channels: Record<ContentChannel, string>;
+  formats: Record<ContentFormat, string>;
+  noDate: string;
+  caption: string;
+  openAsset: string;
+  legend: string;
+  choices: Record<'setuju' | 'revisi', string>;
+  note: string;
+  recorded: Record<'setuju' | 'revisi', string>;
+  itemClosed: string;
+  approveRest: string;
+  sendHeading: string;
+  meaning: string;
+  /** `{approved}`, `{changes}` and `{open}` are numbers. */
+  summary: string;
+  send: string;
+  errors: { nothing: string; note: string };
+  failures: { closed: string; limited: string; refused: string };
+  inDoubt: { closed: string; limited: string; refused: string };
+  /** `{count}` is how many answers arrived, `{titles}` names items. */
+  notices: { stored: string; closed: string; other: string };
+  done: { heading: string; body: string };
+  /** `{answered}` of `{count}`. */
+  progress: string;
+  toSend: string;
+  noScript: string;
+};
+
+const enContent: ContentCopy = {
+  preparedFor: 'Made for',
+  title: 'Planned content',
+  intro: 'Read each item, then approve it or ask for changes. You can answer some now and the rest later through the same link.',
+  facts: { count: 'Items', sentOn: 'Sent on', until: 'You can answer until' },
+  channels: {
+    instagram: 'Instagram',
+    tiktok: 'TikTok',
+    youtube: 'YouTube',
+    linkedin: 'LinkedIn',
+    facebook: 'Facebook',
+    x: 'X',
+    blog: 'Blog',
+    lainnya: 'Other channel',
+  },
+  formats: { feed: 'Post', story: 'Story', reels: 'Reel', video: 'Video', artikel: 'Article', lainnya: 'Other format' },
+  noDate: 'Date to be decided',
+  caption: 'Caption',
+  openAsset: 'Open the image or video (new tab)',
+  legend: 'Your answer',
+  choices: { setuju: 'Approve', revisi: 'Ask for changes' },
+  note: 'What should change?',
+  recorded: { setuju: 'Approved by', revisi: 'Changes requested by' },
+  itemClosed: 'This item has changed or was withdrawn since we sent it, so it cannot be answered here. You will get a new link if we need your answer.',
+  approveRest: 'Approve everything without an answer',
+  sendHeading: 'Send your answers',
+  meaning: 'We record your name, your answers and the time. An answer cannot be changed on this page once it is sent, but you can always contact us.',
+  summary: '{approved} approved, {changes} with changes, {open} without an answer.',
+  send: 'Send my answers',
+  errors: {
+    nothing: 'Answer at least one item first.',
+    note: 'Tell us what should change. One short sentence is enough.',
+  },
+  failures: {
+    closed:
+      'These items can no longer be answered here. They were changed or withdrawn, or the last day to answer has passed. Your answers were not recorded. What you typed is still here, so you can send it to us on WhatsApp or by email.',
+    limited:
+      'There were many attempts in a short time, so your answers were not sent yet. Wait about {minutes} min, then press the button again. What you typed is still here.',
+    refused:
+      'Your answers could not be sent from this page and were not recorded. What you typed is still here, so you can send it to us on WhatsApp or by email.',
+  },
+  inDoubt: {
+    closed:
+      'These items can no longer be answered here. We cannot tell whether the answers you sent before have arrived. Contact us and we will check. What you typed is still here.',
+    limited:
+      'There were many attempts in a short time. We cannot tell whether the answers you sent before have arrived. Wait about {minutes} min and press the button again, or contact us. What you typed is still here.',
+    refused:
+      'This page cannot send your answers right now. We cannot tell whether the answers you sent before have arrived. Open this link again to see them, or contact us. What you typed is still here.',
+  },
+  notices: {
+    stored: 'Your answers have arrived: {count}.',
+    closed: 'Not recorded, because this changed or was withdrawn after we sent it: {titles}.',
+    other: 'Already answered before, so what you just sent was not recorded: {titles}. The answer we have is shown at the item.',
+  },
+  done: { heading: 'Everything has an answer', body: 'Thank you. We will go on from here.' },
+  progress: '{answered} of {count} answered',
+  toSend: 'Go to sending',
+  noScript:
+    'Answering needs JavaScript, which is turned off in this browser. You can still read everything. To answer, send us your decisions on WhatsApp or by email.',
+};
+
+const idContent: ContentCopy = {
+  preparedFor: 'Dibuat untuk',
+  title: 'Rencana konten',
+  intro: 'Baca kontennya satu per satu, lalu setujui atau minta revisi. Boleh dijawab sebagian dulu, sisanya nanti lewat tautan yang sama.',
+  facts: { count: 'Jumlah konten', sentOn: 'Dikirim', until: 'Bisa dijawab sampai' },
+  channels: { ...enContent.channels, lainnya: 'Kanal lain' },
+  formats: { feed: 'Feed', story: 'Story', reels: 'Reels', video: 'Video', artikel: 'Artikel', lainnya: 'Format lain' },
+  noDate: 'Tanggal belum ditentukan',
+  caption: 'Caption',
+  openAsset: 'Buka gambar atau videonya (tab baru)',
+  legend: 'Jawaban Anda',
+  choices: { setuju: 'Setujui', revisi: 'Minta revisi' },
+  note: 'Apa yang perlu diubah?',
+  recorded: { setuju: 'Disetujui oleh', revisi: 'Revisi diminta oleh' },
+  itemClosed: 'Konten ini sudah berubah atau ditarik sejak dikirim, jadi tidak bisa dijawab di sini. Anda mendapat tautan baru kalau jawaban Anda masih kami perlukan.',
+  approveRest: 'Setujui semua yang belum dijawab',
+  sendHeading: 'Kirim jawaban Anda',
+  meaning: 'Kami mencatat nama, jawaban, dan waktunya. Setelah dikirim, jawaban tidak bisa diubah di halaman ini, tetapi Anda selalu bisa menghubungi kami.',
+  summary: '{approved} disetujui, {changes} minta revisi, {open} belum dijawab.',
+  send: 'Kirim jawaban',
+  errors: {
+    nothing: 'Jawab paling sedikit satu konten dulu.',
+    note: 'Tulis apa yang perlu diubah. Satu kalimat singkat sudah cukup.',
+  },
+  failures: {
+    closed:
+      'Konten ini sudah tidak bisa dijawab di sini. Isinya sudah berubah, tautannya ditutup, atau waktu menjawabnya habis. Jawaban Anda tidak tercatat. Tulisan Anda masih ada di sini, jadi bisa dikirim ke kami lewat WhatsApp atau email.',
+    limited:
+      'Terlalu banyak percobaan dalam waktu singkat, jadi jawaban Anda belum terkirim. Tunggu sekitar {minutes} menit, lalu tekan tombolnya lagi. Tulisan Anda masih ada di sini.',
+    refused:
+      'Jawaban Anda tidak bisa dikirim dari halaman ini dan tidak tercatat. Tulisan Anda masih ada di sini, jadi bisa dikirim ke kami lewat WhatsApp atau email.',
+  },
+  inDoubt: {
+    closed:
+      'Konten ini sudah tidak bisa dijawab di sini. Kami belum bisa memastikan apakah jawaban yang Anda kirim sebelumnya sudah masuk. Hubungi kami supaya kami periksa. Tulisan Anda masih ada di sini.',
+    limited:
+      'Terlalu banyak percobaan dalam waktu singkat. Kami belum bisa memastikan apakah jawaban yang Anda kirim sebelumnya sudah masuk. Tunggu sekitar {minutes} menit lalu tekan tombolnya lagi, atau hubungi kami. Tulisan Anda masih ada di sini.',
+    refused:
+      'Halaman ini sedang tidak bisa mengirim jawaban. Kami belum bisa memastikan apakah jawaban yang Anda kirim sebelumnya sudah masuk. Buka lagi tautan ini untuk melihatnya, atau hubungi kami. Tulisan Anda masih ada di sini.',
+  },
+  notices: {
+    stored: 'Jawaban Anda sudah kami terima: {count}.',
+    closed: 'Tidak tercatat, karena berubah atau ditarik setelah dikirim: {titles}.',
+    other: 'Sudah dijawab sebelumnya, jadi yang baru saja Anda kirim tidak tercatat: {titles}. Jawaban yang ada pada kami tertulis di kontennya.',
+  },
+  done: { heading: 'Semua konten sudah dijawab', body: 'Terima kasih. Kami lanjutkan dari sini.' },
+  progress: '{answered} dari {count} sudah dijawab',
+  toSend: 'Ke bagian kirim',
+  noScript:
+    'Untuk menjawab dibutuhkan JavaScript, yang sedang mati di browser Anda. Semua konten tetap bisa dibaca. Untuk menjawab, kirim keputusan Anda lewat WhatsApp atau email.',
+};
+
+export const CONTENT_COPY: Record<ClientLocale, ContentCopy> = { en: enContent, id: idContent };
 
 /**
  * For a link that opens nothing. Always in both languages: the language of a closed link would tell it

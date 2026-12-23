@@ -1,6 +1,6 @@
 import { cache } from 'react';
-import { clientMoment, type ClientLocale, type DeliverableSnapshot, type ProposalSnapshot, type ReviewDecision } from '@colonyhub/content/business';
-import { errorName, getReviewByToken, isBusinessSuiteEnabled, type ReviewDecisionRecord, type ReviewLinkRecord } from '@colonyhub/db';
+import { clientMoment, type ClientLocale, type ContentSnapshot, type DeliverableSnapshot, type ProposalSnapshot, type ReviewDecision } from '@colonyhub/content/business';
+import { answerableContentIds, errorName, getReviewByToken, isBusinessSuiteEnabled, type ReviewDecisionRecord, type ReviewLinkRecord } from '@colonyhub/db';
 
 /** An answer as the page shows it, with nothing that is only for colonyhub. */
 export type RecordedAnswer = {
@@ -31,14 +31,25 @@ export type OpenReview = {
         snapshot: DeliverableSnapshot;
         /** The last moment to answer, in words. A new link can move it, so it is not in the snapshot. */
         until: string;
+      }
+    | {
+        kind: 'content';
+        snapshot: ContentSnapshot;
+        until: string;
+        /** What can still be answered as it is shown here. The rest has changed since, or was taken back. */
+        openRefs: string[];
       };
 };
 
 /** Null when there is nothing to show, also for a kind that has no page yet. */
-function documentOf(link: ReviewLinkRecord): OpenReview['document'] | null {
+async function documentOf(link: ReviewLinkRecord): Promise<OpenReview['document'] | null> {
   if (link.kind === 'proposal' && link.snapshot) return { kind: link.kind, snapshot: link.snapshot };
   if (link.kind === 'deliverable' && link.snapshot) {
     return { kind: link.kind, snapshot: link.snapshot, until: clientMoment(link.expiresAt, link.locale) };
+  }
+  if (link.kind === 'content' && link.snapshot?.items) {
+    const openRefs = await answerableContentIds(link.id);
+    return { kind: link.kind, snapshot: link.snapshot, until: clientMoment(link.expiresAt, link.locale), openRefs };
   }
   return null;
 }
@@ -53,7 +64,7 @@ export const readReview = cache(
     if (!isBusinessSuiteEnabled()) return { status: 'off' };
     try {
       const found = await getReviewByToken(token);
-      const document = found && documentOf(found.link);
+      const document = found && (await documentOf(found.link));
       if (!document) return { status: 'closed' };
       const { locale, firstOpenedAt } = found.link;
       return {
