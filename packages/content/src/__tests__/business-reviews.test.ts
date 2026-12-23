@@ -29,7 +29,7 @@ describe('reviewSubmissionSchema', () => {
   });
 
   it('needs a name that can be read', () => {
-    for (const name of ['', '   ', 'Bu\u200bdi', 'x'.repeat(121), undefined]) {
+    for (const name of ['', ' \u200b ', 'Bu\u202edi', 'x'.repeat(121), undefined]) {
       expect(refused(submission({ name })), String(name)).toEqual(['name']);
     }
   });

@@ -56,7 +56,8 @@ export const businessProfileInputSchema = z
       .string()
       .nullable()
       .transform((text) => text?.trim() || null)
-      .pipe(line(40).nullable()),
+      .pipe(line(40).nullable())
+      .transform((text) => text || null),
     bankAccounts: z
       .array(bankAccountSchema)
       .max(10, 'Paling banyak 10 rekening.')

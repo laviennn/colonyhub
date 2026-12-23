@@ -73,20 +73,37 @@ describe('businessProfileInputSchema', () => {
     }
   });
 
-  it('refuses characters nobody can see in names and short texts', () => {
-    const unseen = ['\u0000', '\u001b', '\u0085', '\u00ad', '\u061c', '\u200b', '\u200c', '\u200d', '\u200e', '\u200f'];
-    unseen.push('\u202a', '\u202e', '\u2060', '\u2066', '\u2069');
-    for (const character of unseen) {
-      const code = character.codePointAt(0)!.toString(16);
+  it('refuses control characters and signs that turn the direction of a text around', () => {
+    for (const character of ['\u0000', '\u001b', '\u0085', '\u202a', '\u202e', '\u2066', '\u2069', '\ud83d']) {
+      const code = character.charCodeAt(0).toString(16);
       const text = `PT Contoh${character} Satu`;
       expect(issuesOf({ ...profile, legalName: text }), code).toEqual(['legalName']);
       expect(issuesOf(accounts({ ...account, holder: text })), code).toEqual(['bankAccounts.0.holder']);
-      expect(issuesOf(accounts({ ...account, bank: character })), code).toEqual(['bankAccounts.0.bank']);
     }
-    // These count as spaces, so they become one that can be seen.
-    expect(businessProfileInputSchema.parse({ ...profile, legalName: '\ufeffPT\u00a0Contoh\u2028Satu\t' }).legalName).toBe(
-      'PT Contoh Satu',
-    );
+  });
+
+  it('takes out characters without a width, which come along with pasted text', () => {
+    const parse = (legalName: string) => businessProfileInputSchema.parse({ ...profile, legalName }).legalName;
+    const invisible = ['\u00ad', '\u061c', '\u180e', '\u200b', '\u200c', '\u200d', '\u200e', '\u200f', '\u2060', '\ufeff'];
+    for (const character of invisible) {
+      const code = character.codePointAt(0)!.toString(16);
+      expect(parse(`${character}PT Con${character}toh${character} ${character} Satu${character}`), code).toBe('PT Contoh Satu');
+      expect(issuesOf({ ...profile, legalName: ` ${character} ` }), code).toEqual(['legalName']);
+      expect(businessProfileInputSchema.parse({ ...profile, taxId: character }).taxId, code).toBeNull();
+    }
+    // These have a width, so they become a normal space.
+    expect(parse('PT\u00a0Contoh\u2028Satu\t')).toBe('PT Contoh Satu');
+  });
+
+  it('keeps the joiner inside an emoji only', () => {
+    const parse = (legalName: string) => businessProfileInputSchema.parse({ ...profile, legalName }).legalName;
+    const joined = ['👨\u200d👩\u200d👧', '👩🏽\u200d💻', '🏳\ufe0f\u200d🌈', '❤\ufe0f\u200d🔥', '🤷🏻\u200d♂\ufe0f'];
+    for (const emoji of joined) {
+      const name = `Kopi ${emoji} Contoh`;
+      expect(parse(name)).toBe(name);
+    }
+    expect(parse('Kopi 👩\u200d Con\u200dtoh \u200d👧 👨\u200d\u200d👩')).toBe('Kopi 👩 Contoh 👧 👨👩');
+    expect(parse('👨\u200b\u200d👩')).toBe('👨\u200d👩');
   });
 
   it('takes names from everywhere as they are written', () => {

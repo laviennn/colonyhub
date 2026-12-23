@@ -9,11 +9,19 @@ export const emailSchema = z.string().trim().toLowerCase().max(254).email();
 const UNSTORABLE = /[\u0000-\u0009\u000b-\u001f\u007f]|\p{Surrogate}/u;
 
 /**
- * What nobody sees: control characters, signs that turn the direction of the text around, and
- * characters without a width. With them two different names can look the same.
+ * Control characters, and signs that turn the direction of the text around. With the second kind a name
+ * can be made to look like another one, so these are refused, not cleaned up.
  */
-const UNSEEN =
-  /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]|\p{Surrogate}/u;
+const DECEPTIVE = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u206f]|\p{Surrogate}/u;
+
+/** Characters without a width, such as soft hyphens. They come along with text from websites and chats. */
+const WIDTHLESS = /[\u00ad\u061c\u180e\u200b\u200c\u200e\u200f\u2060-\u2065\ufeff]/g;
+/** The joiner has no width either, but inside an emoji it makes several signs one, such as a family. */
+const JOINER = /(\p{Extended_Pictographic}(?:\ufe0f|\p{Emoji_Modifier})?)\u200d(?=\p{Extended_Pictographic})|\u200d/gu;
+
+function withoutWidthless(text: string): string {
+  return text.replace(WIDTHLESS, '').replace(JOINER, (joiner, emoji?: string) => (emoji ? joiner : ''));
+}
 
 function textWithout(refused: RegExp, max: number) {
   return z
@@ -22,12 +30,15 @@ function textWithout(refused: RegExp, max: number) {
     .refine((text) => !refused.test(text), 'Teks memuat karakter yang tidak terlihat atau rusak. Ketik ulang teksnya.');
 }
 
-/** A name or another line of text: line breaks and repeated spaces become one space. */
+/**
+ * A name or another line of text: line breaks and repeated spaces become one space, and what has no
+ * width is taken out, so that two names that look the same are the same.
+ */
 export function line(max: number) {
   return z
     .string()
-    .transform((text) => text.replace(/\s+/g, ' ').trim())
-    .pipe(textWithout(UNSEEN, max));
+    .transform((text) => withoutWidthless(text).replace(/\s+/g, ' ').trim())
+    .pipe(textWithout(DECEPTIVE, max));
 }
 
 export function paragraph(max: number) {
@@ -48,6 +59,8 @@ export function clearable<T extends z.ZodType<string, z.ZodTypeDef, string>>(sch
     .nullable()
     .transform((text) => text?.trim() || null)
     .pipe(schema.nullable())
+    // What was only characters without a width is empty by now.
+    .transform((text) => text || null)
     .optional();
 }
 
