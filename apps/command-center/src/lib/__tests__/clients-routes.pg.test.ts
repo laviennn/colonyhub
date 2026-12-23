@@ -8,6 +8,7 @@ import {
   getPostgresDb,
   saveAccessRecord,
   saveClient,
+  saveRenewal,
   type Actor,
   type MenuPermissionFlags,
   type MutationResult,
@@ -26,6 +27,9 @@ import * as activities from '@/app/api/business/leads/[id]/activities/route';
 import * as lead from '@/app/api/business/leads/[id]/route';
 import * as funnel from '@/app/api/business/leads/funnel/route';
 import * as leadList from '@/app/api/business/leads/route';
+import * as extend from '@/app/api/business/renewals/[id]/extend/route';
+import * as renewal from '@/app/api/business/renewals/[id]/route';
+import * as renewalList from '@/app/api/business/renewals/route';
 import type { RouteHandler } from '@/lib/business-route';
 import { signInWith } from './accounts-fixture';
 
@@ -73,11 +77,20 @@ const newClient = (overrides: Record<string, unknown> = {}) => ({
   firstSource: 'artikel' as const,
   ...overrides,
 });
+const newRenewal = (overrides: Record<string, unknown> = {}) => ({
+  clientId: null as string | null,
+  kind: 'domain' as const,
+  name: 'contoh.test',
+  expiresOn: '2027-06-01',
+  payer: 'klien' as const,
+  cost: 250_000,
+  ...overrides,
+});
 
 describe.skipIf(!databaseUrl)('client and lead routes', () => {
   let actor: Actor;
   let superadmin: string;
-  let ids: { client: string; lead: string; contact: string; record: string };
+  let ids: { client: string; lead: string; contact: string; record: string; renewal: string };
 
   async function done<T>(result: Promise<MutationResult<T>>): Promise<T> {
     const settled = await result;
@@ -110,6 +123,7 @@ describe.skipIf(!databaseUrl)('client and lead routes', () => {
       lead: created.id,
       contact: detail.contacts[0]!.id,
       record: (await grantAccess(created.clientId)).id,
+      renewal: (await done(saveRenewal(newRenewal({ clientId: created.clientId }), actor, op()))).id,
     };
   });
   afterAll(() => vi.unstubAllEnvs());
@@ -136,6 +150,24 @@ describe.skipIf(!databaseUrl)('client and lead routes', () => {
     ['GET leads/funnel', READ, funnel.GET, () => ({})],
     ['GET clients', READ, clientList.GET, () => ({})],
     ['GET clients/[id]', READ, client.GET, () => ({ params: { id: ids.client } })],
+    ['GET renewals', READ, renewalList.GET, () => ({})],
+    ['GET renewals/[id]', READ, renewal.GET, () => ({ params: { id: ids.renewal } })],
+    ['POST renewals', CREATE, renewalList.POST, () => ({ body: { operationId: op(), input: newRenewal() } })],
+    [
+      'PATCH renewals/[id]',
+      EDIT,
+      renewal.PATCH,
+      () => ({ params: { id: ids.renewal }, body: { operationId: op(), expectedRevision: 1, patch: newRenewal() } }),
+    ],
+    [
+      'PATCH renewals/[id]/extend',
+      EDIT,
+      extend.PATCH,
+      () => ({
+        params: { id: ids.renewal },
+        body: { operationId: op(), expectedRevision: 1, patch: { expiresOn: '2028-06-01' } },
+      }),
+    ],
     ['POST leads', CREATE, leadList.POST, () => ({ body: { operationId: op(), input: quick() } })],
     [
       'POST leads/[id]/activities',
@@ -213,7 +245,10 @@ describe.skipIf(!databaseUrl)('client and lead routes', () => {
       if (!allowed.includes(role)) continue;
       expected[role] = name.startsWith('POST') && !/duplicates|revoke|anonymize/.test(name) ? 201 : 200;
       // The next role changes the same record, so it must find it as it was.
-      for (const table of ['clients', 'leads', 'client_contacts']) await sql(`update ${table} set revision = 1`);
+      for (const table of ['clients', 'leads', 'client_contacts', 'renewals']) {
+        await sql(`update ${table} set revision = 1`);
+      }
+      await sql(`update renewals set expires_on = '2027-06-01'`);
     }
     expect(statuses).toEqual(expected);
   });
@@ -314,10 +349,37 @@ describe.skipIf(!databaseUrl)('client and lead routes', () => {
     expect((await send(ids.client.toUpperCase(), ids.record.toUpperCase())).body.value.revokedOn).toBe(today);
   });
 
+  it('lists renewals with their cost, for one client or before a date', async () => {
+    await done(saveRenewal(newRenewal({ name: 'colony.test', expiresOn: '2027-01-08' }), actor, op()));
+    const names = async (query: string) =>
+      (await call(renewalList.GET, { query })).body.value.items.map((item: { name: string }) => item.name);
+    expect(await names('')).toEqual(['colony.test', 'contoh.test']);
+    expect(await names(`?clientId=${ids.client}`)).toEqual(['contoh.test']);
+    expect(await names('?before=2027-02-01')).toEqual(['colony.test']);
+    expect((await call(renewalList.GET, { query: '?before=besok' })).status).toBe(400);
+    expect((await call(renewalList.GET, { search: 'contoh' })).status).toBe(400);
+    session.token = (await signInWith({ clients: { view: true } })).token;
+    const { body } = await call(renewal.GET, { params: { id: ids.renewal } });
+    expect(body.value).toMatchObject({ clientName: 'PT Contoh Satu', cost: 250_000 });
+  });
+
+  it('extends a renewal to a later date only, and names the field when it is refused', async () => {
+    const send = (expiresOn: string, expectedRevision = 1) =>
+      call(extend.PATCH, {
+        params: { id: ids.renewal },
+        body: { operationId: op(), expectedRevision, patch: { expiresOn } },
+      });
+    expect(await send('2027-06-01')).toMatchObject({ status: 422, body: { code: 'not_later' } });
+    expect(await send('nanti')).toMatchObject({ status: 400, body: { issues: { 'patch.expiresOn': expect.anything() } } });
+    expect(await send('2028-06-01')).toMatchObject({ status: 200, body: { value: { expiresOn: '2028-06-01' } } });
+    expect(await send('2029-06-01')).toMatchObject({ status: 409, body: { currentRevision: 2 } });
+  });
+
   it('answers 404 for a record that does not exist', async () => {
     const params = { id: crypto.randomUUID() };
     expect((await call(lead.GET, { params })).status).toBe(404);
     expect((await call(client.GET, { params })).status).toBe(404);
+    expect((await call(renewal.GET, { params })).status).toBe(404);
     expect((await call(anonymize.POST, { params, body: { operationId: op() } })).status).toBe(404);
   });
 

@@ -13,6 +13,7 @@ import { CLIENT_KIND_LABELS, LOCALE_LABELS } from './labels';
 import { LeadDetail } from './LeadDetail';
 import { ownerName } from './owners';
 import { ClientStageBadge, ContactLinks, FollowUp, LeadStageBadge } from './parts';
+import { RenewalSection } from './Renewals';
 import type { ClientAccess, ClientView, ContactView } from './types';
 
 const READ_ONLY: ClientAccess = { create: false, edit: false, delete: false };
@@ -22,7 +23,7 @@ const READ_ONLY: ClientAccess = { create: false, edit: false, delete: false };
  * component that gets its part of the data from the page.
  */
 export function ClientDetailView({
-  detail: { client, contacts, leads, accessRecords },
+  detail: { client, contacts, leads, renewals, accessRecords },
   isAnonymized,
   people,
   today,
@@ -175,6 +176,13 @@ export function ClientDetailView({
           </ul>
         )}
       </section>
+
+      <RenewalSection
+        clientId={client.id}
+        items={renewals.map((renewal) => ({ ...renewal, clientName: client.name }))}
+        today={today}
+        access={access}
+      />
 
       <AccessSection clientId={client.id} records={accessRecords} access={access} />
 

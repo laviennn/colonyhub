@@ -7,6 +7,7 @@ import {
   extendRenewal,
   getClient,
   getPostgresDb,
+  getRenewal,
   LIST_LIMIT,
   listRenewals,
   renewals,
@@ -39,6 +40,16 @@ describe.skipIf(!databaseUrl)('renewals', () => {
       status: 'aktif',
       revision: 1,
     });
+  });
+
+  it('reads one renewal with the name of its client, and nothing for an id that is not there', async () => {
+    const own = await add();
+    const client = await addClient();
+    const theirs = await add({ clientId: client.id });
+    expect(await getRenewal(own.id)).toMatchObject({ id: own.id, clientName: null });
+    expect(await getRenewal(theirs.id)).toMatchObject({ id: theirs.id, clientName: client.name });
+    expect(await getRenewal(client.id)).toBeNull();
+    expect(await getRenewal('bukan-id')).toBeNull();
   });
 
   it('keeps the cost when it is left out and clears it when it is null', async () => {

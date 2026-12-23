@@ -3,7 +3,7 @@ import { SEARCH_MAX } from '@/lib/search-header';
 
 /**
  * The filters of a list: each is optional, an empty one means no filter, and an unknown one is
- * refused. Every list can be searched, so `q` is always among them.
+ * refused. `q` is the search text; a list without a search leaves it out with `.omit({ q: true })`.
  */
 export function filterSchema<T extends z.ZodRawShape>(filters: T) {
   const optional = Object.fromEntries(

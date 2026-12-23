@@ -1,4 +1,13 @@
-import type { ClientKind, ClientLocale, ClientStage, LeadChannel, LeadStage } from '@colonyhub/content/business';
+import type {
+  ClientKind,
+  ClientLocale,
+  ClientStage,
+  LeadChannel,
+  LeadStage,
+  RenewalKind,
+  RenewalPayer,
+  RenewalStatus,
+} from '@colonyhub/content/business';
 
 export const LEAD_STAGE_LABELS: Record<LeadStage, string> = {
   baru: 'Baru',
@@ -31,4 +40,22 @@ export const CHANNEL_LABELS: Record<LeadChannel, string> = {
   telepon: 'Telepon',
   pertemuan: 'Pertemuan',
   lainnya: 'Lainnya',
+};
+
+export const RENEWAL_KIND_LABELS: Record<RenewalKind, string> = {
+  domain: 'Domain',
+  hosting: 'Hosting',
+  lisensi: 'Lisensi',
+  kontrak: 'Kontrak',
+  lainnya: 'Lainnya',
+};
+
+export const RENEWAL_PAYER_LABELS: Record<RenewalPayer, string> = {
+  klien: 'Klien',
+  colonyhub: 'colonyhub',
+};
+
+export const RENEWAL_STATUS_LABELS: Record<RenewalStatus, string> = {
+  aktif: 'Aktif',
+  dihentikan: 'Dihentikan',
 };

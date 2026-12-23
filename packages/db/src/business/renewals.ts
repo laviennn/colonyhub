@@ -40,6 +40,17 @@ export async function listRenewals(
   return limitedList(rows.map(({ renewal, clientName }) => ({ ...renewal, clientName })));
 }
 
+/** Null for a renewal of an anonymized client too, as in the list. */
+export async function getRenewal(id: string): Promise<RenewalListItem | null> {
+  if (!isUuid(id)) return null;
+  const [found] = await getBusinessDb()
+    .select({ renewal: renewals, clientName: clients.name })
+    .from(renewals)
+    .leftJoin(clients, eq(clients.id, renewals.clientId))
+    .where(and(eq(renewals.id, id), isNull(clients.anonymizedAt)));
+  return found ? { ...found.renewal, clientName: found.clientName } : null;
+}
+
 async function findRenewal(tx: Pick<BusinessTx, 'select'>, id: string): Promise<RenewalRecord | null> {
   const [renewal] = await tx.select().from(renewals).where(eq(renewals.id, id));
   return renewal ?? null;

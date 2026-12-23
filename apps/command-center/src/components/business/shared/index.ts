@@ -5,6 +5,7 @@ export * from './fields';
 export * from './filters';
 export * from './labels';
 export * from './RecordForm';
+export * from './rupiah-input';
 export * from './requests';
 export * from './SidePanel';
 export * from './states';
