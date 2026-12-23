@@ -2,14 +2,18 @@ import { and, eq, inArray, isNull, ne, notInArray, sql } from 'drizzle-orm';
 import { OPEN_PROJECT_STATUSES, type ClientLocale, type IsoDate, type Model } from '@colonyhub/content/business';
 import { contentHash } from './canonical-json';
 import { clearInputHashes, inactiveProspect, invalid, lockClient, NOT_FOUND } from './client-lock';
+import { openAmount } from './finance-shared';
 import { runMutation, writeAudit, type Actor, type BusinessTx, type MutationResult } from './runtime';
 import {
   clientAccessRecords,
   clientContacts,
   clientProjects,
   clients,
+  expenses,
+  invoices,
   leadActivities,
   leads,
+  payments,
   projectCycles,
   projectDeliverables,
   projectLinks,
@@ -18,21 +22,41 @@ import {
   proposals,
   proposalVersions,
   renewals,
+  retainers,
   reviewDecisions,
   reviewLinks,
 } from './schema';
 
-/**
- * Work that has to end first. One true answer refuses the request with `has_active_work`. Phase 5 adds
- * active or paused retainers and invoices with an open amount.
- */
-const ACTIVE_WORK_CHECKS: readonly ((tx: BusinessTx, clientId: string) => Promise<boolean>)[] = [hasOpenProject];
+/** Work that has to end first. One true answer refuses the request with `has_active_work`. */
+const ACTIVE_WORK_CHECKS: readonly ((tx: BusinessTx, clientId: string) => Promise<boolean>)[] = [
+  hasOpenProject,
+  hasRunningRetainer,
+  hasOpenInvoice,
+];
 
 async function hasOpenProject(tx: BusinessTx, clientId: string): Promise<boolean> {
   const [open] = await tx
     .select({ id: clientProjects.id })
     .from(clientProjects)
     .where(and(eq(clientProjects.clientId, clientId), inArray(clientProjects.status, [...OPEN_PROJECT_STATUSES])))
+    .limit(1);
+  return open !== undefined;
+}
+
+async function hasRunningRetainer(tx: BusinessTx, clientId: string): Promise<boolean> {
+  const [running] = await tx
+    .select({ id: retainers.id })
+    .from(retainers)
+    .where(and(eq(retainers.clientId, clientId), inArray(retainers.status, ['aktif', 'jeda'])))
+    .limit(1);
+  return running !== undefined;
+}
+
+async function hasOpenInvoice(tx: BusinessTx, clientId: string): Promise<boolean> {
+  const [open] = await tx
+    .select({ id: invoices.id })
+    .from(invoices)
+    .where(and(eq(invoices.clientId, clientId), sql`${openAmount()} > 0`))
     .limit(1);
   return open !== undefined;
 }
@@ -51,14 +75,15 @@ const nextRevision = (
     | typeof projectReviewPoints.revision
     | typeof projectCycles.revision
     | typeof renewals.revision
+    | typeof retainers.revision
+    | typeof invoices.revision
     | typeof clients.revision,
 ) => sql`${column} + 1`;
 
 /**
  * They run in this order, in one transaction, while the client is locked. Whoever writes to a client
  * must hold that lock as well, or a step could miss a new row. A phase that stores something about a
- * client adds its step before `clearClient`: 5 retainers and payments, 6 content, 7 reports,
- * portfolio and testimonials. The rows are locked in the order that client-lock.ts gives.
+ * client adds its step before `clearClient`: 6 content, 7 reports, portfolio and testimonials. The rows are locked in the order that client-lock.ts gives.
  */
 const ANONYMIZE_STEPS: readonly AnonymizeStep[] = [
   removeContacts,
@@ -66,6 +91,8 @@ const ANONYMIZE_STEPS: readonly AnonymizeStep[] = [
   clearProposals,
   clearLeads,
   clearProjects,
+  clearRetainers,
+  clearInvoices,
   clearReviewLinks,
   clearAccessRecords,
   clearRenewals,
@@ -237,6 +264,44 @@ async function clearProjects(tx: BusinessTx, clientId: string): Promise<string[]
     .from(projectMilestones)
     .where(inArray(projectMilestones.projectId, ofClient));
   return idsOf([...cleared, ...deliverables, ...cycles, ...links, ...milestones, ...reviewPoints]);
+}
+
+/** One that still waits can never start. The lines stay, because invoices were made from them. */
+async function clearRetainers(tx: BusinessTx, clientId: string): Promise<string[]> {
+  return idsOf(
+    await tx
+      .update(retainers)
+      .set({ name: 'Retainer terhapus', status: 'selesai', revision: nextRevision(retainers.revision), updatedAt: new Date() })
+      .where(eq(retainers.clientId, clientId))
+      .returning({ id: retainers.id }),
+  );
+}
+
+/**
+ * A draft that was never issued is cancelled. What was issued stays as it is, with its payments, the
+ * expenses and their proofs, because the bookkeeping has to be kept. Only what someone typed about them
+ * goes from the stored operations.
+ */
+async function clearInvoices(tx: BusinessTx, clientId: string): Promise<string[]> {
+  const updatedAt = new Date();
+  const ofClient = eq(invoices.clientId, clientId);
+  const drafts = and(ofClient, isNull(invoices.number));
+  await tx
+    .update(projectMilestones)
+    .set({ invoiceId: null, updatedAt })
+    .where(inArray(projectMilestones.invoiceId, tx.select({ id: invoices.id }).from(invoices).where(drafts)));
+  await tx
+    .update(invoices)
+    .set({ status: 'batal', voidReason: 'Terhapus', notes: null, revision: nextRevision(invoices.revision), updatedAt })
+    .where(drafts);
+  const all = await tx.select({ id: invoices.id }).from(invoices).where(ofClient);
+  const received = await tx
+    .select({ id: payments.id })
+    .from(payments)
+    .innerJoin(invoices, eq(invoices.id, payments.invoiceId))
+    .where(ofClient);
+  const spent = await tx.select({ id: expenses.id }).from(expenses).where(eq(expenses.clientId, clientId));
+  return idsOf([...all, ...received, ...spent]);
 }
 
 async function clearAccessRecords(tx: BusinessTx, clientId: string): Promise<string[]> {

@@ -34,6 +34,7 @@ import { advanceLead, setClientStage } from './leads';
 import { isUsableFilter, LIST_LIMIT, limitedList, matchesText, type LimitedList } from './lists';
 import { nextDocumentNumber } from './profile';
 import { createProjectFromProposal } from './projects';
+import { createRetainerFromProposal } from './retainers';
 import { createReviewLink, hasExpired, replaceReviewLinks, reviewState, type ReviewKindRules } from './review-links';
 import {
   getBusinessDb,
@@ -538,7 +539,7 @@ const ANSWERS = {
 
 /**
  * An approval wins the lead, also one that someone had marked as lost, makes the client a client, and
- * makes the project. All of it is stored together with the answer or not at all.
+ * makes the project, with a retainer when there are monthly prices. All of it is stored together with the answer or not at all.
  * Without a lead the client becomes one all the same: `provenClient` counts approved proposals. After a
  * revision or a rejection the lead stays as it is.
  */
@@ -572,7 +573,8 @@ export const proposalReview: ReviewKindRules = {
           .from(proposalVersions)
           .where(and(eq(proposalVersions.proposalId, proposal.id), eq(proposalVersions.versionNo, versionNo)));
         // The link is locked by now. A project that is only being made is no lock anyone can wait for.
-        await createProjectFromProposal(tx, { proposalVersionId: version!.id, actor, today });
+        const projectId = await createProjectFromProposal(tx, { proposalVersionId: version!.id, actor, today });
+        await createRetainerFromProposal(tx, { proposalVersionId: version!.id, projectId, actor, today });
       },
       // The date belongs to what the client has read, so a new token does not extend it.
       renewUntil: (now) => {
