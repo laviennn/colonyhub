@@ -2,19 +2,28 @@ import crypto from 'node:crypto';
 import type {
   AccessRecordInput,
   BusinessProfileInput,
+  CampaignInput,
   ClientInput,
+  ContentItemInput,
+  KolInput,
+  PlacementInput,
   ProposalDraft,
   ProposalInput,
   QuickLeadInput,
   RenewalInput,
   ReviewDecision,
 } from '@colonyhub/content/business';
-import { MAIN_ITEM, shiftDate, todayJakarta } from '@colonyhub/content/business';
+import { MAIN_ITEM, periodOf, shiftDate, todayJakarta } from '@colonyhub/content/business';
 import {
   businessProfile,
   createQuickLead,
   getBusinessProfile,
+  getCampaign,
   getClient,
+  getContentItem,
+  getExpense,
+  getFinanceSummary,
+  getKol,
   getLead,
   getPostgresDb,
   getProposal,
@@ -24,15 +33,21 @@ import {
   listProjectBoard,
   listProposals,
   listRenewals,
+  requestContentReview,
   revokeReviewLink,
   saveAccessRecord,
   saveBusinessProfile,
+  saveCampaign,
   saveClient,
+  saveContentItem,
+  saveKol,
+  savePlacement,
   saveProposal,
   saveRenewal,
   sendProposal,
   submitReviewDecisions,
   updateLead,
+  voidExpense,
   type Actor,
   type LeadRecord,
   type MutationResult,
@@ -171,6 +186,69 @@ export const data = {
     const decisions = [{ itemRef: MAIN_ITEM, decision, note, payload: null }];
     const answer = await submitReviewDecisions({ rawToken, name, decisions });
     if (!answer.ok) throw new Error(`Refused: ${JSON.stringify(answer)}`);
+  },
+
+  /** Ready to be sent to the client. */
+  addContent: (clientId: string, overrides: Partial<ContentItemInput> = {}) =>
+    done(
+      saveContentItem(
+        {
+          clientId,
+          channel: 'instagram',
+          format: 'reels',
+          title: uniqueName('Konten'),
+          caption: 'Lihat bagaimana produk ini dibuat.',
+          status: 'dikerjakan',
+          plannedOn: todayJakarta(),
+          ...overrides,
+        },
+        actorOf('superadmin'),
+        newOperation(),
+      ),
+    ),
+  async changeContent(id: string, change: Partial<ContentItemInput>) {
+    const { revision, clientId, channel, format, title } = (await getContentItem(id))!;
+    const input = { id, expectedRevision: revision, clientId, channel, format, title, ...change };
+    return done(saveContentItem(input, actorOf('contentEdit'), newOperation()));
+  },
+  async sendContent(clientId: string, itemIds: string[]) {
+    const { linkId, rawToken } = await done(requestContentReview({ clientId, itemIds }, actorOf('superadmin'), newOperation()));
+    return { linkId, rawToken: rawToken! };
+  },
+  content: getContentItem,
+
+  addKol: (overrides: Partial<KolInput> = {}) =>
+    done(
+      saveKol(
+        {
+          name: uniqueName('Kreator'),
+          platforms: [
+            { platform: 'instagram', handle: uniqueName('kreator').replaceAll(' ', '.'), followers: 12_400, followersAsOf: '2026-12-01' },
+          ],
+          niches: ['kuliner'],
+          ...overrides,
+        },
+        actorOf('superadmin'),
+        newOperation(),
+      ),
+    ),
+  async addCampaign(overrides: Partial<CampaignInput> = {}) {
+    const input = { clientId: overrides.clientId ?? (await data.addClient()).id, name: uniqueName('Kampanye'), fund: 'bisnis' as const };
+    return done(saveCampaign({ ...input, ...overrides }, actorOf('superadmin'), newOperation()));
+  },
+  addPlacement: (campaignId: string, kolId: string, overrides: Partial<PlacementInput> = {}) =>
+    done(savePlacement({ campaignId, kolId, deliverable: '1 Reels', ...overrides }, actorOf('superadmin'), newOperation())),
+  kol: getKol,
+  campaign: getCampaign,
+  /** What Finance shows for this month. */
+  async financeNow() {
+    const today = todayJakarta();
+    const { expense, net, passthrough } = await getFinanceSummary(periodOf(today), today);
+    return { expense: expense.current, net: net.current, passthrough: passthrough?.balance ?? 0 };
+  },
+  async voidExpense(id: string) {
+    const { revision } = (await getExpense(id))!;
+    return done(voidExpense(id, 'Salah catat', revision, actorOf('superadmin'), newOperation()));
   },
 
   /** Lets the last day of a link pass. */

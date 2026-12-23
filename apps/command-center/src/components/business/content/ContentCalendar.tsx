@@ -107,7 +107,7 @@ export function ContentCalendar({
             value={status}
             onChange={(next) => go({ status: next })}
           />
-          <div role="group" aria-label="Tampilan" className="cc-filters">
+          <div role="group" aria-label="Tampilan" className="cc-filters cc-views">
             {(Object.keys(VIEWS) as View[]).map((name) => (
               <button key={name} type="button" className="cc-pill" aria-pressed={current === name} onClick={() => setView(name)}>
                 {VIEWS[name]}

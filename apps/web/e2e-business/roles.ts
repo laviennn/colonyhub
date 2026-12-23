@@ -17,6 +17,16 @@ export const ROLES = {
   proposalsCreate: { proposals: { view: true, create: true, edit: true } },
   proposalsSend: { proposals: { view: true, publish: true } },
   proposalsDelete: { proposals: { view: true, delete: true } },
+  contentView: { 'content-calendar': { view: true } },
+  /** Plans content, but may not send it to the client or cancel it. */
+  contentEdit: { 'content-calendar': { view: true, create: true, edit: true } },
+  contentSend: { 'content-calendar': { view: true, publish: true } },
+  /** Neither of these sees an amount. */
+  kolView: { kol: { view: true } },
+  kolNoMoney: { kol: { view: true, create: true, edit: true, delete: true } },
+  /** Sees the fee, and may not record an expense. */
+  kolNoPay: { kol: { view: true, create: true, edit: true }, finance: { view: true } },
+  kolPay: { kol: { view: true, create: true, edit: true }, finance: { view: true, create: true } },
   /** Everything in Settings that a custom role can get. */
   settingsAll: { settings: { view: true, create: true, edit: true, delete: true } },
 } as const satisfies Record<string, Grants | 'superadmin'>;

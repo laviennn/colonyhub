@@ -57,7 +57,7 @@ export function ContentMonth({ weeks, period, today, showClient, onOpen }: Props
                               <span className="cc-month-place">{placeOf(item)}</span>
                               <strong>{item.title}</strong>
                               {showClient ? <span>{item.clientName}</span> : null}
-                              <span className={`cc-month-status cc-month-status--${item.status}`}>
+                              <span className={`cc-month-status ${item.needsResend ? 'cc-month-resend' : `cc-month-status--${item.status}`}`}>
                                 {item.needsResend ? RESEND : CONTENT_STATUS_LABELS[item.status]}
                               </span>
                             </button>

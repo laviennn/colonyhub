@@ -439,7 +439,9 @@ html[data-theme='dark'] .cc-panel :focus-visible {
 }
 
 .cc-choice-list .cc-choice {
+  padding-block: 8px;
   border-radius: var(--cc-r-sm);
+  line-height: 1.4;
 }
 
 .cc-choice:hover {
@@ -1142,7 +1144,10 @@ html:has(.cc-biz .cc-form-actions) {
   text-align: center;
 }
 
+/* Relative, or the texts for screen readers inside would widen the page instead of this. */
 .cc-month-scroll {
+  position: relative;
+  max-width: 100%;
   overflow-x: auto;
   border: 1px solid var(--cc-border);
   border-radius: var(--cc-r-md);
@@ -1228,6 +1233,15 @@ html:has(.cc-biz .cc-form-actions) {
   color: var(--cc-text);
 }
 
+.cc-month-item .cc-month-resend {
+  color: var(--cc-danger-text);
+  font-weight: 600;
+}
+
+.cc-month-resend::before {
+  content: '! ' / '';
+}
+
 .cc-month-status--menunggu_klien::before {
   content: '… ' / '';
 }
@@ -1257,6 +1271,10 @@ html:has(.cc-biz .cc-form-actions) {
   display: none;
 }
 
+.cc-stack:has(.cc-month-scroll) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 @media (max-width: 768px) {
   .cc-only-wide {
     display: none;
@@ -1266,8 +1284,12 @@ html:has(.cc-biz .cc-form-actions) {
     display: block;
   }
 
-  .cc-month-nav {
+  .cc-month-nav,
+  .cc-views {
     flex: 1 1 100%;
+  }
+
+  .cc-month-nav {
     justify-content: space-between;
   }
 }
@@ -1283,6 +1305,10 @@ html:has(.cc-biz .cc-form-actions) {
 
 .cc-facts dd li + li {
   margin-top: 8px;
+}
+
+.cc-facts.cc-money-facts {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
 }
 
 .cc-money-facts dd {

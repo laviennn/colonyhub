@@ -59,9 +59,7 @@ export function CampaignDetail({ detail, today, access }: { detail: CampaignView
           </Fact>
           <Fact term="Sumber dana honor">{FUND_LABELS[campaign.fund]}</Fact>
           <Fact term="Jadwal" empty="Belum ditentukan">
-            {[campaign.startsOn && `mulai ${formatDate(campaign.startsOn)}`, campaign.endsOn && `sampai ${formatDate(campaign.endsOn)}`]
-              .filter(Boolean)
-              .join(' ')}
+            {scheduleOf(campaign)}
           </Fact>
           <Fact term="Proyek" empty="Tanpa proyek">
             {projectName}
@@ -126,6 +124,12 @@ export function CampaignDetail({ detail, today, access }: { detail: CampaignView
       />
     </>
   );
+}
+
+function scheduleOf({ startsOn, endsOn }: CampaignView['campaign']): string | null {
+  if (startsOn && endsOn) return `${formatDate(startsOn)} sampai ${formatDate(endsOn)}`;
+  if (startsOn) return `Mulai ${formatDate(startsOn)}`;
+  return endsOn && `Sampai ${formatDate(endsOn)}`;
 }
 
 /** What was agreed on, paid and is left. Too much is a warning: the work can go on. */
