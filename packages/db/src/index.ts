@@ -22,6 +22,7 @@ export * from './business/projects';
 export * from './business/expenses';
 export * from './business/invoices';
 export * from './business/payments';
+export { requestDeliverableReview } from './business/deliverable-reviews';
 export * from './business/team';
 export * from './business/proposals';
 export * from './business/retainers';

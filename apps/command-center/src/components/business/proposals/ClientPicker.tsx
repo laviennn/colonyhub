@@ -8,10 +8,13 @@ export type PickedClient = { id: string; name: string };
 
 /** Finds a client by name. It asks for names only, so it also works for people who may not see clients. */
 export function ClientPicker({
+  url = '/api/business/proposals/clients',
   value,
   error,
   onChange,
 }: {
+  /** The names for this module, because each asks for a permission of its own. */
+  url?: string;
   value: PickedClient | null;
   error?: string;
   onChange: (client: PickedClient | null) => void;
@@ -21,7 +24,7 @@ export function ClientPicker({
   const field = useRef<HTMLDivElement>(null);
   const hasChosen = useRef(false);
   const { data, loading, error: refusal, reload } = useReading<ListData<PickedClient>>(
-    value ? null : '/api/business/proposals/clients',
+    value ? null : url,
     { q: query },
   );
 

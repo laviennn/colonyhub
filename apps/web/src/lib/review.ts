@@ -1,6 +1,6 @@
 import { cache } from 'react';
-import { clientMoment, type ClientLocale, type ProposalSnapshot, type ReviewDecision } from '@colonyhub/content/business';
-import { errorName, getReviewByToken, isBusinessSuiteEnabled, type ReviewDecisionRecord } from '@colonyhub/db';
+import { clientMoment, type ClientLocale, type DeliverableSnapshot, type ProposalSnapshot, type ReviewDecision } from '@colonyhub/content/business';
+import { errorName, getReviewByToken, isBusinessSuiteEnabled, type ReviewDecisionRecord, type ReviewLinkRecord } from '@colonyhub/db';
 
 /** An answer as the page shows it, with nothing that is only for colonyhub. */
 export type RecordedAnswer = {
@@ -24,8 +24,24 @@ export type OpenReview = {
   isFirstVisit: boolean;
   answers: RecordedAnswer[];
   /** A new kind of link adds its own here. */
-  document: { kind: 'proposal'; snapshot: ProposalSnapshot };
+  document:
+    | { kind: 'proposal'; snapshot: ProposalSnapshot }
+    | {
+        kind: 'deliverable';
+        snapshot: DeliverableSnapshot;
+        /** The last moment to answer, in words. A new link can move it, so it is not in the snapshot. */
+        until: string;
+      };
 };
+
+/** Null when there is nothing to show, also for a kind that has no page yet. */
+function documentOf(link: ReviewLinkRecord): OpenReview['document'] | null {
+  if (link.kind === 'proposal' && link.snapshot) return { kind: link.kind, snapshot: link.snapshot };
+  if (link.kind === 'deliverable' && link.snapshot) {
+    return { kind: link.kind, snapshot: link.snapshot, until: clientMoment(link.expiresAt, link.locale) };
+  }
+  return null;
+}
 
 /**
  * What the page shows for a link, read once per request. `closed` is also a link that does not exist, such
@@ -37,14 +53,15 @@ export const readReview = cache(
     if (!isBusinessSuiteEnabled()) return { status: 'off' };
     try {
       const found = await getReviewByToken(token);
-      if (found?.link.kind !== 'proposal' || !found.link.snapshot) return { status: 'closed' };
-      const { locale, firstOpenedAt, kind, snapshot } = found.link;
+      const document = found && documentOf(found.link);
+      if (!document) return { status: 'closed' };
+      const { locale, firstOpenedAt } = found.link;
       return {
         status: 'open',
         locale,
         isFirstVisit: firstOpenedAt === null,
         answers: found.decisions.map((decision) => recordedAnswer(decision, locale)),
-        document: { kind, snapshot },
+        document,
       };
     } catch (error) {
       // Neither the address nor the message, which can quote what it failed on.

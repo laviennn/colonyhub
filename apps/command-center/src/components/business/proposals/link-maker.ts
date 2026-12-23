@@ -6,27 +6,43 @@ export type NewLink = { linkId: string; rawToken: string };
 /** The address for the client. The only place that puts a token together with anything. */
 export const reviewUrl = (webUrl: string, rawToken: string) => `${webUrl}/review/${rawToken}`;
 
+export type LinkTarget =
+  | { proposalId: string; revision: number }
+  | { deliverableId: string; revision: number; reviewPointId: string | null }
+  | { linkId: string };
+
+const requestFor = (target: Exclude<LinkTarget, { linkId: string }>): Mutation =>
+  'proposalId' in target
+    ? {
+        method: 'POST',
+        url: `/api/business/proposals/${target.proposalId}/send`,
+        body: { expectedRevision: target.revision },
+      }
+    : {
+        method: 'POST',
+        url: `/api/business/deliverables/${target.deliverableId}/request-review`,
+        body: { expectedRevision: target.revision, reviewPointId: target.reviewPointId },
+      };
+
 /**
- * Sends a proposal, or replaces the link of one that was sent, until there is a link to show. Call what
- * it returns again after a refusal.
+ * Sends a proposal or a deliverable, or replaces the link of one that was sent, until there is a link to
+ * show. Call what it returns again after a refusal.
  *
  * The server gives a token once. When that answer gets lost, asking again only brings the id of the
- * link, so this goes on to replace the link that nobody has seen. It never sends a proposal twice: the
+ * link, so this goes on to replace the link that nobody has seen. It never sends anything twice: the
  * sender repeats its operation id as long as the outcome is unknown.
  */
 export function createLinkMaker(
   send: <T>(mutation: Mutation) => Promise<Answer<T> | null>,
-  target: { proposalId: string; revision: number } | { linkId: string },
+  target: LinkTarget,
 ): () => Promise<Answer<NewLink> | null> {
   let linkId = 'linkId' in target ? target.linkId : null;
   const replaceLink = () => send<Link>({ method: 'POST', url: `/api/business/review-links/${linkId}/reissue`, body: {} });
 
   return async () => {
     let answer: Answer<Link> | null;
-    if (linkId === null && 'proposalId' in target) {
-      const { proposalId, revision } = target;
-      const url = `/api/business/proposals/${proposalId}/send`;
-      answer = await send<Link>({ method: 'POST', url, body: { expectedRevision: revision } });
+    if (linkId === null && !('linkId' in target)) {
+      answer = await send<Link>(requestFor(target));
       if (answer?.ok) linkId = answer.value.linkId;
     } else {
       answer = await replaceLink();

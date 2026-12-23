@@ -7,6 +7,7 @@ import {
   PROJECT_MESSAGES,
   projectCardOrder,
   todayJakarta,
+  type ClientLocale,
   type CycleInput,
   type DeliverableInput,
   type IsoDate,
@@ -20,7 +21,10 @@ import {
   type ProjectPatch,
   type ProjectRefusalCode,
   type ProjectStatus,
+  type ReviewDecision,
   type ReviewPointInput,
+  type ReviewRevokeReason,
+  type ReviewState,
   type TeamStatus,
   type UnitSlug,
 } from '@colonyhub/content/business';
@@ -39,6 +43,7 @@ import {
 import { setClientStage } from './leads';
 import { isUsableFilter, LIST_LIMIT, limitedList, matchesText, type LimitedList } from './lists';
 import { milestoneMoneyFields } from './money-access';
+import { replaceReviewLinks, reviewState } from './review-links';
 import { firstPeriod, planProject, type ProjectPlan } from './project-plan';
 import {
   getBusinessDb,
@@ -60,6 +65,7 @@ import {
   projectReviewPoints,
   proposals,
   proposalVersions,
+  reviewDecisions,
   reviewLinks,
   teamMembers,
 } from './schema';
@@ -76,14 +82,36 @@ export type ReviewPointRecord = typeof projectReviewPoints.$inferSelect;
 export type ProjectLinkRecord = typeof projectLinks.$inferSelect;
 export type CycleRecord = typeof projectCycles.$inferSelect;
 
+/** What a client was asked about one deliverable, and what they answered. */
+export type DeliverableLink = {
+  id: string;
+  state: ReviewState;
+  expiresAt: Date;
+  revokeReason: ReviewRevokeReason | null;
+  firstOpenedAt: Date | null;
+  createdAt: Date;
+  decisions: { decision: ReviewDecision; note: string | null; decidedByName: string; decidedAt: Date }[];
+};
+
 export type ProjectDetail = {
   project: ProjectRecord;
   clientName: string;
+  /** The language of the pages that the client opens. */
+  clientLocale: ClientLocale;
+  /** Nothing can be written to such a project any more. */
+  isAnonymized: boolean;
   leadMemberName: string | null;
   /** The approved proposal it was made from. */
   proposal: { id: string; number: string; versionNo: number } | null;
   /** Someone with the status `nonaktif` still has it, and it has to go to another person. */
-  deliverables: LimitedList<DeliverableRecord & { assigneeName: string | null; assigneeStatus: TeamStatus | null }>;
+  deliverables: LimitedList<
+    DeliverableRecord & {
+      assigneeName: string | null;
+      assigneeStatus: TeamStatus | null;
+      /** The newest first. */
+      links: DeliverableLink[];
+    }
+  >;
   milestones: LimitedList<MilestoneRecord>;
   reviewPoints: LimitedList<ReviewPointRecord>;
   links: LimitedList<ProjectLinkRecord>;
@@ -160,11 +188,20 @@ export async function getProject(id: string): Promise<ProjectDetail | null> {
   if (!isUuid(id)) return null;
   const db = getBusinessDb();
   const most = LIST_LIMIT + 1;
-  const [[found], deliverables, milestones, reviewPoints, links, cycles] = await Promise.all([
+  const ofDeliverables = and(
+    eq(reviewLinks.kind, 'deliverable'),
+    inArray(
+      reviewLinks.targetId,
+      db.select({ id: projectDeliverables.id }).from(projectDeliverables).where(eq(projectDeliverables.projectId, id)),
+    ),
+  );
+  const [[found], deliverables, milestones, reviewPoints, links, cycles, clientLinks, decisions] = await Promise.all([
     db
       .select({
         project: clientProjects,
         clientName: clients.name,
+        clientLocale: clients.locale,
+        anonymizedAt: clients.anonymizedAt,
         leadMemberName: teamMembers.name,
         proposalId: proposals.id,
         number: proposals.number,
@@ -202,15 +239,39 @@ export async function getProject(id: string): Promise<ProjectDetail | null> {
       .orderBy(asc(projectLinks.createdAt), asc(projectLinks.id))
       .limit(most),
     db.select().from(projectCycles).where(eq(projectCycles.projectId, id)).orderBy(desc(projectCycles.period)).limit(most),
+    db.select().from(reviewLinks).where(ofDeliverables).orderBy(desc(reviewLinks.createdAt)),
+    db
+      .select()
+      .from(reviewDecisions)
+      .where(inArray(reviewDecisions.linkId, db.select({ id: reviewLinks.id }).from(reviewLinks).where(ofDeliverables))),
   ]);
   if (!found) return null;
-  const { project, clientName, leadMemberName, proposalId, number, versionNo } = found;
+  const { project, clientName, clientLocale, anonymizedAt, leadMemberName, proposalId, number, versionNo } = found;
+  const now = new Date();
+  const linksOf = (deliverableId: string) =>
+    clientLinks
+      .filter(({ targetId }) => targetId === deliverableId)
+      .map((link): DeliverableLink => {
+        const its = decisions.filter(({ linkId }) => linkId === link.id);
+        const { id: linkId, expiresAt, revokeReason, firstOpenedAt, createdAt } = link;
+        return {
+          id: linkId,
+          state: reviewState(link, its, now),
+          expiresAt,
+          revokeReason,
+          firstOpenedAt,
+          createdAt,
+          decisions: its.map(({ decision, note, decidedByName, decidedAt }) => ({ decision, note, decidedByName, decidedAt })),
+        };
+      });
   return {
     project,
     clientName,
+    clientLocale,
+    isAnonymized: anonymizedAt !== null,
     leadMemberName,
     proposal: proposalId !== null && number !== null && versionNo !== null ? { id: proposalId, number, versionNo } : null,
-    deliverables: limitedList(deliverables.map(({ row, ...assignee }) => ({ ...row, ...assignee }))),
+    deliverables: limitedList(deliverables.map(({ row, ...assignee }) => ({ ...row, ...assignee, links: linksOf(row.id) }))),
     milestones: limitedList(milestones),
     reviewPoints: limitedList(reviewPoints),
     links: limitedList(links),
@@ -426,6 +487,19 @@ async function countOpenItems(tx: BusinessTx, projectId: string): Promise<OpenIt
 }
 
 /**
+ * Nobody waits for the client of a project that ends, so what was sent goes back to the team. A link that
+ * was answered stays readable.
+ */
+async function withdrawReviews(tx: BusinessTx, projectId: string, actor: Actor): Promise<void> {
+  const waiting = await tx
+    .update(projectDeliverables)
+    .set({ status: 'dikerjakan', revision: sql`${projectDeliverables.revision} + 1`, updatedAt: new Date() })
+    .where(and(eq(projectDeliverables.projectId, projectId), eq(projectDeliverables.status, 'review')))
+    .returning({ id: projectDeliverables.id });
+  for (const { id } of waiting) await replaceReviewLinks(tx, { kind: 'deliverable', targetId: id }, actor);
+}
+
+/**
  * Ends a project. `asksFor` says whether what is unfinished needs a confirmation. That names how much it
  * is: a save of an item leaves the revision of the project alone, so only the counts can tell that a
  * colleague has added something since the question.
@@ -458,6 +532,7 @@ function endProject(
       const seen = input.confirmOpenItems;
       const isSeen = seen?.deliverables === openItems.deliverables && seen.milestones === openItems.milestones;
       if (asksFor(openItems) && !isSeen) return { ...refusal('open_items'), openItems };
+      await withdrawReviews(tx, project.id, actor);
       await tx
         .update(clientProjects)
         .set({ ...end, closedOn: todayJakarta(), revision: project.revision + 1, updatedAt: new Date() })
@@ -623,7 +698,7 @@ function saveItem<T extends ItemTable>(
 }
 
 /** Null when it does not belong to this project. The caller holds the project. */
-async function lockItem<T extends ItemTable>(
+export async function lockItem<T extends ItemTable>(
   tx: BusinessTx,
   table: T,
   projectId: string,
@@ -692,7 +767,8 @@ async function nextSort(
 
 /**
  * The team sets every status except `review`, which comes with the request to the client. One that is
- * in review can be taken up again or finished by hand.
+ * in review can be taken up again or finished by hand. That closes the link of the client, and so does
+ * another title or another result, because the client would answer about something else.
  */
 export function saveDeliverable(
   input: DeliverableInput & ItemTarget,
@@ -712,7 +788,10 @@ export function saveDeliverable(
         if (status === 'review' && stored?.status !== 'review') return refusal('review_needs_request');
         const refused = assigneeId && assigneeId !== stored?.assigneeId ? await refuseMember(tx, assigneeId) : null;
         if (refused) return refused;
-        return stored || sort !== undefined ? {} : { sort: await nextSort(tx, projectDeliverables, project.id) };
+        if (!stored) return sort === undefined ? { sort: await nextSort(tx, projectDeliverables, project.id) } : {};
+        if (stored.status !== 'review' || changedFields(stored, { status, title, linkUrl }).length === 0) return {};
+        await replaceReviewLinks(tx, { kind: 'deliverable', targetId: stored.id }, actor);
+        return { status: status === undefined || status === 'review' ? 'dikerjakan' : status };
       },
     },
     actor,

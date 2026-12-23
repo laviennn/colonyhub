@@ -70,6 +70,24 @@ export type ReviewCopy = {
   contact: { heading: string; body: string; privateLink: string };
 };
 
+/** A deliverable: the client looks at the result elsewhere and approves it or asks for changes. */
+export type DeliverableCopy = Record<
+  | 'waiting'
+  | 'toAnswer'
+  | 'toResult'
+  | 'preparedFor'
+  | 'project'
+  | 'sentOn'
+  | 'until'
+  | 'resultHeading'
+  | 'resultHint'
+  | 'openResult'
+  | 'newTab'
+  | 'subject'
+  | 'link',
+  string
+> & { form: FormCopy };
+
 const en: ReviewCopy = {
   metaTitle: 'A document from colonyhub',
   skip: 'Skip to the document',
@@ -295,6 +313,116 @@ const id: ReviewCopy = {
 };
 
 export const REVIEW_COPY: Record<ClientLocale, ReviewCopy> = { en, id };
+
+const enDeliverable: DeliverableCopy = {
+  waiting: 'This result is waiting for your answer.',
+  toAnswer: 'Go to your answer',
+  toResult: 'See the answer',
+  preparedFor: 'Made for',
+  project: 'Project',
+  sentOn: 'Sent on',
+  until: 'You can answer until',
+  resultHeading: 'The result',
+  resultHint: 'Look at the result first, then come back to this page to answer. It opens in a new tab.',
+  openResult: 'Open the result',
+  newTab: '(new tab)',
+  subject: 'Result',
+  link: 'Link to the result',
+  form: {
+    ...en.form,
+    choices: {
+      ...en.form.choices,
+      setuju: { label: 'Approve', hint: 'This result is good as it is.' },
+      revisi: { label: 'Ask for changes', hint: 'Something needs to be different first.' },
+    },
+    errors: { ...en.form.errors, choice: 'Choose one of the two answers.' },
+    meaning: {
+      ...en.form.meaning,
+      setuju:
+        'By sending this you approve this result as you see it through the link on this page. We record your name, your answer and the time. You cannot change the answer on this page afterwards, but you can always contact us.',
+      revisi:
+        'You are not approving this result yet. We receive your message and record your name, your answer and the time. You cannot send a second answer through this link. When the changes are made, you get a new one.',
+    },
+    send: { ...en.form.send, setuju: 'Approve this result' },
+    failures: {
+      ...en.form.failures,
+      closed:
+        'This result can no longer be answered here. It was changed or withdrawn, or the last day to answer has passed. Your answer was not recorded. What you typed is still here, so you can send it to us on WhatsApp or by email.',
+    },
+    inDoubt: {
+      ...en.form.inDoubt,
+      closed:
+        'This result can no longer be answered here. It was changed or withdrawn, or the last day to answer has passed. We cannot tell whether the answer you sent before has arrived. Contact us and we will check. What you typed is still here, so you can send it along.',
+    },
+    notices: {
+      ...en.form.notices,
+      other:
+        'This result had already been answered, so what you just sent was not recorded. Below is the answer we have. If it is not right, contact us.',
+    },
+    results: {
+      ...en.form.results,
+      setuju: { heading: 'This result is approved', by: 'Approved by', after: 'Thank you. We will go on from here.' },
+    },
+    noScript:
+      'The form needs JavaScript, which is turned off in this browser. You can still open the result. To answer, send us your decision on WhatsApp or by email.',
+  },
+};
+
+const idDeliverable: DeliverableCopy = {
+  waiting: 'Hasil ini menunggu jawaban Anda.',
+  toAnswer: 'Ke bagian jawaban',
+  toResult: 'Lihat jawabannya',
+  preparedFor: 'Dibuat untuk',
+  project: 'Proyek',
+  sentOn: 'Dikirim',
+  until: 'Bisa dijawab sampai',
+  resultHeading: 'Hasil kerja',
+  resultHint: 'Lihat dulu hasilnya, lalu kembali ke halaman ini untuk menjawab. Hasilnya terbuka di tab baru.',
+  openResult: 'Buka hasilnya',
+  newTab: '(tab baru)',
+  subject: 'Hasil',
+  link: 'Tautan hasil',
+  form: {
+    ...id.form,
+    choices: {
+      ...id.form.choices,
+      setuju: { label: 'Setujui', hint: 'Hasil ini sudah sesuai.' },
+      revisi: { label: 'Minta revisi', hint: 'Ada yang perlu diubah dulu.' },
+    },
+    errors: { ...id.form.errors, choice: 'Pilih salah satu dari dua jawaban.' },
+    meaning: {
+      ...id.form.meaning,
+      setuju:
+        'Dengan mengirim ini, Anda menyetujui hasil yang Anda lihat lewat tautan di halaman ini. Kami mencatat nama, jawaban, dan waktunya. Setelah dikirim, jawaban tidak bisa diubah di halaman ini, tetapi Anda selalu bisa menghubungi kami.',
+      revisi:
+        'Anda belum menyetujui hasil ini. Kami menerima pesan Anda dan mencatat nama, jawaban, dan waktunya. Tautan ini hanya bisa dijawab sekali. Setelah revisinya jadi, Anda mendapat tautan baru.',
+    },
+    send: { ...id.form.send, setuju: 'Setujui hasil ini' },
+    failures: {
+      ...id.form.failures,
+      closed:
+        'Hasil ini sudah tidak bisa dijawab di sini. Isinya sudah berubah, tautannya ditutup, atau waktu menjawabnya habis. Jawaban Anda tidak tercatat. Tulisan Anda masih ada di sini, jadi bisa dikirim ke kami lewat WhatsApp atau email.',
+    },
+    inDoubt: {
+      ...id.form.inDoubt,
+      closed:
+        'Hasil ini sudah tidak bisa dijawab di sini. Isinya sudah berubah, tautannya ditutup, atau waktu menjawabnya habis. Kami belum bisa memastikan apakah jawaban yang Anda kirim sebelumnya sudah masuk. Hubungi kami supaya kami periksa. Tulisan Anda masih ada di sini, jadi bisa ikut dikirim.',
+    },
+    notices: {
+      ...id.form.notices,
+      other:
+        'Hasil ini sudah dijawab sebelumnya, jadi yang baru saja Anda kirim tidak tercatat. Di bawah ini jawaban yang ada pada kami. Kalau tidak sesuai, hubungi kami.',
+    },
+    results: {
+      ...id.form.results,
+      setuju: { heading: 'Hasil ini sudah disetujui', by: 'Disetujui oleh', after: 'Terima kasih. Kami lanjutkan dari sini.' },
+    },
+    noScript:
+      'Formulir ini membutuhkan JavaScript, yang sedang mati di browser Anda. Hasilnya tetap bisa dibuka. Untuk menjawab, kirim keputusan Anda lewat WhatsApp atau email.',
+  },
+};
+
+export const DELIVERABLE_COPY: Record<ClientLocale, DeliverableCopy> = { en: enDeliverable, id: idDeliverable };
 
 /**
  * For a link that opens nothing. Always in both languages: the language of a closed link would tell it

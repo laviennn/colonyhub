@@ -37,6 +37,13 @@ it('after a lost answer asks again with the same id, and replaces the link nobod
   expect(third!.operationId).not.toBe(first!.operationId);
 });
 
+it('sends a deliverable with the review point it is for', async () => {
+  fetchMock.mockResolvedValueOnce(ok('token'));
+  await createLinkMaker(createSender(), { deliverableId: 'd1', revision: 2, reviewPointId: 'r1' })();
+  const url = '/api/business/deliverables/d1/request-review';
+  expect(calls()).toEqual([{ url, expectedRevision: 2, reviewPointId: 'r1', operationId: expect.any(String) }]);
+});
+
 it('sends for the first time when the lost request never arrived', async () => {
   const make = sending();
   fetchMock.mockRejectedValueOnce(new TypeError('offline')).mockResolvedValueOnce(ok('token'));
