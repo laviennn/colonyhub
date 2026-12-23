@@ -1,7 +1,6 @@
-import os from 'node:os';
 import path from 'node:path';
 import { defineConfig } from '@playwright/test';
-import { CC_PORT, CC_URL, databaseUrl, FIRST_ADMIN_EMAIL, PASSWORD, WEB_PORT, WEB_URL } from './e2e-business/settings';
+import { CC_PORT, CC_URL, FIRST_ADMIN_EMAIL, PASSWORD, SERVER_ENV, WEB_PORT, WEB_URL } from './e2e-business/settings';
 
 /**
  * The business suite: both apps with the switch on, on a Postgres database that every run wipes. Like
@@ -10,27 +9,8 @@ import { CC_PORT, CC_URL, databaseUrl, FIRST_ADMIN_EMAIL, PASSWORD, WEB_PORT, WE
  * The guard on the database is in settings.ts and runs while this file loads. The wipe is not in this
  * file, because workers, --list and the UI mode load it too.
  */
-const sharedEnv: Record<string, string> = {
-  BUSINESS_SUITE_ENABLED: '1',
-  DATABASE_URL: databaseUrl,
-  PUBLIC_WEB_URL: WEB_URL,
-  COMMAND_CENTER_URL: CC_URL,
-  CRON_SECRET: 'e2e-test-cron-secret',
-  // The defaults are tested in e2e/accounts.spec.ts.
-  LOGIN_RATE_LIMIT: '60',
-  // Empty wins over an .env.local, so no run can reach a real file store or alert channel.
-  BLOB_READ_WRITE_TOKEN: '',
-  BLOB_PRIVATE_READ_WRITE_TOKEN: '',
-  BLOB_PRIVATE_STORE_ID: '',
-  BLOB_PUBLIC_READ_WRITE_TOKEN: '',
-  BLOB_PUBLIC_STORE_ID: '',
-  OPS_ALERT_WEBHOOK_URL: '',
-  VERCEL: '',
-  VERCEL_ENV: '',
-  COLONYHUB_FILES_DIR: path.join(os.tmpdir(), 'colonyhub-business-e2e-files'),
-};
-
-const prepare = `pnpm --filter @colonyhub/db exec tsx "${path.join(__dirname, 'e2e-business/prepare-database.mts')}"`;
+// The same pinned runner as db:migrate and db:seed.
+const prepare = `pnpm dlx tsx@4.23.15 "${path.join(__dirname, 'e2e-business/prepare-database.mts')}"`;
 const start = (app: string, port: string) =>
   `pnpm --filter @colonyhub/${app} exec next start --hostname 127.0.0.1 --port ${port}`;
 
@@ -62,7 +42,7 @@ export default defineConfig({
       timeout: 90_000,
       stdout: 'pipe',
       stderr: 'pipe',
-      env: { ...sharedEnv, INITIAL_ADMIN_EMAIL: FIRST_ADMIN_EMAIL, INITIAL_ADMIN_PASSWORD: PASSWORD },
+      env: { ...SERVER_ENV, INITIAL_ADMIN_EMAIL: FIRST_ADMIN_EMAIL, INITIAL_ADMIN_PASSWORD: PASSWORD },
     },
     {
       name: 'web',
@@ -72,7 +52,7 @@ export default defineConfig({
       timeout: 60_000,
       stdout: 'pipe',
       stderr: 'pipe',
-      env: sharedEnv,
+      env: SERVER_ENV,
     },
   ],
 });

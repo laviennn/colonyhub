@@ -1,12 +1,15 @@
 import crypto from 'node:crypto';
-import type { ClientInput, QuickLeadInput, RenewalInput } from '@colonyhub/content/business';
+import type { AccessRecordInput, ClientInput, QuickLeadInput, RenewalInput } from '@colonyhub/content/business';
 import { shiftDate, todayJakarta } from '@colonyhub/content/business';
 import {
   createQuickLead,
   getClient,
   getLead,
   getRenewal,
+  listClients,
   listLeads,
+  listRenewals,
+  saveAccessRecord,
   saveClient,
   saveRenewal,
   updateLead,
@@ -84,12 +87,28 @@ export const data = {
       ),
     ),
 
+  addAccess: (clientId: string, overrides: Partial<AccessRecordInput> = {}) =>
+    done(
+      saveAccessRecord(
+        { clientId, serviceName: 'Hosting', holderName: 'Budi Contoh', grantedOn: todayJakarta(), ...overrides },
+        actorOf('superadmin'),
+        newOperation(),
+      ),
+    ),
+
   /** Changes a lead the way a colleague would while a test has it open. */
   changeLead: async (id: string, patch: Parameters<typeof updateLead>[1]) =>
     done(updateLead(id, patch, (await getLead(id))!.revision, actorOf('clientsEdit'), newOperation())),
 
   leadsNamed: async (q: string) => (await listLeads({ q })).items,
+  /** How many clients, leads and renewals there are, to see that a refused change stored nothing. */
+  counts: async () => {
+    const lists = await Promise.all([listClients(), listLeads(), listRenewals()]);
+    return lists.map(({ items }) => items.length);
+  },
   lead: getLead,
   client: getClient,
   renewal: getRenewal,
 };
+
+export type Data = typeof data;

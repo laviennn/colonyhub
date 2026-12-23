@@ -1,6 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
 import { shiftDate, todayJakarta } from '@colonyhub/content/business';
 import { startCommandCenter, type OwnServer } from '../e2e/own-server';
+import type { Api } from './api';
+import type { Data } from './data';
 import {
   expect,
   expectNoSidewaysScroll,
@@ -13,7 +15,7 @@ import {
   uniqueName,
   uniqueWhatsapp,
 } from './fixtures';
-import { databaseUrl } from './settings';
+import { SERVER_ENV } from './settings';
 
 const LEADS = '/api/business/leads';
 const addLeadButton = (page: Page) => page.getByRole('button', { name: '+ Catat prospek' });
@@ -66,6 +68,7 @@ test.describe('Leads', () => {
       await expect(noticeOf(page)).toContainText(`${name} dipindahkan ke ${stage}.`);
       await expectPanelClosed(page);
       await stages.getByRole('button', { name: new RegExp(`^${stage} \\(`) }).click();
+      await expect(card).toBeVisible();
       await expect(page.locator(`[data-stage="${stage.toLowerCase()}"]`)).toContainText(name);
     }
 
@@ -79,6 +82,7 @@ test.describe('Leads', () => {
     await dialog.getByRole('button', { name: 'Pindahkan' }).click();
     await expectPanelClosed(page);
     await stages.getByRole('button', { name: /^Kalah \(/ }).click();
+    await expect(card).toBeVisible();
     await expect(card).toContainText('Alasan: Anggaran belum cocok');
     await expectNoSidewaysScroll(page);
 
@@ -178,13 +182,21 @@ test.describe('The side panel and the keyboard', () => {
     const name = panel.getByLabel('Nama', { exact: true });
     await expect(name).toBeFocused();
     await expect(page.locator('.cc-shell')).toHaveAttribute('inert');
-    for (let i = 0; i < 20; i++) {
+    const places: string[] = [];
+    for (let i = 0; i < 40; i++) {
       await page.keyboard.press('Tab');
-      // Between the last and the first field the browser itself has the focus for one step.
-      const isInside = () =>
-        page.evaluate(() => document.activeElement === document.body || !!document.activeElement?.closest('.cc-panel'));
-      expect(await isInside(), `after ${i + 1} times Tab`).toBe(true);
+      places.push(
+        await page.evaluate(() => {
+          const { activeElement } = document;
+          if (activeElement?.closest('.cc-panel')) return 'panel';
+          return activeElement === document.body ? 'browser' : 'page';
+        }),
+      );
     }
+    // Between the last and the first field the browser itself has the focus for one step, never for two.
+    expect(places).not.toContain('page');
+    expect(places.join(' ')).not.toContain('browser browser');
+    expect(places.filter((place) => place === 'browser').length, 'times round the panel').toBeGreaterThan(0);
 
     await page.keyboard.press('Escape');
     await expectPanelClosed(page);
@@ -276,42 +288,118 @@ test.describe('Clients', () => {
 test.describe('Permissions', () => {
   const CHANGE_BUTTONS = /Catat|Tambah|Ubah|Pindahkan|Hapus data|Sudah diperpanjang|dicabut/;
 
+  type Records = Awaited<ReturnType<typeof addRecords>>;
+  async function addRecords(data: Data) {
+    const lead = await data.addLead();
+    const { clientId, clientName } = lead;
+    const renewal = await data.addRenewal({ clientId });
+    const access = await data.addAccess(clientId);
+    const { client, contacts } = (await data.client(clientId))!;
+    return { lead, clientId, clientName, renewal, access, client, contact: contacts[0]! };
+  }
+
+  /** Every screen with a text everyone may read and the buttons that change something, by their full name. */
+  const screensOf = ({ clientId, clientName, renewal, contact, access }: Records) => [
+    { path: '/clients', text: clientName, buttons: ['+ Catat prospek', `Pindahkan ${clientName}`] },
+    { path: '/clients?bagian=klien', text: clientName, buttons: ['+ Catat prospek', '+ Tambah klien'] },
+    {
+      path: '/clients?bagian=perpanjangan',
+      text: renewal.name,
+      buttons: ['+ Tambah perpanjangan', `Sudah diperpanjang ${renewal.name}`, `Ubah ${renewal.name}`],
+    },
+    {
+      path: `/clients/${clientId}`,
+      text: access.holderName,
+      buttons: [
+        'Ubah klien',
+        '+ Tambah kontak',
+        `Ubah kontak ${contact.name}`,
+        '+ Tambah perpanjangan',
+        `Sudah diperpanjang ${renewal.name}`,
+        `Ubah ${renewal.name}`,
+        '+ Catat akses',
+        `Akses dicabut (${access.serviceName}, ${access.holderName})`,
+        'Hapus data pribadi',
+      ],
+    },
+  ];
+  const LEAD_BUTTONS = ['Catat aktivitas', 'Pindahkan', 'Ubah'];
+  const openLead = (page: Page, name: string) =>
+    openPanel(page, page.getByRole('button', { name, exact: true }), name);
+
+  /** Every change of this module, valid and in an order in which each one can succeed. */
+  const changesOf = ({ lead, clientId, client, renewal, access, contact }: Records, data: Data) => {
+    const today = todayJakarta();
+    const clientPath = `/api/business/clients/${clientId}`;
+    const renewalPath = `/api/business/renewals/${renewal.id}`;
+    const newRenewal = { clientId, kind: 'hosting', name: uniqueName('Hosting'), expiresOn: '2030-01-01', payer: 'klien' };
+    return [
+      (api: Api) => api.create(LEADS, data.quickLead()),
+      (api: Api) => api.create(`${LEADS}/${lead.id}/activities`, { happenedOn: today, channel: 'email', summary: 'Contoh' }),
+      (api: Api) => api.change(`${LEADS}/${lead.id}`, lead.revision, { title: 'Diubah' }),
+      (api: Api) => api.create('/api/business/clients', { name: uniqueName(), kind: 'perusahaan', firstSource: 'iklan' }),
+      (api: Api) =>
+        api.change(clientPath, client.revision, { name: client.name, kind: 'perorangan', firstSource: client.firstSource }),
+      (api: Api) => api.create(`${clientPath}/contacts`, { name: 'Siti Contoh' }),
+      (api: Api) => api.change(`${clientPath}/contacts/${contact.id}`, contact.revision, { name: 'Sari Contoh' }),
+      (api: Api) => api.create(`${clientPath}/access`, { serviceName: 'Domain', holderName: 'Siti Contoh', grantedOn: today }),
+      (api: Api) => api.create(`${clientPath}/access/${access.id}/revoke`, { revokedOn: today }),
+      (api: Api) => api.create('/api/business/renewals', newRenewal),
+      (api: Api) => api.change(renewalPath, renewal.revision, { ...newRenewal, expiresOn: renewal.expiresOn }),
+      (api: Api) => api.change(`${renewalPath}/extend`, renewal.revision + 1, { expiresOn: '2030-01-01' }),
+      (api: Api) => api.send('POST', `${clientPath}/anonymize`, { body: { operationId: crypto.randomUUID() } }),
+    ];
+  };
+
+  /** Sends every change, expects the same refusal each time, and that nothing was stored. */
+  async function expectAllRefused(api: Api, data: Data, refusal: [status: number, code: string]) {
+    const records = await addRecords(data);
+    const before = JSON.stringify([await data.client(records.clientId), await data.counts()]);
+    const answers: unknown[] = [];
+    for (const change of changesOf(records, data)) {
+      const { status, body } = await change(api);
+      answers.push([status, body.code]);
+    }
+    expect(answers).toEqual(answers.map(() => refusal));
+    expect(JSON.stringify([await data.client(records.clientId), await data.counts()])).toBe(before);
+  }
+
+  test('superadmin has every button and every change succeeds', async ({ page, data, api }) => {
+    const records = await addRecords(data);
+    for (const { path, text, buttons } of screensOf(records)) {
+      await open(page, path);
+      await expect(page.locator('main')).toContainText(text);
+      for (const name of buttons) await expect(page.getByRole('button', { name, exact: true }), path).toBeVisible();
+    }
+    await open(page, '/clients');
+    const panel = await openLead(page, records.clientName);
+    for (const name of LEAD_BUTTONS) await expect(panel.getByRole('button', { name, exact: true })).toBeVisible();
+
+    const statuses: number[] = [];
+    for (const change of changesOf(records, data)) statuses.push((await change(api)).status);
+    expect(statuses).toEqual([201, 201, 200, 201, 200, 201, 200, 201, 200, 201, 200, 200, 200]);
+  });
+
   test.describe('view', () => {
     test.use({ role: 'clientsView' });
 
-    test('shows everything without a button to change it, and the API refuses', async ({ page, data, api }) => {
-      const lead = await data.addLead();
-      const renewal = await data.addRenewal({ clientId: lead.clientId });
-      await open(page, '/clients');
-      await expect(cardOf(page, lead.clientName)).toBeVisible();
-      await expect(page.getByRole('button', { name: CHANGE_BUTTONS })).toHaveCount(0);
-      const panel = await openPanel(page, page.getByRole('button', { name: lead.clientName, exact: true }), lead.clientName);
-      await expect(panel.getByRole('heading', { name: 'Aktivitas' })).toBeVisible();
-      await expect(panel.getByRole('button', { name: CHANGE_BUTTONS })).toHaveCount(0);
-
-      for (const [path, text] of [
-        ['/clients?bagian=klien', lead.clientName],
-        ['/clients?bagian=perpanjangan', renewal.name],
-        [`/clients/${lead.clientId}`, renewal.name],
-      ] as const) {
+    test('shows everything without a button to change it', async ({ page, data }) => {
+      const records = await addRecords(data);
+      for (const { path, text, buttons } of screensOf(records)) {
         await open(page, path);
         await expect(page.locator('main')).toContainText(text);
-        await expect(page.getByRole('button', { name: CHANGE_BUTTONS })).toHaveCount(0);
+        for (const name of buttons) await expect(page.getByRole('button', { name, exact: true }), path).toHaveCount(0);
+        await expect(page.getByRole('button', { name: CHANGE_BUTTONS }), path).toHaveCount(0);
       }
+      await open(page, '/clients');
+      const panel = await openLead(page, records.clientName);
+      await expect(panel.getByRole('heading', { name: 'Aktivitas' })).toBeVisible();
+      await expect(panel.getByRole('button', { name: CHANGE_BUTTONS })).toHaveCount(0);
+    });
 
+    test('may read, and the API refuses every change', async ({ data, api }) => {
       expect((await api.get(LEADS)).status).toBe(200);
-      const refused = [
-        await api.create(LEADS, data.quickLead()),
-        await api.create(`${LEADS}/${lead.id}/activities`, { happenedOn: todayJakarta(), channel: 'email', summary: 'Contoh' }),
-        await api.change(`${LEADS}/${lead.id}`, lead.revision, { title: 'Diubah' }),
-        await api.change(`/api/business/renewals/${renewal.id}/extend`, renewal.revision, { expiresOn: '2030-01-01' }),
-        await api.send('POST', `/api/business/clients/${lead.clientId}/anonymize`, {
-          body: { operationId: crypto.randomUUID() },
-        }),
-      ];
-      expect(refused.map(({ status, body }) => [status, body.code])).toEqual(refused.map(() => [403, 'forbidden']));
-      expect(await data.lead(lead.id)).toMatchObject({ title: lead.title, revision: lead.revision, activities: [] });
-      expect((await data.client(lead.clientId))!.client.anonymizedAt).toBeNull();
+      await expectAllRefused(api, data, [403, 'forbidden']);
     });
   });
 
@@ -357,6 +445,7 @@ test.describe('Permissions', () => {
       }
       await expect(page.locator('.cc-sidebar a[href="/clients"]')).toHaveCount(0);
       expect((await api.get(LEADS)).status).toBe(403);
+      await expectAllRefused(api, data, [403, 'forbidden']);
     });
   });
 
@@ -370,6 +459,7 @@ test.describe('Permissions', () => {
       }
       const answer = await api.get(LEADS);
       expect([answer.status, answer.body.code]).toEqual([401, 'session_required']);
+      await expectAllRefused(api, data, [401, 'session_required']);
     });
   });
 });
@@ -378,7 +468,7 @@ test.describe('With the business suite switched off', () => {
   let server: OwnServer;
   // The same database, so the session is valid there and only the switch can be the reason.
   test.beforeAll(async () => {
-    server = await startCommandCenter('business-off', { BUSINESS_SUITE_ENABLED: undefined, DATABASE_URL: databaseUrl });
+    server = await startCommandCenter('business-off', { ...SERVER_ENV, BUSINESS_SUITE_ENABLED: '' });
   });
   test.afterAll(() => server?.stop());
 

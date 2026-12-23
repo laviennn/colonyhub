@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util';
 import postgres from 'postgres';
 import { isLocalDatabase, readConnectionTarget } from './connection-target';
 
-export { isLocalDatabase, readConnectionTarget } from './connection-target';
+export { isLocalDatabase, readConnectionTarget, type ConnectionTarget } from './connection-target';
 
 const MIGRATION_TARGETS = ['local', 'preview', 'production'] as const;
 export type MigrationTarget = (typeof MIGRATION_TARGETS)[number];
