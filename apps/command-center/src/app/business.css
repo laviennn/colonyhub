@@ -1272,6 +1272,42 @@ html:has(.cc-biz .cc-form-actions) {
   }
 }
 
+/* ---------- Creators ---------- */
+.cc-capital {
+  display: inline-block;
+}
+
+.cc-capital::first-letter {
+  text-transform: uppercase;
+}
+
+.cc-facts dd li + li {
+  margin-top: 8px;
+}
+
+.cc-money-facts dd {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-results {
+  display: grid;
+  gap: 6px;
+  padding-left: 12px;
+  border-left: 1.5px solid var(--periwinkle);
+  font-size: 0.875rem;
+}
+
+.cc-results li {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+
+.cc-results span {
+  color: var(--cc-text-muted);
+}
+
 /* ---------- Phones ---------- */
 @media (max-width: 768px) {
   .cc-notice {
