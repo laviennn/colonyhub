@@ -25,6 +25,16 @@ export type OpsAlertPayload = {
   timestamp: string;
 };
 
+export type DailyJobsAlertPayload = {
+  event: 'business_daily.failed';
+  severity: 'warning';
+  service: 'colonyhub-command-center';
+  /** Names from DAILY_JOBS. What went wrong is in worker_runs, and nothing here is about a client. */
+  failedJobs: string[];
+  correlationId: string;
+  timestamp: string;
+};
+
 export type OpsAlertOutcome = {
   triggered: boolean;
   channel: 'webhook' | 'log_only' | 'invalid_config';
@@ -93,7 +103,22 @@ export async function notifyRepeatedSyncFailure(input: RepeatedSyncFailureInput)
     return { triggered: false, channel: 'log_only', ok: true };
   }
 
-  const payload = buildRepeatedSyncFailurePayload(input, threshold);
+  return deliverAlert(buildRepeatedSyncFailurePayload(input, threshold));
+}
+
+/** Every failed run is reported, because the next one is hours away or never comes. */
+export async function notifyDailyJobsFailure(input: { failedJobs: string[]; correlationId: string }): Promise<OpsAlertOutcome> {
+  return deliverAlert({
+    event: 'business_daily.failed',
+    severity: 'warning',
+    service: 'colonyhub-command-center',
+    failedJobs: input.failedJobs,
+    correlationId: input.correlationId,
+    timestamp: new Date().toISOString(),
+  });
+}
+
+async function deliverAlert(payload: OpsAlertPayload | DailyJobsAlertPayload): Promise<OpsAlertOutcome> {
   const body = JSON.stringify(payload);
   console.error(`[ops-alert] ${body}`);
 

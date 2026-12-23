@@ -3,6 +3,8 @@ import {
   hasDatabaseUrl,
   hasMenuPermission,
   isBusinessSuiteEnabled,
+  isDailyWorkerLate,
+  latestWorkerRuns,
   listAuthors,
   listCategories,
   listRoles,
@@ -10,6 +12,7 @@ import {
 } from '@colonyhub/db';
 import { AppShell } from '@/components/AppShell';
 import { BusinessProfilePanel } from '@/components/business/settings/BusinessProfilePanel';
+import { SchedulerCard } from '@/components/business/settings/SchedulerCard';
 import { BusinessScreen } from '@/components/business/shared/BusinessScreen';
 import { SettingsClient } from '@/components/SettingsClient';
 import { requireUser } from '@/lib/session';
@@ -41,12 +44,15 @@ export default async function SettingsPage() {
 
   // The profile holds the bank accounts: for anyone else it is not even read.
   const showsProfile = user.isSuperAdmin && isBusinessSuiteEnabled();
-  const [roles, authors, categories, users, profile] = await Promise.all([
+  const showsScheduler = showsProfile && hasDatabaseUrl();
+  const [roles, authors, categories, users, profile, runs, isLate] = await Promise.all([
     listRoles(),
     listAuthors(),
     listCategories(),
     listUsers(),
     showsProfile && hasDatabaseUrl() ? getBusinessProfile() : null,
+    showsScheduler ? latestWorkerRuns() : [],
+    showsScheduler ? isDailyWorkerLate(new Date()) : false,
   ]);
 
   return (
@@ -63,6 +69,7 @@ export default async function SettingsPage() {
       {showsProfile ? (
         <BusinessScreen>
           <BusinessProfilePanel profile={profile} hasDatabase={hasDatabaseUrl()} />
+          {showsScheduler ? <SchedulerCard runs={runs} isLate={isLate} /> : null}
         </BusinessScreen>
       ) : null}
 

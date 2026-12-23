@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import files from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { getPostgresDb, rateLimits, registerFile, storedFiles, users, workerRuns } from '@colonyhub/db';
+import { getPostgresDb, listRoles, rateLimits, registerFile, storedFiles, users, workerRuns } from '@colonyhub/db';
 import { resetBusinessTestDatabase } from '@colonyhub/db/business/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as daily from '@/app/api/cron/business-daily/route';
@@ -26,6 +26,7 @@ beforeEach(() => {
   vi.stubEnv('CRON_SECRET', SECRET);
   vi.stubEnv('VERCEL_ENV', '');
   vi.stubEnv('BUSINESS_SUITE_ENABLED', '');
+  vi.stubEnv('OPS_ALERT_WEBHOOK_URL', '');
   for (const method of ['error', 'info'] as const) vi.spyOn(console, method).mockImplementation(() => {});
 });
 afterEach(() => {
@@ -145,6 +146,44 @@ describe.skipIf(!databaseUrl)('cron routes', () => {
     vi.stubEnv('VERCEL', '');
     expect((await call(daily)).status).toBe(200);
     expect(objects()).toBe(0);
+  });
+
+  it('sends the morning email once in three calls, and none without a mail service', async () => {
+    vi.stubEnv('BUSINESS_SUITE_ENABLED', '1');
+    vi.stubEnv('RESEND_API_KEY', '');
+    const mails = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ id: 'surat-1' }));
+    const role = (await listRoles()).find(({ slug }) => slug === 'superadmin')!;
+    await getPostgresDb()
+      .insert(users)
+      .values({ email: 'satu@contoh.test', passwordHash: 'x', displayName: 'Satu', roleId: role.id, digestEnabled: true });
+    const digestOf = async () => (await (await call(daily)).json()).jobs['morning-digest'];
+    expect(await digestOf()).toEqual({ sent: 0 });
+    expect(mails).not.toHaveBeenCalled();
+
+    // The scheduler never ran well before today, which is something to tell a superadmin.
+    await getPostgresDb().delete(workerRuns);
+    vi.stubEnv('RESEND_API_KEY', 'kunci-tes');
+    vi.stubEnv('DIGEST_FROM', 'ringkasan@contoh.test');
+    expect(await digestOf()).toEqual({ sent: 1, empty: 0, failed: 0 });
+    for (let n = 0; n < 2; n += 1) expect(await digestOf()).toEqual({ sent: 0, empty: 0, failed: 0 });
+    expect(mails).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a failed run by the names of its jobs only', async () => {
+    await addOldRows(1);
+    vi.stubEnv('VERCEL', '1');
+    vi.stubEnv('OPS_ALERT_WEBHOOK_URL', 'https://peringatan.contoh.test/kirim');
+    const alerts = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response());
+    const { correlationId } = await (await call(daily)).json();
+    expect(alerts).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(alerts.mock.calls[0]![1]!.body as string)).toEqual({
+      event: 'business_daily.failed',
+      severity: 'warning',
+      service: 'colonyhub-command-center',
+      failedJobs: ['stored-files'],
+      correlationId,
+      timestamp: expect.any(String),
+    });
   });
 
   it('records article runs, and publishes even when that is impossible', async () => {

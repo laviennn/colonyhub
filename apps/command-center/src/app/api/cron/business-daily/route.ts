@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { hasDatabaseUrl, recordWorkerRun } from '@colonyhub/db';
 import { authorizeCron, refuseCron } from '@/lib/cron-auth';
 import { DAILY_JOBS, runDailyJobs } from '@/lib/daily-jobs';
+import { notifyDailyJobsFailure } from '@/lib/ops-alert';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -30,6 +31,7 @@ async function handleTrigger(request: Request) {
   );
   const ok = summary.failedJobs.length === 0;
   console[ok ? 'info' : 'error'](`[cron/business-daily] ${JSON.stringify(summary)}`);
+  if (!ok) await notifyDailyJobsFailure({ failedJobs: summary.failedJobs, correlationId });
   return NextResponse.json({ ok, ...summary }, { status: ok ? 200 : 500 });
 }
 
