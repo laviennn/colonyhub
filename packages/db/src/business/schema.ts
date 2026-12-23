@@ -13,6 +13,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import type {
   BankAccount,
@@ -23,12 +24,20 @@ import type {
   ClientStage,
   CycleStatus,
   DeliverableStatus,
+  ExpenseFund,
+  InvoiceBillingSnapshot,
+  InvoiceKind,
+  InvoiceLineInput,
+  InvoiceStatus,
   LeadChannel,
   LeadSource,
   LeadStage,
+  LineKind,
   MilestoneStatus,
   Model,
+  MoneyStatus,
   OpenLeadStage,
+  PaymentMethod,
   Period,
   ProjectStage,
   ProjectStatus,
@@ -38,6 +47,7 @@ import type {
   RenewalKind,
   RenewalPayer,
   RenewalStatus,
+  RetainerStatus,
   ReviewDecision,
   ReviewKind,
   ReviewRevokeReason,
@@ -523,11 +533,16 @@ export const projectMilestones = pgTable(
      */
     sourceMilestoneId: uuid('source_milestone_id'),
     sourceInstallmentId: uuid('source_installment_id'),
+    /** The draft or issued invoice that bills it now (phase 5). Null again once that one is cancelled. */
+    invoiceId: uuid('invoice_id').references((): AnyPgColumn => invoices.id, { onDelete: 'restrict' }),
     revision: integer('revision').notNull().default(1),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [index('project_milestones_project_sort_idx').on(t.projectId, t.sort)],
+  (t) => [
+    index('project_milestones_project_sort_idx').on(t.projectId, t.sort),
+    index('project_milestones_invoice_idx').on(t.invoiceId),
+  ],
 );
 
 /** When the client is asked to look at the work. */
@@ -583,4 +598,201 @@ export const projectCycles = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [uniqueIndex('project_cycles_period_uidx').on(t.projectId, t.period)],
+);
+
+/**
+ * Finance (phase 5). The CHECK constraints are in 0009_finance.sql. No total of a report is stored: they
+ * all come from these rows.
+ */
+export const retainers = pgTable(
+  'retainers',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => clients.id, { onDelete: 'restrict' }),
+    projectId: uuid('project_id').references(() => clientProjects.id, { onDelete: 'restrict' }),
+    leadId: uuid('lead_id').references(() => leads.id, { onDelete: 'restrict' }),
+    proposalVersionId: uuid('proposal_version_id').references(() => proposalVersions.id, { onDelete: 'restrict' }),
+    name: text('name').notNull(),
+    model: text('model').$type<Model>(),
+    linesJson: jsonb('lines_json').$type<InvoiceLineInput[]>().notNull(),
+    issueDay: integer('issue_day').notNull(),
+    dueInDays: integer('due_in_days').notNull().default(14),
+    startsOn: date('starts_on'),
+    /** Null goes on until someone stops it. */
+    endsOn: date('ends_on'),
+    /** The month that is billed next. Never null while it is active. */
+    nextPeriod: text('next_period').$type<Period>(),
+    status: text('status').$type<RetainerStatus>().notNull().default('menunggu'),
+    revision: integer('revision').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('retainers_proposal_version_uidx').on(t.proposalVersionId),
+    index('retainers_client_idx').on(t.clientId),
+    index('retainers_status_next_period_idx').on(t.status, t.nextPeriod),
+  ],
+);
+
+export const invoices = pgTable(
+  'invoices',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    /** Given when it is issued. A cancelled one keeps it. */
+    number: text('number'),
+    clientId: uuid('client_id')
+      .notNull()
+      .references(() => clients.id, { onDelete: 'restrict' }),
+    projectId: uuid('project_id').references(() => clientProjects.id, { onDelete: 'restrict' }),
+    leadId: uuid('lead_id').references(() => leads.id, { onDelete: 'restrict' }),
+    retainerId: uuid('retainer_id').references(() => retainers.id, { onDelete: 'restrict' }),
+    retainerPeriod: text('retainer_period').$type<Period>(),
+    /** What it was made for, also after it is cancelled. That milestone can be gone by then. */
+    sourceMilestoneId: uuid('source_milestone_id'),
+    kind: text('kind').$type<InvoiceKind>().notNull().default('lainnya'),
+    model: text('model').$type<Model>(),
+    locale: text('locale').$type<ClientLocale>().notNull(),
+    status: text('status').$type<InvoiceStatus>().notNull().default('draft'),
+    /** On a draft these two are only a suggestion. */
+    issueOn: date('issue_on'),
+    dueOn: date('due_on'),
+    billingSnapshot: jsonb('billing_snapshot').$type<InvoiceBillingSnapshot>(),
+    serviceTotal: bigint('service_total', { mode: 'number' }).notNull(),
+    passthroughTotal: bigint('passthrough_total', { mode: 'number' }).notNull(),
+    total: bigint('total', { mode: 'number' }).notNull(),
+    notes: text('notes'),
+    issuedAt: timestamp('issued_at', { withTimezone: true }),
+    voidReason: text('void_reason'),
+    writtenOffAmount: bigint('written_off_amount', { mode: 'number' }).notNull().default(0),
+    writtenOffOn: date('written_off_on'),
+    writeOffReason: text('write_off_reason'),
+    revision: integer('revision').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex('invoices_number_uidx').on(t.number),
+    uniqueIndex('invoices_retainer_period_uidx').on(t.retainerId, t.retainerPeriod).where(sql`(${t.status} <> 'batal'::text)`),
+    uniqueIndex('invoices_source_milestone_uidx').on(t.sourceMilestoneId).where(sql`(${t.status} <> 'batal'::text)`),
+    index('invoices_status_due_idx').on(t.status, t.dueOn),
+    index('invoices_client_idx').on(t.clientId),
+    index('invoices_project_idx').on(t.projectId),
+  ],
+);
+
+export const invoiceLines = pgTable(
+  'invoice_lines',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    invoiceId: uuid('invoice_id')
+      .notNull()
+      .references(() => invoices.id, { onDelete: 'restrict' }),
+    sort: integer('sort').notNull(),
+    kind: text('kind').$type<LineKind>().notNull(),
+    /** Never null for `jasa`. */
+    unit: text('unit').$type<UnitSlug>(),
+    description: text('description').notNull(),
+    quantity: integer('quantity').notNull(),
+    unitPrice: bigint('unit_price', { mode: 'number' }).notNull(),
+    discount: bigint('discount', { mode: 'number' }).notNull().default(0),
+    amount: bigint('amount', { mode: 'number' }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('invoice_lines_invoice_sort_idx').on(t.invoiceId, t.sort)],
+);
+
+export const payments = pgTable(
+  'payments',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    invoiceId: uuid('invoice_id')
+      .notNull()
+      .references(() => invoices.id, { onDelete: 'restrict' }),
+    receivedOn: date('received_on').notNull(),
+    cashAmount: bigint('cash_amount', { mode: 'number' }).notNull(),
+    /** Tax that the client kept back. It settles the invoice, but it is no income. */
+    withheldAmount: bigint('withheld_amount', { mode: 'number' }).notNull().default(0),
+    method: text('method').$type<PaymentMethod>().notNull(),
+    reference: text('reference'),
+    proofFileId: uuid('proof_file_id').references(() => storedFiles.id, { onDelete: 'restrict' }),
+    status: text('status').$type<MoneyStatus>().notNull().default('sah'),
+    voidReason: text('void_reason'),
+    voidedAt: timestamp('voided_at', { withTimezone: true }),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index('payments_received_on_idx').on(t.receivedOn), index('payments_invoice_idx').on(t.invoiceId)],
+);
+
+/** How a payment was split over the lines. Every report on income adds these up. */
+export const paymentAllocations = pgTable(
+  'payment_allocations',
+  {
+    paymentId: uuid('payment_id')
+      .notNull()
+      .references(() => payments.id, { onDelete: 'restrict' }),
+    invoiceLineId: uuid('invoice_line_id')
+      .notNull()
+      .references(() => invoiceLines.id, { onDelete: 'restrict' }),
+    cashAmount: bigint('cash_amount', { mode: 'number' }).notNull(),
+    withheldAmount: bigint('withheld_amount', { mode: 'number' }).notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.paymentId, t.invoiceLineId] }),
+    index('payment_allocations_line_idx').on(t.invoiceLineId),
+  ],
+);
+
+export const expenseCategories = pgTable('expense_categories', {
+  key: text('key').primaryKey(),
+  label: text('label').notNull(),
+  sort: integer('sort').notNull(),
+  active: boolean('active').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const expenses = pgTable(
+  'expenses',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    spentOn: date('spent_on').notNull(),
+    categoryKey: text('category_key')
+      .notNull()
+      .references(() => expenseCategories.key, { onDelete: 'restrict' }),
+    description: text('description').notNull(),
+    amount: bigint('amount', { mode: 'number' }).notNull(),
+    /** With `titipan` there is always a client: it is that client's money. */
+    fund: text('fund').$type<ExpenseFund>().notNull(),
+    clientId: uuid('client_id').references(() => clients.id, { onDelete: 'restrict' }),
+    projectId: uuid('project_id').references(() => clientProjects.id, { onDelete: 'restrict' }),
+    teamMemberId: uuid('team_member_id').references(() => teamMembers.id, { onDelete: 'restrict' }),
+    vendor: text('vendor'),
+    proofFileId: uuid('proof_file_id').references(() => storedFiles.id, { onDelete: 'restrict' }),
+    proofUrl: text('proof_url'),
+    status: text('status').$type<MoneyStatus>().notNull().default('sah'),
+    voidReason: text('void_reason'),
+    /** The cancelled expense that this one corrects. */
+    replacesId: uuid('replaces_id').references((): AnyPgColumn => expenses.id, { onDelete: 'restrict' }),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    revision: integer('revision').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index('expenses_spent_on_idx').on(t.spentOn),
+    index('expenses_client_idx').on(t.clientId),
+    index('expenses_project_idx').on(t.projectId),
+    uniqueIndex('expenses_replaces_uidx').on(t.replacesId),
+  ],
 );

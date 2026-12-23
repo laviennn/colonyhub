@@ -4,6 +4,7 @@ export * from './bank-accounts';
 export * from './client-dates';
 export * from './clients';
 export * from './common';
+export * from './finance';
 export * from './money';
 export * from './profile';
 export * from './projects';
