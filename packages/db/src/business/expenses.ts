@@ -12,6 +12,7 @@ import { isUuid } from '../repository';
 import { changedFields, conflict, lockEditableClient, NOT_FOUND, storedId } from './client-lock';
 import { attachFile, detachFile } from './files';
 import { findLinks, passthroughBalances, refusal } from './finance-shared';
+import { refuseFeeExpenseChange, undoPlacementPayment } from './kol-fee-expense';
 import { isUsableFilter, LIST_LIMIT, limitedList, type LimitedList } from './lists';
 import { getBusinessDb, runMutation, writeAudit, type Actor, type BusinessTx, type MutationFailure, type MutationResult } from './runtime';
 import { clientProjects, clients, expenseCategories, expenses, teamMembers } from './schema';
@@ -149,7 +150,7 @@ async function refuseValues(
 }
 
 /** Stores a new expense, with `replaced` in the place of that one. The caller holds that one. */
-async function insertExpense(
+export async function insertExpense(
   tx: BusinessTx,
   values: ExpenseInput,
   actor: Actor,
@@ -226,6 +227,9 @@ export async function saveExpense(
       if (changedFields(stored, { spentOn, amount, fund, clientId, projectId: values.projectId }).length > 0) {
         return refusal('expense_locked');
       }
+      // The fee of a creator stays one, or the costs per category would no longer say so.
+      const linked = values.categoryKey === stored.categoryKey ? null : await refuseFeeExpenseChange(tx, stored.id);
+      if (linked) return linked;
       const refused = await refuseValues(tx, values, stored);
       if (refused) return refused;
       const { categoryKey, description, vendor, teamMemberId, proofFileId, proofUrl } = values;
@@ -270,6 +274,7 @@ async function lockForCorrection(
   return reason.trim() ? stored : refusal('reason_required', 'reason');
 }
 
+/** Cancelling what paid the fee of a creator makes that fee unpaid again. */
 export async function voidExpense(
   id: string,
   reason: string,
@@ -286,6 +291,7 @@ export async function voidExpense(
       const stored = await lockForCorrection(tx, id, reason, expectedRevision);
       if ('ok' in stored) return stored;
       await cancelExpense(tx, stored, reason.trim(), actor);
+      await undoPlacementPayment(tx, stored.id, actor);
       return { entityId: stored.id };
     },
     load: findExpense,
@@ -320,6 +326,8 @@ export async function replaceExpense(
       }
       const stored = await lockForCorrection(tx, id, reason, expectedRevision);
       if ('ok' in stored) return stored;
+      const linked = await refuseFeeExpenseChange(tx, stored.id);
+      if (linked) return linked;
       const { clientId, projectId, teamMemberId, vendor, proofFileId, proofUrl } = stored;
       const kept = Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined)) as ExpenseInput;
       const next: ExpenseInput = { clientId, projectId, teamMemberId, vendor, proofFileId, proofUrl, ...kept };

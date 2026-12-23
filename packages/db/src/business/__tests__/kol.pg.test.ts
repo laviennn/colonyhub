@@ -1,7 +1,6 @@
-import crypto from 'node:crypto';
 import { eq } from 'drizzle-orm';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { CampaignInput, KolInput, PlacementInput } from '@colonyhub/content/business';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CampaignInput, KolInput, PlacementInput, PlacementPayment } from '@colonyhub/content/business';
 import {
   anonymizeClient,
   anonymizeKol,
@@ -9,8 +8,10 @@ import {
   businessAudit,
   businessOperations,
   campaignSummary,
+  expenses,
   findKolDuplicates,
   getCampaign,
+  getFinanceSummary,
   getKol,
   getPostgresDb,
   kolCampaigns,
@@ -19,30 +20,31 @@ import {
   listCampaigns,
   listKols,
   payPlacement,
-  refuseFeeExpenseChange,
+  registerFile,
+  replaceExpense,
   saveCampaign,
+  saveExpense,
   saveKol,
   savePlacement,
-  undoPlacementPayment,
+  storedFiles,
+  voidExpense,
   type KolRecord,
   type PlacementRecord,
 } from '../../index';
-import { recordFeeExpense, type FeeExpense } from '../kol-fee-expense';
 import { databaseUrl, done, op, refused, useClientDatabase } from './client-fixtures';
+import { setToday, useFinanceDatabase } from './finance-fixture-f1';
 
-/** The one function that waits for Finance. A test can stand in for it. */
-vi.mock('../kol-fee-expense', async (original) => {
-  const actual = await original<typeof import('../kol-fee-expense')>();
-  return { ...actual, recordFeeExpense: vi.fn(actual.recordFeeExpense) };
-});
-
+const TODAY = '2027-03-05';
 const FEE = 2_500_000;
 const CONTACTS = { email: 'kreator@rahasia.test', whatsappDigits: '6281398765432' };
 
 describe.skipIf(!databaseUrl)('creators', () => {
-  const { state, addClient, overlap } = useClientDatabase();
+  const { state, addClient, overlap, addF1 } = useFinanceDatabase(useClientDatabase());
   const db = () => getPostgresDb();
-  afterEach(() => vi.mocked(recordFeeExpense).mockClear());
+  beforeEach(() => setToday(TODAY));
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   const kolInput = (more: Partial<KolInput> = {}): KolInput => ({
     name: 'Kreator Contoh',
@@ -74,22 +76,9 @@ describe.skipIf(!databaseUrl)('creators', () => {
     );
   const change = (row: PlacementRecord, more: Partial<PlacementInput>) =>
     place({ campaignId: row.campaignId, kolId: row.kolId, deliverable: row.deliverable, ...more, id: row.id, expectedRevision: row.revision });
-  const pay = (row: PlacementRecord) =>
-    payPlacement(row.id, { spentOn: '2027-01-20', proofFileId: null }, row.revision, state.actor, op());
-  /** Finance as it will be: every call stores one expense. */
-  const connectFinance = () => {
-    const made: FeeExpense[] = [];
-    vi.mocked(recordFeeExpense).mockImplementation(async (_tx, expense) => {
-      made.push(expense);
-      return { entityId: crypto.randomUUID() };
-    });
-    return made;
-  };
-  const disconnectFinance = async () => {
-    const actual = await vi.importActual<typeof import('../kol-fee-expense')>('../kol-fee-expense');
-    vi.mocked(recordFeeExpense).mockImplementation(actual.recordFeeExpense);
-  };
-  afterEach(disconnectFinance);
+  const pay = (row: PlacementRecord, more: Partial<PlacementPayment> = {}) =>
+    payPlacement(row.id, { spentOn: '2027-02-20', proofFileId: null, ...more }, row.revision, state.actor, op());
+  const allExpenses = () => db().select().from(expenses);
 
   describe('directory', () => {
     it('stores a creator, and keeps the rates and contacts that were not sent', async () => {
@@ -151,7 +140,6 @@ describe.skipIf(!databaseUrl)('creators', () => {
       await add({ agreedFee: 9_000_000, status: 'batal' });
       await add({ agreedFee: FEE, status: 'disepakati' });
       const live = await add({ agreedFee: FEE, status: 'tayang' });
-      connectFinance();
       await done(pay(live));
       const summary = { agreed: 5_000_000, paid: FEE, budget: 4_000_000, remaining: -1_000_000, placements: 3, live: 1 };
       expect(await campaignSummary(campaign.id)).toEqual(summary);
@@ -173,7 +161,6 @@ describe.skipIf(!databaseUrl)('creators', () => {
       expect(await save(2, { endsOn: '2027-01-01' })).toEqual(refused('ends_before_start'));
       expect(await save(2, { clientId: (await addClient({ name: 'PT Contoh Dua' })).id })).toEqual(refused('client_fixed'));
       const live = await addPlacement({ campaignId: campaign.id, agreedFee: FEE, status: 'tayang' });
-      connectFinance();
       await done(pay(live));
       expect(await save(2, { fund: 'titipan' })).toEqual(refused('campaign_has_payments'));
       await done(save(2, { status: 'selesai' }));
@@ -196,25 +183,21 @@ describe.skipIf(!databaseUrl)('creators', () => {
       expect(await change(cancelled, { status: 'tayang' })).toEqual(refused('placement_move_unavailable'));
     });
 
-    it('refuses to pay while Finance is not connected, and stores nothing', async () => {
-      const live = await addPlacement({ agreedFee: FEE, status: 'tayang' });
-      expect(await pay(live)).toEqual(refused('finance_not_connected'));
-      expect(await db().select().from(kolPlacements)).toEqual([live]);
-    });
-
     it('pays the agreed fee from the fund, client and project of the campaign, once', async () => {
       const campaign = await addCampaign({ fund: 'titipan' });
       const live = await addPlacement({ campaignId: campaign.id, agreedFee: FEE, status: 'tayang' });
-      const made = connectFinance();
       const results = await overlap(campaign.clientId, () => pay(live), () => pay(live));
       expect(results).toEqual([
         expect.objectContaining({ ok: true, value: expect.objectContaining({ status: 'dibayar' }) }),
         { ok: false, reason: 'conflict', currentRevision: 2 },
       ]);
-      expect(made).toEqual([
-        { spentOn: '2027-01-20', categoryKey: 'kol', description: 'Honor KOL', amount: FEE, fund: 'titipan', clientId: campaign.clientId, projectId: null, proofFileId: null },
-      ]);
+      const [expense, ...others] = await allExpenses();
+      expect(others).toEqual([]);
+      expect(expense).toMatchObject({
+        spentOn: '2027-02-20', categoryKey: 'kol', description: 'Honor KOL', amount: FEE, fund: 'titipan', clientId: campaign.clientId, projectId: null, status: 'sah',
+      });
       const [paid] = await db().select().from(kolPlacements);
+      expect(paid!.expenseId).toBe(expense!.id);
       expect(await pay(paid!)).toEqual(refused('placement_paid'));
       expect(await change(paid!, { agreedFee: 1 })).toEqual(refused('placement_paid'));
       expect(await change(paid!, { status: 'batal' })).toEqual(refused('placement_paid'));
@@ -222,30 +205,63 @@ describe.skipIf(!databaseUrl)('creators', () => {
       expect(await done(change(paid!, { results: [metric] }))).toMatchObject({ status: 'dibayar', results: [metric] });
     });
 
-    it('stores no payment when the expense or the placement fails', async () => {
+    it('stores neither the expense nor the payment when one of them fails', async () => {
       const live = await addPlacement({ agreedFee: FEE, status: 'tayang' });
-      connectFinance();
-      vi.mocked(recordFeeExpense).mockRejectedValueOnce(new Error('putus'));
-      await expect(pay(live)).rejects.toThrow('putus');
+      expect(await pay(live, { spentOn: '2027-03-06' })).toEqual(refused('future_date'));
+      // The expense is stored by then, and the placement cannot be.
+      await state.sql`ALTER TABLE kol_placements ADD CONSTRAINT test_unpaid CHECK (status <> 'dibayar')`;
+      await expect(pay(live)).rejects.toThrow();
+      await state.sql`ALTER TABLE kol_placements DROP CONSTRAINT test_unpaid`;
       expect(await db().select().from(kolPlacements)).toEqual([live]);
+      expect(await allExpenses()).toEqual([]);
       for (const row of [await addPlacement({ agreedFee: FEE, status: 'disepakati' }), await addPlacement()]) {
         expect(await pay(row)).toEqual(refused('placement_move_unavailable'));
       }
       expect(await pay(await addPlacement({ agreedFee: 0, status: 'tayang' }))).toEqual(refused('nothing_to_pay'));
     });
 
+    it('keeps the proof with the expense, which Finance cannot replace or call something else', async () => {
+      const live = await addPlacement({ agreedFee: FEE, status: 'tayang' });
+      const file = await done(
+        registerFile({ operationId: op(), store: 'private', originalName: 'bukti.pdf', contentType: 'application/pdf', byteSize: 1, sha256: 'x' }, state.actor),
+      );
+      const { expenseId } = await done(pay(live, { proofFileId: file.id }));
+      const [stored] = await db().select().from(storedFiles);
+      expect(stored).toMatchObject({ ownerType: 'expense', ownerId: expenseId });
+      const other = await addPlacement({ agreedFee: FEE, status: 'tayang' });
+      expect(await pay(other, { proofFileId: file.id })).toEqual(refused('proof_unavailable'));
+      expect(await allExpenses()).toHaveLength(1);
+      const values = { spentOn: '2027-02-20', categoryKey: 'kol', description: 'Honor KOL', amount: FEE, fund: 'bisnis' } as const;
+      expect(await replaceExpense(expenseId!, { ...values, amount: 1, reason: 'Salah' }, 1, state.actor, op())).toEqual(refused('linked_to_kol'));
+      expect(await saveExpense({ ...values, categoryKey: 'tools', id: expenseId!, expectedRevision: 1 }, state.actor, op())).toEqual(refused('linked_to_kol'));
+      expect((await saveExpense({ ...values, vendor: 'Bank Contoh', id: expenseId!, expectedRevision: 1 }, state.actor, op())).ok).toBe(true);
+    });
+
     it('goes back to live when its expense is cancelled, and can be paid again', async () => {
       const live = await addPlacement({ agreedFee: FEE, status: 'tayang' });
-      const made = connectFinance();
       const { expenseId } = await done(pay(live));
-      const refusal = await db().transaction((tx) => refuseFeeExpenseChange(tx, expenseId!));
-      expect(refusal).toEqual(refused('linked_to_kol'));
-      await db().transaction((tx) => undoPlacementPayment(tx, expenseId!, state.actor));
+      await done(voidExpense(expenseId!, 'Salah tanggal', 1, state.actor, op()));
       const [back] = await db().select().from(kolPlacements);
       expect(back).toMatchObject({ status: 'tayang', expenseId: null, agreedFee: FEE });
-      expect(await db().transaction((tx) => refuseFeeExpenseChange(tx, expenseId!))).toBeNull();
       await done(pay(back!));
-      expect(made).toHaveLength(2);
+      expect((await allExpenses()).map(({ status }) => status).sort()).toEqual(['batal', 'sah']);
+    });
+
+    it('counts a fee as a cost of colonyhub, or against the money passed on for the client, and changes nothing else of F1', async () => {
+      const { first, second } = await addF1();
+      const before = await getFinanceSummary('2027-02', TODAY);
+      const payFor = async (clientId: string, fund: CampaignInput['fund']) => {
+        const campaign = await addCampaign({ clientId, fund });
+        return done(pay(await addPlacement({ campaignId: campaign.id, agreedFee: 200_000, status: 'tayang' })));
+      };
+      await payFor(second.clientId, 'titipan');
+      const passedOn = await getFinanceSummary('2027-02', TODAY);
+      expect(passedOn).toEqual({ ...before, passthrough: { balance: 300_000, clients: [expect.objectContaining({ balance: 300_000 })] } });
+      const { expenseId } = await payFor(first.clientId, 'bisnis');
+      const own = await getFinanceSummary('2027-02', TODAY);
+      expect(own).toMatchObject({ income: before.income, outstanding: before.outstanding, expense: { current: 700_000 }, net: { current: 11_600_000 } });
+      await done(voidExpense(expenseId!, 'Batal', 1, state.actor, op()));
+      expect(await getFinanceSummary('2027-02', TODAY)).toEqual(passedOn);
     });
   });
 
@@ -257,7 +273,6 @@ describe.skipIf(!databaseUrl)('creators', () => {
       const live = await addPlacement({ kolId: kol.id, agreedFee: FEE, status: 'tayang', postUrl: 'https://contoh.test/contoh.id/1', results });
       const anonymize = () => anonymizeKol(kol.id, state.actor, op());
       expect(await anonymize()).toEqual(refused('kol_has_active_work'));
-      connectFinance();
       await done(pay(live));
       expect(await done(anonymize())).toEqual({ kolId: kol.id });
       expect((await anonymize()).ok).toBe(true);
@@ -282,7 +297,6 @@ describe.skipIf(!databaseUrl)('creators', () => {
       const live = await addPlacement({ campaignId: campaign.id, agreedFee: FEE, status: 'tayang' });
       const anonymize = () => anonymizeClient(campaign.clientId, state.actor, op());
       expect(await anonymize()).toEqual(refused('has_active_work'));
-      connectFinance();
       await done(pay(live));
       await done(anonymize());
       expect((await db().select().from(kolCampaigns))[0]).toMatchObject({ name: 'Kampanye terhapus', brief: '' });

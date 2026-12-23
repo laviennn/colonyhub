@@ -46,7 +46,8 @@ describe.skipIf(!databaseUrl)('migration 0010', () => {
   it('knows a fee once it is agreed, and one expense for one paid fee', async () => {
     const row = { campaign_id: await campaign(), kol_id: await insert('kols', { name: 'Kreator Contoh' }), deliverable: '1 Reels' };
     const placement = (extra: object) => insert('kol_placements', { ...row, ...extra });
-    const expense_id = '7f1d3a52-0c1b-4c53-9a35-2f3f5e0f8a11';
+    const created_by = await insert('users', { email: 'tim@contoh.test', password_hash: 'x', display_name: 'Tim Contoh' });
+    const expense_id = await insert('expenses', { spent_on: '2027-01-08', category_key: 'kol', description: 'Honor KOL', amount: 1, fund: 'bisnis', created_by });
     for (const status of ['ditawarkan', 'batal']) await placement({ status });
     for (const status of ['disepakati', 'tayang']) await expect(placement({ status })).rejects.toThrow(/kol_placements_fee_check/);
     await expect(placement({ agreed_fee: -1 })).rejects.toThrow(/kol_placements_agreed_fee_check/);
@@ -55,6 +56,8 @@ describe.skipIf(!databaseUrl)('migration 0010', () => {
     await placement({ status: 'dibayar', agreed_fee: 1, expense_id });
     await expect(placement({ status: 'dibayar', agreed_fee: 1, expense_id })).rejects.toThrow(/kol_placements_expense_uidx/);
     await expect(campaign({ starts_on: '2027-02-01', ends_on: '2027-01-01' })).rejects.toThrow(/kol_campaigns_ends_check/);
+    await expect(placement({ status: 'dibayar', agreed_fee: 1, expense_id: row.kol_id })).rejects.toThrow(/kol_placements_expense_id_fkey/);
+    await expect(sql`DELETE FROM expenses`).rejects.toThrow(/kol_placements/);
     await expect(sql`DELETE FROM kols`).rejects.toThrow(/kol_placements/);
   });
 

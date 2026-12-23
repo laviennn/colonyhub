@@ -1,30 +1,26 @@
-import type { CampaignFund, IsoDate } from '@colonyhub/content/business';
-import type { Actor, BusinessTx, MutationFailure } from './runtime';
+import { eq, sql } from 'drizzle-orm';
+import { writeAudit, type Actor, type BusinessTx, type MutationFailure } from './runtime';
+import { kolPlacements } from './schema';
 import { socialRefusal } from './social-shared';
 
-/** Without the name of the creator, so that anonymizing one leaves nothing behind in Finance. */
-export const FEE_EXPENSE_DESCRIPTION = 'Honor KOL';
-
-export type FeeExpense = {
-  spentOn: IsoDate;
-  categoryKey: 'kol';
-  description: string;
-  amount: number;
-  fund: CampaignFund;
-  clientId: string;
-  projectId: string | null;
-  proofFileId: string | null;
-};
+/* What Finance has to know about an expense that paid the fee of a creator. */
 
 /**
- * Records the expense of a fee, with its proof attached, in the transaction that marks the fee as paid. The
- * caller holds the client. Finance is not connected yet, so every payment is refused with
- * `finance_not_connected` and nothing is stored.
+ * Puts a fee back to `tayang` because its expense is cancelled, in that transaction. The caller, Finance,
+ * holds the client of the expense. It does nothing for an expense that paid no fee.
  */
-export async function recordFeeExpense(
-  _tx: BusinessTx,
-  _expense: FeeExpense,
-  _actor: Actor,
-): Promise<{ entityId: string } | MutationFailure> {
-  return socialRefusal('finance_not_connected');
+export async function undoPlacementPayment(tx: BusinessTx, expenseId: string, actor: Actor): Promise<void> {
+  const [undone] = await tx
+    .update(kolPlacements)
+    .set({ status: 'tayang', expenseId: null, revision: sql`${kolPlacements.revision} + 1`, updatedAt: new Date() })
+    .where(eq(kolPlacements.expenseId, expenseId))
+    .returning({ id: kolPlacements.id });
+  if (!undone) return;
+  await writeAudit(tx, { actor, action: 'kol_placement.unpay', entityType: 'kol_placement', entityId: undone.id, fields: ['status'] });
+}
+
+/** Null when Finance may correct this expense. The amount of a fee belongs to its placement. */
+export async function refuseFeeExpenseChange(tx: BusinessTx, expenseId: string): Promise<MutationFailure | null> {
+  const [linked] = await tx.select({ id: kolPlacements.id }).from(kolPlacements).where(eq(kolPlacements.expenseId, expenseId));
+  return linked ? socialRefusal('linked_to_kol') : null;
 }

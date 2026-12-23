@@ -1,3 +1,4 @@
+import { todayJakarta } from '@colonyhub/content/business';
 import { contentItems, getPostgresDb, kolCampaigns, kolPlacements, kols, saveClient, type Actor, type MenuPermissionFlags } from '@colonyhub/db';
 import { resetBusinessTestDatabase } from '@colonyhub/db/business/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -104,7 +105,7 @@ describe.skipIf(!databaseUrl)('content and creator routes', () => {
       [await call(campaign.GET, { params: { id: made.id } }), 200],
       [await call(campaign.PATCH, change(made.id, { ...campaignInput(), name: 'Kampanye Baru' })), 200],
       [await call(placement.PATCH, change(row.id, { ...work, deliverable: '2 Reels' })), 200],
-      [await call(pay.POST, { params: { id: row.id }, body: { expectedRevision: 2, spentOn: '2027-01-20', proofFileId: null } }), 422],
+      [await call(pay.POST, { params: { id: row.id }, body: { expectedRevision: 2, spentOn: todayJakarta(), proofFileId: null } }), 403],
       [await call(archive.POST, { params: { id: creator.id }, body: { expectedRevision: 2 } }), 200],
     ];
     for (const [{ status, text }, expected] of replies) {
@@ -128,15 +129,17 @@ describe.skipIf(!databaseUrl)('content and creator routes', () => {
     expect((await call(campaign.GET, { params: { id: made.id } })).body.value.summary).toMatchObject({ agreed: AMOUNT, budget: AMOUNT, remaining: 0 });
   });
 
-  it('pays a fee with kol:edit and finance:create only, and not before Finance is connected', async () => {
+  it('pays a fee with kol:edit, finance:create and finance:view only', async () => {
     const { row } = await setUpCampaign();
-    const attempt = () => call(pay.POST, { params: { id: row.id }, body: { expectedRevision: 1, spentOn: '2027-01-20', proofFileId: null } });
+    const attempt = () => call(pay.POST, { params: { id: row.id }, body: { expectedRevision: 1, spentOn: todayJakarta(), proofFileId: null } });
     await as({ kol: every, finance: { ...every, create: false } });
+    expect((await attempt()).status).toBe(403);
+    await as({ kol: every, finance: { ...every, view: false } });
     expect((await attempt()).status).toBe(403);
     await as({ kol: { ...every, edit: false }, finance: every });
     expect((await attempt()).status).toBe(403);
     await as({ kol: every, finance: every });
-    expect(await attempt()).toMatchObject({ status: 422, body: { code: 'finance_not_connected' } });
+    expect(await attempt()).toMatchObject({ status: 200, body: { value: { status: 'dibayar' } } });
   });
 
   it('gives contacts of a creator to kol:view only, and never in a list, a campaign or a search', async () => {

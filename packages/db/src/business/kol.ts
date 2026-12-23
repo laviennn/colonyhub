@@ -22,7 +22,7 @@ import {
   recordClientActivity,
   storedId,
 } from './client-lock';
-import { FEE_EXPENSE_DESCRIPTION, recordFeeExpense } from './kol-fee-expense';
+import { insertExpense } from './expenses';
 import { isUsableFilter, LIST_LIMIT, limitedList, matchesText, type LimitedList } from './lists';
 import {
   getBusinessDb,
@@ -530,9 +530,12 @@ export async function savePlacement(
   });
 }
 
+/** Without the name of the creator, so that anonymizing one leaves nothing behind in Finance. */
+const FEE_EXPENSE_DESCRIPTION = 'Honor KOL';
+
 /**
  * Pays the whole fee: one expense and the status `dibayar`, together or not at all. The route asks for
- * `kol:edit` and `finance:create`. `recordFeeExpense` refuses until Finance is connected.
+ * `kol:edit`, `finance:create` and `finance:view`. Its proof belongs to the expense.
  */
 export async function payPlacement(
   id: string,
@@ -553,7 +556,7 @@ export async function payPlacement(
       if (placement.status === 'dibayar') return socialRefusal('placement_paid');
       if (!canMovePlacement(placement.status, 'dibayar')) return socialRefusal('placement_move_unavailable');
       if (!placement.agreedFee) return socialRefusal('nothing_to_pay');
-      const expense = await recordFeeExpense(
+      const expense = await insertExpense(
         tx,
         {
           spentOn: input.spentOn,
@@ -577,24 +580,4 @@ export async function payPlacement(
     },
     load: findPlacement,
   });
-}
-
-/**
- * Puts a fee back to `tayang` because its expense is cancelled, in that transaction. The caller, Finance,
- * holds the client of the expense. It does nothing for an expense that paid no fee.
- */
-export async function undoPlacementPayment(tx: BusinessTx, expenseId: string, actor: Actor): Promise<void> {
-  const [undone] = await tx
-    .update(kolPlacements)
-    .set({ status: 'tayang', expenseId: null, revision: sql`${kolPlacements.revision} + 1`, updatedAt: new Date() })
-    .where(eq(kolPlacements.expenseId, expenseId))
-    .returning({ id: kolPlacements.id });
-  if (!undone) return;
-  await writeAudit(tx, { actor, action: 'kol_placement.unpay', entityType: 'kol_placement', entityId: undone.id, fields: ['status'] });
-}
-
-/** Null when Finance may replace this expense. The amount of a fee belongs to its placement. */
-export async function refuseFeeExpenseChange(tx: BusinessTx, expenseId: string): Promise<MutationFailure | null> {
-  const [linked] = await tx.select({ id: kolPlacements.id }).from(kolPlacements).where(eq(kolPlacements.expenseId, expenseId));
-  return linked ? socialRefusal('linked_to_kol') : null;
 }
