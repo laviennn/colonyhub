@@ -8,7 +8,7 @@ import { getBusinessDb } from './runtime';
 export const contentDue: AttentionRule = {
   menu: 'content-calendar',
   async find(context) {
-    const rows = await getBusinessDb().execute<{ title: string; clientId: string; dueOn: IsoDate; clientName: string }>(sql`
+    const { rows } = await getBusinessDb().execute<{ title: string; clientId: string; dueOn: IsoDate; clientName: string }>(sql`
       select i.title, i.client_id as "clientId", i.planned_on::text as "dueOn", c.name as "clientName"
       from content_items i
       join clients c on c.id = i.client_id and c.anonymized_at is null

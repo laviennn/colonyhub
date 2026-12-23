@@ -113,7 +113,7 @@ export async function passthroughBalances(
   { asOf, clientId }: { asOf?: IsoDate; clientId?: string } = {},
 ): Promise<PassthroughBalance[]> {
   const until = (column: SQL) => (asOf === undefined ? sql`` : sql`and ${column} <= ${asOf}::date`);
-  const rows = await tx.execute<{ id: string; name: string; balance: string }>(sql`
+  const { rows } = await tx.execute<{ id: string; name: string; balance: string }>(sql`
     select c.id, c.name, sum(moved.amount)::bigint as balance
     from (
       select i.client_id, a.cash_amount as amount

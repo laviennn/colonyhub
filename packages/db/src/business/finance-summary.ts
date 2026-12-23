@@ -63,7 +63,7 @@ const inMonths = (column: SQL, from: Period, to: Period) =>
 
 async function readCashflow(tx: Pick<BusinessTx, 'execute'>, endPeriod: Period, months: number): Promise<CashflowMonth[]> {
   const from = shiftPeriod(endPeriod, 1 - months);
-  const rows = await tx.execute<{ period: string; income: string; expense: string }>(sql`
+  const { rows } = await tx.execute<{ period: string; income: string; expense: string }>(sql`
     select moved.period, sum(moved.income)::bigint as income, sum(moved.expense)::bigint as expense
     from (
       select to_char(p.received_on, 'YYYY-MM') as period, a.cash_amount as income, 0 as expense
@@ -158,7 +158,7 @@ export async function getBreakdown(period: Period, by: Breakdown): Promise<Break
       where ${month(sql`e.spent_on`)} group by 1, 2`,
   };
   const labels: Partial<Record<Breakdown, Record<string, string>>> = { unit: FINANCE_UNIT_LABELS, model: MODEL_LABELS, asal: SOURCE_NAMES };
-  const found = await getBusinessDb().execute<{ key: string; label: string; amount: string }>(
+  const { rows: found } = await getBusinessDb().execute<{ key: string; label: string; amount: string }>(
     sql`select * from (${queries[by]()}) parts where amount > 0 order by amount desc, label, key`,
   );
   const labelOf = (row: { key: string; label: string }) =>
@@ -171,7 +171,9 @@ export async function getBreakdown(period: Period, by: Breakdown): Promise<Break
 /** "Laba proyek", over all months. */
 export async function getProjectProfit(projectId: string): Promise<{ income: number; expense: number; profit: number }> {
   if (!isUuid(projectId)) return { income: 0, expense: 0, profit: 0 };
-  const [row] = await getBusinessDb().execute<{ income: string; expense: string }>(sql`
+  const {
+    rows: [row],
+  } = await getBusinessDb().execute<{ income: string; expense: string }>(sql`
     select
       (select coalesce(sum(a.cash_amount), 0)::bigint from ${INCOME} where i.project_id = ${projectId}) as income,
       (select coalesce(sum(e.amount), 0)::bigint from ${EXPENSE} and e.project_id = ${projectId}) as expense`);

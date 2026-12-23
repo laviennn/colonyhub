@@ -452,7 +452,7 @@ export async function removeOldRateLimits(now: Date): Promise<number> {
   const removed = await db
     .delete(rateLimits)
     .where(inArray(sql`(${rateLimits.bucket}, ${rateLimits.windowStart})`, old));
-  return removed.count;
+  return removed.rowCount ?? 0;
 }
 
 const BROWSERS: ReadonlyArray<[RegExp, string]> = [

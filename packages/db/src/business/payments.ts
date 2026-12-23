@@ -24,7 +24,7 @@ async function findPayment(tx: Pick<BusinessTx, 'select'>, id: string): Promise<
 
 /** What is open on each line, without what was written off, which belongs to no line. */
 async function openLines(tx: BusinessTx, invoiceId: string): Promise<{ id: string; kind: LineKind; remaining: number }[]> {
-  const rows = await tx.execute<{ id: string; kind: LineKind; remaining: string }>(sql`
+  const { rows } = await tx.execute<{ id: string; kind: LineKind; remaining: string }>(sql`
     select l.id, l.kind, (l.amount - coalesce(sum(a.cash_amount + a.withheld_amount) filter (where p.status = 'sah'), 0))::bigint as remaining
     from invoice_lines l
     left join payment_allocations a on a.invoice_line_id = l.id

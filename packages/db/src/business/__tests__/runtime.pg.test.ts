@@ -171,7 +171,7 @@ describe.skipIf(!databaseUrl)('runMutation', () => {
           return insertFile(tx, actor, 'contoh.png');
         },
         load: async (tx, entityId) => {
-          const [row] = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`);
+          const { rows: [row] } = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`);
           pids.add(row!.pid);
           return loadFile(tx, entityId);
         },

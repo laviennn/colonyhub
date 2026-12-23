@@ -1,6 +1,6 @@
-import { drizzle } from 'drizzle-orm/postgres-js';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import { asc, eq } from 'drizzle-orm';
-import postgres from 'postgres';
+import { Pool } from 'pg';
 import { describe, expect, it } from 'vitest';
 import type { BusinessProfileInput } from '@colonyhub/content/business';
 import {
@@ -154,7 +154,7 @@ describe.skipIf(!databaseUrl)('nextDocumentNumber', () => {
 
   it('gives 20 transactions at the same time 20 numbers in a row', async () => {
     // The app itself has five connections, so with those only five would really overlap.
-    const client = postgres(databaseUrl, { max: 20, onnotice: () => {} });
+    const client = new Pool({ connectionString: databaseUrl, max: 20 });
     const db = drizzle(client, { schema });
     try {
       let arrived = 0;

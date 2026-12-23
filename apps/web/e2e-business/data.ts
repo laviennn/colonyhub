@@ -302,7 +302,7 @@ export const data = {
 
   /** Lets the last day of a link pass. */
   expireLink: async (linkId: string) =>
-    void (await getPostgresDb().$client`UPDATE review_links SET expires_at = now() - interval '1 second' WHERE id = ${linkId}`),
+    void (await getPostgresDb().$client.query(`UPDATE review_links SET expires_at = now() - interval '1 second' WHERE id = $1`, [linkId])),
   async revokeLink(linkId: string) {
     const result = await revokeReviewLink(linkId, 'manual', actorOf('superadmin'));
     if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
@@ -310,12 +310,12 @@ export const data = {
 
   /** The tables in which this text is anywhere, also inside JSON. */
   async tablesWith(text: string): Promise<string[]> {
-    const sql = getPostgresDb().$client;
-    const tables = await sql<{ name: string }[]>`
-      SELECT table_name AS name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`;
+    const pool = getPostgresDb().$client;
+    const { rows: tables } = await pool.query<{ name: string }>(`
+      SELECT quote_ident(table_name) AS name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`);
     const found: string[] = [];
     for (const { name } of tables) {
-      const rows = await sql`SELECT 1 FROM ${sql(name)} AS row WHERE strpos(row::text, ${text}) > 0 LIMIT 1`;
+      const { rows } = await pool.query(`SELECT 1 FROM ${name} AS row WHERE strpos(row::text, $1) > 0 LIMIT 1`, [text]);
       if (rows.length > 0) found.push(name);
     }
     return found;
@@ -323,13 +323,13 @@ export const data = {
 
   /** Lets the server fail when it makes the project of this name. Gives the way to undo that. */
   async failProject(name: string): Promise<() => Promise<void>> {
-    const sql = getPostgresDb().$client;
+    const pool = getPostgresDb().$client;
     const trigger = `fail_${crypto.randomBytes(4).toString('hex')}`;
-    await sql.unsafe(`
+    await pool.query(`
       CREATE FUNCTION ${trigger}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'rahasia internal'; END $$;
       CREATE TRIGGER ${trigger} BEFORE INSERT ON client_projects FOR EACH ROW
         WHEN (NEW.name = '${name}') EXECUTE FUNCTION ${trigger}();`);
-    return async () => void (await sql.unsafe(`DROP FUNCTION IF EXISTS ${trigger}() CASCADE`));
+    return async () => void (await pool.query(`DROP FUNCTION IF EXISTS ${trigger}() CASCADE`));
   },
   projectsNamed: async (name: string) => (await listProjectBoard()).items.filter((project) => project.name === name),
 

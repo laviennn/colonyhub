@@ -112,14 +112,14 @@ test.describe('an article editor', () => {
 test('a part that fails leaves the others, and can be tried again', async ({ page, data }) => {
   const name = uniqueName('Project');
   await data.addProject({ name, dueOn: todayJakarta() });
-  const sql = getPostgresDb().$client;
-  await sql`ALTER TABLE renewals RENAME TO renewals_away`;
+  const pool = getPostgresDb().$client;
+  await pool.query('ALTER TABLE renewals RENAME TO renewals_away');
   try {
     await open(page, '/');
     await expect(attention(page)).toContainText('This section could not be loaded.');
     await expect(page.getByRole('region', { name: 'Running projects' })).toContainText('Discover');
   } finally {
-    await sql`ALTER TABLE renewals_away RENAME TO renewals`;
+    await pool.query('ALTER TABLE renewals_away RENAME TO renewals');
   }
   await attention(page).getByRole('button', { name: /^Try again/ }).click();
   await expect(attention(page).getByRole('region', { name: 'Today' })).toBeVisible();

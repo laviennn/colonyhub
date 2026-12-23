@@ -16,7 +16,7 @@ export const reportDue: AttentionRule = {
     const thisMonth = periodOf(context.today);
     const period = shiftPeriod(thisMonth, -1);
     const { start, end } = periodRange(period);
-    const rows = await getBusinessDb().execute<{ name: string; projectId: string; reportId: string | null; clientName: string }>(sql`
+    const { rows } = await getBusinessDb().execute<{ name: string; projectId: string; reportId: string | null; clientName: string }>(sql`
       select p.name, p.id as "projectId", r.id as "reportId", c.name as "clientName"
       from client_projects p
       join clients c on c.id = p.client_id and c.anonymized_at is null

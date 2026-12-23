@@ -367,7 +367,7 @@ function logFailure(request: Request, correlationId: string, error: unknown): vo
     path: new URL(request.url).pathname,
   };
   if (error instanceof Error) {
-    const { code, table_name: table, constraint_name: constraint } = error as unknown as Record<string, unknown>;
+    const { code, table, constraint } = error as unknown as Record<string, unknown>;
     const frames = (error.stack ?? '').split('\n').filter((line) => /^\s+at /.test(line));
     Object.assign(details, { name: error.name, code, table, constraint, at: frames.slice(0, 8).map((f) => f.trim()) });
   }

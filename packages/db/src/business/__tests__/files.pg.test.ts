@@ -361,7 +361,7 @@ describe.skipIf(!databaseUrl)('stored files', () => {
       async function waitForBlocked(count: number): Promise<void> {
         await vi.waitFor(
           async () => {
-            const [row] = await getPostgresDb().execute<{ blocked: number }>(
+            const { rows: [row] } = await getPostgresDb().execute<{ blocked: number }>(
               `SELECT count(*)::int AS blocked FROM pg_stat_activity
                WHERE datname = current_database() AND cardinality(pg_blocking_pids(pid)) > 0`,
             );

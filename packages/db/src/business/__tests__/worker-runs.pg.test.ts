@@ -138,7 +138,7 @@ describe.skipIf(!databaseUrl)('worker runs', () => {
         // As many runs as the pool has connections: writes that kept theirs would leave none for the work.
         const work = Array.from({ length: 5 }, () =>
           recordWorkerRun('publish-scheduled', async () => {
-            const [row] = await getPostgresDb().execute<{ one: number }>('SELECT 1 AS one');
+            const { rows: [row] } = await getPostgresDb().execute<{ one: number }>('SELECT 1 AS one');
             return { publishedCount: row!.one };
           }),
         );

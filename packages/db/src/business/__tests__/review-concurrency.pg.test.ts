@@ -1,6 +1,6 @@
-import { drizzle } from 'drizzle-orm/postgres-js';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import { eq } from 'drizzle-orm';
-import postgres from 'postgres';
+import { Pool } from 'pg';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { shiftDate, todayJakarta, type ProposalSnapshot } from '@colonyhub/content/business';
 import {
@@ -47,7 +47,7 @@ vi.mock('../../client', async (original) => ({
   ...(await original<object>()),
   getPostgresDb: () => {
     if (!pool.db) {
-      const client = postgres(process.env.DATABASE_URL!, { max: CONNECTIONS, onnotice: () => {} });
+      const client = new Pool({ connectionString: process.env.DATABASE_URL!, max: CONNECTIONS });
       pool.db = drizzle(client, { schema });
       pool.end = () => client.end();
     }
@@ -67,7 +67,7 @@ async function settle<T>(work: Promise<T>[]): Promise<T[]> {
 
 describe.skipIf(!databaseUrl)('client answers next to everything else', () => {
   const { state, addLead, addSent, edit, proposalNow, endProjects, overlap } = useProposalDatabase();
-  const db = () => pool.db as ReturnType<typeof drizzle<typeof schema>>;
+  const db = () => pool.db as ReturnType<typeof drizzle<typeof schema, Pool>>;
   afterAll(() => pool.end());
 
   async function addMany(clients: number, perClient: number, validUntil?: string): Promise<SentProposal[]> {

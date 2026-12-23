@@ -122,12 +122,12 @@ export async function removeOldWorkerRuns(now: Date): Promise<number> {
     )
     .for('update', { skipLocked: true });
   const removed = await db.delete(workerRuns).where(inArray(workerRuns.id, old));
-  return removed.count;
+  return removed.rowCount ?? 0;
 }
 
 /**
  * The kind of an error: its SQLSTATE when Postgres refused something, otherwise its name, with a code such
- * as CONNECT_TIMEOUT. The message can quote the data it failed on, so that is never kept. The class name of
+ * as ECONNREFUSED. The message can quote the data it failed on, so that is never kept. The class name of
  * a Postgres error says nothing in a production build, where it is shortened to a letter.
  */
 export function errorName(error: unknown): string {
