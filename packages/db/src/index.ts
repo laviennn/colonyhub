@@ -17,5 +17,7 @@ export * from './business/leads';
 export * from './business/renewals';
 export * from './business/anonymize-client';
 export * from './business/profile';
+export * from './business/money-access';
+export * from './business/projects';
 export * from './business/proposals';
 export * from './business/reviews';

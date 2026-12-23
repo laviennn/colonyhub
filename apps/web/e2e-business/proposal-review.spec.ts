@@ -479,6 +479,27 @@ test.describe('Answering', () => {
     expect((await data.proposal(id))!.links[0]!.decisions).toHaveLength(1);
   });
 
+  test('an approval whose project cannot be made is not recorded, and can be sent again', async ({ page, data }) => {
+    const { id, title, rawToken } = await sent(data);
+    const repair = await data.failProject(title);
+    try {
+      const refused = await post(rawToken, body('setuju'));
+      expect([refused.status, await refused.text()]).toEqual([503, '{"ok":false,"code":"unavailable"}']);
+      await open(page, pageOf(rawToken));
+      await fillIn(page, 'Setujui');
+      await button(page, 'Setujui proposal ini').click();
+      await expect(answerOf(page).getByRole('alert').last()).toContainText('Aman diulang');
+      await expect(page.locator('body')).not.toContainText('rahasia internal');
+      expect(await data.proposal(id)).toMatchObject({ proposal: { status: 'terkirim' }, links: [{ decisions: [] }] });
+    } finally {
+      await repair();
+    }
+    await button(page, 'Setujui proposal ini').click();
+    await expect(answerOf(page)).toContainText('Disetujui oleh Budi Contoh');
+    expect((await data.proposal(id))!.proposal.status).toBe('disetujui');
+    expect(await data.projectsNamed(title)).toMatchObject([{ stage: 'discover', status: 'berjalan', deliverables: { done: 0, total: 1 } }]);
+  });
+
   test('after a lost answer, sending again shows what was recorded', async ({ page, data }) => {
     const { id, rawToken } = await sent(data);
     await open(page, pageOf(rawToken));

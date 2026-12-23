@@ -33,6 +33,7 @@ import {
 import { advanceLead, setClientStage } from './leads';
 import { isUsableFilter, LIST_LIMIT, limitedList, matchesText, type LimitedList } from './lists';
 import { nextDocumentNumber } from './profile';
+import { createProjectFromProposal } from './projects';
 import { createReviewLink, hasExpired, replaceReviewLinks, reviewState, type ReviewKindRules } from './review-links';
 import {
   getBusinessDb,
@@ -536,7 +537,8 @@ const ANSWERS = {
 } as const satisfies Record<ReviewDecision, { status: ProposalStatus; action: string }>;
 
 /**
- * An approval wins the lead, also one that someone had marked as lost, and makes the client a client.
+ * An approval wins the lead, also one that someone had marked as lost, makes the client a client, and
+ * makes the project. All of it is stored together with the answer or not at all.
  * Without a lead the client becomes one all the same: `provenClient` counts approved proposals. After a
  * revision or a rejection the lead stays as it is.
  */
@@ -560,10 +562,17 @@ export const proposalReview: ReviewKindRules = {
           .set({ status, decidedAt, revision: proposal.revision + 1, updatedAt: decidedAt })
           .where(eq(proposals.id, proposal.id));
         await writeAudit(tx, { actor, action, entityType: 'proposal', entityId: proposal.id, fields: ['status'] });
-        await recordClientActivity(tx, client.id, todayJakarta(decidedAt));
+        const today = todayJakarta(decidedAt);
+        await recordClientActivity(tx, client.id, today);
         if (decision !== 'setuju') return;
         const hasWon = leadId !== null && (await advanceLead(tx, client, leadId, 'menang', actor));
         if (!hasWon) await setClientStage(tx, client, 'klien', actor);
+        const [version] = await tx
+          .select({ id: proposalVersions.id })
+          .from(proposalVersions)
+          .where(and(eq(proposalVersions.proposalId, proposal.id), eq(proposalVersions.versionNo, versionNo)));
+        // The link is locked by now. A project that is only being made is no lock anyone can wait for.
+        await createProjectFromProposal(tx, { proposalVersionId: version!.id, actor, today });
       },
       // The date belongs to what the client has read, so a new token does not extend it.
       renewUntil: (now) => {

@@ -132,6 +132,7 @@ describe.skipIf(!databaseUrl)('client links', () => {
       expect(entries.map(({ action }) => action).sort()).toEqual([
         'client.update',
         'lead.update',
+        'project.create',
         'proposal.approve',
         'review_link.answer',
       ]);

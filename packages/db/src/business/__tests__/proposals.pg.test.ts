@@ -38,7 +38,8 @@ const year = today.slice(0, 4);
 const until = shiftDate(today, { days: 30 });
 
 describe.skipIf(!databaseUrl)('proposals', () => {
-  const { state, addClient, addContact, addLead, addDraft, addSent, addReportLink, edit, proposalNow, overlap } = useProposalDatabase();
+  const { state, addClient, addContact, addLead, addDraft, addSent, addReportLink, edit, proposalNow, endProjects, overlap } =
+    useProposalDatabase();
   const db = () => getPostgresDb();
   const input = (clientId: string, overrides: Record<string, unknown> = {}) => ({
     clientId,
@@ -581,6 +582,7 @@ describe.skipIf(!databaseUrl)('proposals', () => {
       const { proposal, lead, rawToken } = await addSent();
       await decide(rawToken, 'setuju');
       const before = await getSentVersion(proposal.id, 1);
+      await endProjects(lead.clientId);
       await done(anonymizeClient(lead.clientId, state.actor, op()));
       expect(await getSentVersion(proposal.id, 1)).toEqual(before);
       expect(before).toMatchObject({ snapshot: { clientName: 'PT Contoh Satu' }, approval: { name: 'Budi Contoh' } });
@@ -667,6 +669,7 @@ describe.skipIf(!databaseUrl)('proposals', () => {
       await decide(second.rawToken!, 'setuju', { note: 'Lanjut' });
       const rejected = await addSent({ lead });
       await decide(rejected.rawToken, 'tolak');
+      await endProjects(lead.clientId);
       await anonymize(lead.clientId);
 
       expect(await decisionsOf(linkId)).toMatchObject([{ decidedByName: 'Budi Contoh', note: 'Tolong ganti harganya' }]);
@@ -702,7 +705,8 @@ describe.skipIf(!databaseUrl)('proposals', () => {
         return { results, status: (await proposalNow(proposal.id)).status, decisions: await decisionsOf(linkId) };
       };
       expect(await run(true)).toMatchObject({
-        results: [stored(), { ok: true }],
+        // The approval has made a project, so there is work now.
+        results: [stored(), refused('has_active_work')],
         status: 'disetujui',
         decisions: [{ decidedByName: 'Budi Contoh' }],
       });

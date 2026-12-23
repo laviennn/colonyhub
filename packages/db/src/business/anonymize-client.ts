@@ -1,5 +1,5 @@
 import { and, eq, inArray, ne, notInArray, sql } from 'drizzle-orm';
-import type { ClientLocale, IsoDate, Model } from '@colonyhub/content/business';
+import { OPEN_PROJECT_STATUSES, type ClientLocale, type IsoDate, type Model } from '@colonyhub/content/business';
 import { contentHash } from './canonical-json';
 import { inactiveProspect, invalid, lockClient, NOT_FOUND } from './client-lock';
 import { runMutation, writeAudit, type Actor, type BusinessTx, type MutationResult } from './runtime';
@@ -7,9 +7,15 @@ import {
   businessOperations,
   clientAccessRecords,
   clientContacts,
+  clientProjects,
   clients,
   leadActivities,
   leads,
+  projectCycles,
+  projectDeliverables,
+  projectLinks,
+  projectMilestones,
+  projectReviewPoints,
   proposals,
   proposalVersions,
   renewals,
@@ -18,23 +24,39 @@ import {
 } from './schema';
 
 /**
- * Work that has to end first. One true answer refuses the request with `has_active_work`. Phase 4 adds
- * projects that run or are paused, phase 5 active or paused retainers and invoices with an open amount.
+ * Work that has to end first. One true answer refuses the request with `has_active_work`. Phase 5 adds
+ * active or paused retainers and invoices with an open amount.
  */
-const ACTIVE_WORK_CHECKS: readonly ((tx: BusinessTx, clientId: string) => Promise<boolean>)[] = [];
+const ACTIVE_WORK_CHECKS: readonly ((tx: BusinessTx, clientId: string) => Promise<boolean>)[] = [hasOpenProject];
+
+async function hasOpenProject(tx: BusinessTx, clientId: string): Promise<boolean> {
+  const [open] = await tx
+    .select({ id: clientProjects.id })
+    .from(clientProjects)
+    .where(and(eq(clientProjects.clientId, clientId), inArray(clientProjects.status, [...OPEN_PROJECT_STATUSES])))
+    .limit(1);
+  return open !== undefined;
+}
 
 /** Gives the ids of the records it touched, because the operations that wrote them are cleared too. */
 type AnonymizeStep = (tx: BusinessTx, clientId: string) => Promise<string[]>;
 
 const idsOf = (rows: { id: string }[]) => rows.map(({ id }) => id);
 const nextRevision = (
-  column: typeof leads.revision | typeof proposals.revision | typeof renewals.revision | typeof clients.revision,
+  column:
+    | typeof leads.revision
+    | typeof proposals.revision
+    | typeof clientProjects.revision
+    | typeof projectDeliverables.revision
+    | typeof projectCycles.revision
+    | typeof renewals.revision
+    | typeof clients.revision,
 ) => sql`${column} + 1`;
 
 /**
  * They run in this order, in one transaction, while the client is locked. Whoever writes to a client
  * must hold that lock as well, or a step could miss a new row. A phase that stores something about a
- * client adds its step before `clearClient`: 4 projects, 5 retainers and payments, 6 content, 7 reports,
+ * client adds its step before `clearClient`: 5 retainers and payments, 6 content, 7 reports,
  * portfolio and testimonials. The rows are locked in the order that client-lock.ts gives.
  */
 const ANONYMIZE_STEPS: readonly AnonymizeStep[] = [
@@ -42,6 +64,7 @@ const ANONYMIZE_STEPS: readonly AnonymizeStep[] = [
   removeActivities,
   clearProposals,
   clearLeads,
+  clearProjects,
   clearReviewLinks,
   clearAccessRecords,
   clearRenewals,
@@ -150,6 +173,52 @@ async function clearLeads(tx: BusinessTx, clientId: string): Promise<string[]> {
       .where(eq(leads.clientId, clientId))
       .returning({ id: leads.id }),
   );
+}
+
+/**
+ * The name, notes, links and what the client wrote go, also what was noted down for a month. The work
+ * itself stays with its titles, dates and amounts: most of it repeats the proposal, which stays too, and
+ * invoices are based on it.
+ */
+async function clearProjects(tx: BusinessTx, clientId: string): Promise<string[]> {
+  const updatedAt = new Date();
+  const ofClient = tx.select({ id: clientProjects.id }).from(clientProjects).where(eq(clientProjects.clientId, clientId));
+  const cleared = await tx
+    .update(clientProjects)
+    .set({
+      name: 'Proyek terhapus',
+      notes: null,
+      // A cancelled project must have a reason.
+      cancelReason: sql`case when ${clientProjects.status} = 'batal' then 'Terhapus' end`,
+      revision: nextRevision(clientProjects.revision),
+      updatedAt,
+    })
+    .where(eq(clientProjects.clientId, clientId))
+    .returning({ id: clientProjects.id });
+  const deliverables = await tx
+    .update(projectDeliverables)
+    .set({ linkUrl: null, clientNote: null, revision: nextRevision(projectDeliverables.revision), updatedAt })
+    .where(inArray(projectDeliverables.projectId, ofClient))
+    .returning({ id: projectDeliverables.id });
+  const cycles = await tx
+    .update(projectCycles)
+    .set({ focus: '', summary: null, revision: nextRevision(projectCycles.revision), updatedAt })
+    .where(inArray(projectCycles.projectId, ofClient))
+    .returning({ id: projectCycles.id });
+  const links = await tx
+    .delete(projectLinks)
+    .where(inArray(projectLinks.projectId, ofClient))
+    .returning({ id: projectLinks.id });
+  // They stay as they are, but not the hash of what someone typed for them.
+  const milestones = await tx
+    .select({ id: projectMilestones.id })
+    .from(projectMilestones)
+    .where(inArray(projectMilestones.projectId, ofClient));
+  const reviewPoints = await tx
+    .select({ id: projectReviewPoints.id })
+    .from(projectReviewPoints)
+    .where(inArray(projectReviewPoints.projectId, ofClient));
+  return idsOf([...cleared, ...deliverables, ...cycles, ...links, ...milestones, ...reviewPoints]);
 }
 
 async function clearAccessRecords(tx: BusinessTx, clientId: string): Promise<string[]> {

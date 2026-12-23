@@ -3,14 +3,18 @@ import type { IsoDate } from '@colonyhub/content/business';
 import { users } from '../schema';
 import { isUuid } from '../repository';
 import { getBusinessDb, type BusinessTx, type MutationFailure } from './runtime';
-import { clients, leads, proposals } from './schema';
+import { clientProjects, clients, leads, proposals } from './schema';
 
 /*
- * Lock order: the client first, then what belongs to it: a proposal or another record that a client
- * decides on, then its lead, then its link. Everything that writes one of these, or a contact, an access
- * record or a renewal, holds the row of the client, so two of them never wait for each other and nothing
- * can be added to a client while it is being anonymized. Several clients are locked in the order of
- * their ids. What a write needs to find its client it reads without a lock, and reads again afterwards.
+ * Lock order: the client first, then what belongs to it: a proposal, its lead, a project, its
+ * deliverable or milestone, and the link of a client last. Everything that writes one of these, or a
+ * contact, an access record or a renewal, holds the row of the client, so two of them never wait for
+ * each other and nothing can be added to a client while it is being anonymized. Several clients are
+ * locked in the order of their ids. What a write needs to find its client it reads without a lock, and
+ * reads again afterwards.
+ *
+ * Whoever gives someone work locks that member of the team too, at any point. So a change of a member
+ * must not lock any of the above.
  */
 
 export type ClientRecord = typeof clients.$inferSelect;
@@ -46,8 +50,8 @@ export async function lockEditableClient(
 
 /**
  * What makes someone a client, whatever the stage says now. It keeps the stage when a won lead is
- * opened again, and an archived client out of the prospects to anonymize. Phase 4 adds "has a project"
- * and phase 5 "has an issued invoice". For the WHERE of a query on `clients`.
+ * opened again, and an archived client out of the prospects to anonymize. Phase 5 adds "has an issued
+ * invoice". For the WHERE of a query on `clients`.
  */
 export function provenClient(): SQL | undefined {
   const db = getBusinessDb();
@@ -59,7 +63,8 @@ export function provenClient(): SQL | undefined {
     .select({ id: proposals.id })
     .from(proposals)
     .where(and(eq(proposals.clientId, clients.id), eq(proposals.status, 'disetujui')));
-  return or(clients.enteredAsClient, exists(won), exists(approved));
+  const project = db.select({ id: clientProjects.id }).from(clientProjects).where(eq(clientProjects.clientId, clients.id));
+  return or(clients.enteredAsClient, exists(won), exists(approved), exists(project));
 }
 
 /**

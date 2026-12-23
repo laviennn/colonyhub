@@ -21,6 +21,7 @@ import {
   getRenewal,
   listClients,
   listLeads,
+  listProjectBoard,
   listProposals,
   listRenewals,
   revokeReviewLink,
@@ -192,6 +193,18 @@ export const data = {
     }
     return found;
   },
+
+  /** Lets the server fail when it makes the project of this name. Gives the way to undo that. */
+  async failProject(name: string): Promise<() => Promise<void>> {
+    const sql = getPostgresDb().$client;
+    const trigger = `fail_${crypto.randomBytes(4).toString('hex')}`;
+    await sql.unsafe(`
+      CREATE FUNCTION ${trigger}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'rahasia internal'; END $$;
+      CREATE TRIGGER ${trigger} BEFORE INSERT ON client_projects FOR EACH ROW
+        WHEN (NEW.name = '${name}') EXECUTE FUNCTION ${trigger}();`);
+    return async () => void (await sql.unsafe(`DROP FUNCTION IF EXISTS ${trigger}() CASCADE`));
+  },
+  projectsNamed: async (name: string) => (await listProjectBoard()).items.filter((project) => project.name === name),
 
   /** Changes a proposal the way a colleague would while a test has it open. */
   async changeProposal(id: string, change: Partial<ProposalDraft>) {

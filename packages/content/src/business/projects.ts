@@ -213,3 +213,25 @@ export const teamMemberInputSchema = z
     });
   });
 export type TeamMemberInput = z.output<typeof teamMemberInputSchema>;
+
+/* --------------------------------------------------------------- refusals */
+
+/** What to tell the person whose change was refused, for every code. */
+export const PROJECT_MESSAGES = {
+  project_closed: 'Proyek ini sudah selesai atau dibatalkan, jadi tidak bisa diubah lagi.',
+  open_items:
+    'Masih ada deliverable atau milestone yang belum selesai. Proyek yang ditutup tidak bisa diubah lagi. Selesaikan dulu, atau konfirmasi untuk tetap menutupnya.',
+  cancel_reason_required: 'Tulis alasan proyek ini dibatalkan.',
+  due_before_start: 'Tenggat proyek tidak boleh lebih awal dari tanggal mulainya.',
+  lead_not_found: 'Prospek ini tidak ada pada klien yang dipilih.',
+  member_not_found: 'Anggota tim ini tidak ada. Pilih yang lain.',
+  member_inactive: 'Anggota tim ini nonaktif. Pilih yang masih aktif.',
+  review_needs_request: 'Status Review terisi sendiri saat hasilnya dikirim ke klien untuk disetujui.',
+  milestone_completed: 'Milestone ini sudah selesai.',
+  milestone_date_required: 'Isi tanggal milestone ini, karena nominalnya ditagih menurut tanggal.',
+  date_in_future: 'Isi tanggal saat ini sudah dilakukan, paling lambat hari ini.',
+  cycles_unavailable: 'Siklus bulanan hanya untuk proyek Grow dan Scale.',
+  cycle_exists: 'Bulan ini sudah punya siklus di proyek ini.',
+  finance_required: 'Nominal hanya bisa diubah oleh pengguna dengan izin Finance.',
+} as const;
+export type ProjectRefusalCode = keyof typeof PROJECT_MESSAGES;

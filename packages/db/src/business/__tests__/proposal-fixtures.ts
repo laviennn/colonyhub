@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import {
   buildProposalDraft,
   randomUuid,
@@ -10,6 +10,8 @@ import {
   type ReviewDecision,
 } from '@colonyhub/content/business';
 import {
+  clientProjects,
+  closeProject,
   createReviewLink,
   getPostgresDb,
   proposals,
@@ -95,6 +97,16 @@ export function useProposalDatabase() {
     async proposalNow(id: string): Promise<ProposalRecord> {
       const [row] = await getPostgresDb().select().from(proposals).where(eq(proposals.id, id));
       return row!;
+    },
+    /** Finishes the projects of a client, because it cannot be anonymized while one runs. */
+    async endProjects(clientId: string): Promise<void> {
+      const open = await getPostgresDb()
+        .select()
+        .from(clientProjects)
+        .where(and(eq(clientProjects.clientId, clientId), inArray(clientProjects.status, ['berjalan', 'jeda'])));
+      for (const { id, revision } of open) {
+        await done(closeProject(id, { confirmOpenItems: true }, revision, state.actor, op()));
+      }
     },
     /** A link of a kind that a later phase brings. */
     addReportLink: (clientId: string) =>

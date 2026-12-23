@@ -6,15 +6,24 @@ import { shiftDate, todayJakarta, type ProposalSnapshot } from '@colonyhub/conte
 import {
   anonymizeClient,
   cancelProposal,
+  clientProjects,
+  clients,
+  closeProject,
+  completeMilestone,
+  createProject,
   expireProposals,
+  projectMilestones,
   proposals,
   proposalVersions,
   reissueReviewLink,
   reviewDecisions,
   reviewLinks,
   revokeReviewLink,
+  saveDeliverable,
+  saveMilestone,
   sendProposal,
   updateLead,
+  updateProject,
 } from '../../index';
 import * as schema from '../../schema';
 import { contentHash } from '../canonical-json';
@@ -48,7 +57,7 @@ async function settle<T>(work: Promise<T>[]): Promise<T[]> {
 }
 
 describe.skipIf(!databaseUrl)('client answers next to everything else', () => {
-  const { state, addLead, addSent, edit, proposalNow, overlap } = useProposalDatabase();
+  const { state, addLead, addSent, edit, proposalNow, endProjects, overlap } = useProposalDatabase();
   const db = () => pool.db as ReturnType<typeof drizzle<typeof schema>>;
   afterAll(() => pool.end());
 
@@ -63,7 +72,8 @@ describe.skipIf(!databaseUrl)('client answers next to everything else', () => {
 
   /**
    * Every approved proposal has one approval, and the link it came through showed exactly the content of
-   * the current version. No other proposal has an approval.
+   * the current version. It has one project, which bills exactly what it costs. No other proposal has an
+   * approval or a project.
    */
   async function expectApprovedIsSent() {
     const approvals = await db()
@@ -74,6 +84,8 @@ describe.skipIf(!databaseUrl)('client answers next to everything else', () => {
     const approved = await db().select().from(proposals).where(eq(proposals.status, 'disetujui'));
     expect(approvals.map(({ link }) => link.targetId).sort()).toEqual(approved.map(({ id }) => id).sort());
     const versions = await db().select().from(proposalVersions);
+    const projects = await db().select().from(clientProjects);
+    const milestones = await db().select().from(projectMilestones);
     for (const { link } of approvals) {
       const proposal = approved.find(({ id }) => id === link.targetId)!;
       const { versionNo, content } = link.snapshotJson as ProposalSnapshot;
@@ -81,7 +93,12 @@ describe.skipIf(!databaseUrl)('client answers next to everything else', () => {
       const version = versions.find((row) => row.proposalId === proposal.id && row.versionNo === versionNo)!;
       expect(contentHash(content)).toBe(version.contentHash);
       expect(contentHash(proposal.draftJson)).toBe(version.contentHash);
+      const project = projects.find(({ proposalVersionId }) => proposalVersionId === version.id)!;
+      expect(project.clientId).toBe(proposal.clientId);
+      const billed = milestones.filter(({ projectId }) => projectId === project.id).map(({ amount }) => amount ?? 0);
+      expect(billed.reduce((sum, amount) => sum + amount, 0)).toBe(version.onceTotal);
     }
+    expect(projects.filter(({ proposalVersionId }) => proposalVersionId !== null)).toHaveLength(approved.length);
     return approved.length;
   }
 
@@ -168,6 +185,56 @@ describe.skipIf(!databaseUrl)('client answers next to everything else', () => {
       anonymizeClient(sent[0]!.lead.clientId, actor, op()),
     ]);
     await expectApprovedIsSent();
-    expect((await done(anonymizeClient(sent[0]!.lead.clientId, actor, op()))).clientId).toBe(sent[0]!.lead.clientId);
+    const { clientId } = sent[0]!.lead;
+    await endProjects(clientId);
+    expect((await done(anonymizeClient(clientId, actor, op()))).clientId).toBe(clientId);
+  });
+
+  it('approvals, edits, project changes and anonymizing at once: one project per approval', { timeout: 60_000 }, async () => {
+    const sent = await addMany(5, 4);
+    const { actor } = state;
+    const clientIds = [...new Set(sent.map(({ lead }) => lead.clientId))];
+    const running = await Promise.all(
+      clientIds.map(async (clientId) => {
+        const input = { clientId, name: 'Berjalan', model: 'seed' as const, units: ['creative' as const], startOn: '2027-01-08' };
+        const project = await done(createProject(input, actor, op()));
+        const work = { projectId: project.id, unit: 'creative' as const, title: 'Logo', status: 'selesai' as const };
+        await done(saveDeliverable(work, actor, op()));
+        const milestone = await done(saveMilestone({ projectId: project.id, title: 'Tayang', amount: 5 }, actor, op()));
+        return { clientId, project, milestone, work };
+      }),
+    );
+    await settle([
+      // Every approval twice, four on every client, and an edit next to every other one.
+      ...sent.flatMap(({ rawToken, proposal }, n): Promise<unknown>[] => [
+        decide(rawToken, 'setuju'),
+        decide(rawToken, 'setuju'),
+        ...(n % 2 === 0 ? [sleep(5).then(() => edit(proposal))] : []),
+      ]),
+      // They come at another moment for every client: before, between and after its approvals. The last
+      // one keeps its project, so it cannot be anonymized and its approvals must go through.
+      ...running.flatMap(({ clientId, project, milestone, work }, n): Promise<unknown>[] => [
+        updateProject(project.id, { stage: 'create' }, 1, actor, op()),
+        saveDeliverable({ ...work, title: 'Panduan' }, actor, op()),
+        completeMilestone({ projectId: project.id, id: milestone.id, expectedRevision: 1 }, actor, op()),
+        ...(n < running.length - 1
+          ? [sleep(n * 20).then(() => closeProject(project.id, { confirmOpenItems: true }, 1, actor, op()))]
+          : []),
+        sleep(n * 20 + 5).then(() => anonymizeClient(clientId, actor, op())),
+        sleep(n * 20 + 15).then(() => anonymizeClient(clientId, actor, op())),
+      ]),
+    ]);
+    expect(await expectApprovedIsSent()).toBeGreaterThanOrEqual(2);
+
+    // Whoever was anonymized has no work left that nobody can see any more.
+    const isOpen = ({ status }: { status: string }) => status === 'berjalan' || status === 'jeda';
+    const projects = await db().select().from(clientProjects);
+    for (const client of await db().select().from(clients)) {
+      const its = projects.filter(({ clientId }) => clientId === client.id);
+      if (client.anonymizedAt) expect(its.filter(isOpen)).toEqual([]);
+      else await endProjects(client.id);
+      await done(anonymizeClient(client.id, actor, op()));
+    }
+    expect(new Set((await db().select().from(clientProjects)).map(({ name }) => name))).toEqual(new Set(['Proyek terhapus']));
   });
 });
