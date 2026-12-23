@@ -312,7 +312,10 @@ function toResponse(result: BusinessResult): Response {
     case 'not_found':
       return refuse(404, 'not_found', 'Data tidak ditemukan.');
     case 'invalid':
-      return refuse(422, result.code, result.message, result.issues && { issues: result.issues });
+      return refuse(422, result.code, result.message, {
+        ...(result.issues && { issues: result.issues }),
+        ...(result.openItems && { openItems: result.openItems }),
+      });
   }
 }
 

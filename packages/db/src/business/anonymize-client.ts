@@ -1,10 +1,9 @@
-import { and, eq, inArray, ne, notInArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, ne, notInArray, sql } from 'drizzle-orm';
 import { OPEN_PROJECT_STATUSES, type ClientLocale, type IsoDate, type Model } from '@colonyhub/content/business';
 import { contentHash } from './canonical-json';
-import { inactiveProspect, invalid, lockClient, NOT_FOUND } from './client-lock';
+import { clearInputHashes, inactiveProspect, invalid, lockClient, NOT_FOUND } from './client-lock';
 import { runMutation, writeAudit, type Actor, type BusinessTx, type MutationResult } from './runtime';
 import {
-  businessOperations,
   clientAccessRecords,
   clientContacts,
   clientProjects,
@@ -48,6 +47,8 @@ const nextRevision = (
     | typeof proposals.revision
     | typeof clientProjects.revision
     | typeof projectDeliverables.revision
+    | typeof projectMilestones.revision
+    | typeof projectReviewPoints.revision
     | typeof projectCycles.revision
     | typeof renewals.revision
     | typeof clients.revision,
@@ -176,9 +177,9 @@ async function clearLeads(tx: BusinessTx, clientId: string): Promise<string[]> {
 }
 
 /**
- * The name, notes, links and what the client wrote go, also what was noted down for a month. The work
- * itself stays with its titles, dates and amounts: most of it repeats the proposal, which stays too, and
- * invoices are based on it.
+ * The name, notes, links and what the client wrote go, also what was noted down for a month and the
+ * titles of what was added by hand. The work itself stays with its dates and amounts, because invoices
+ * are based on it. What came from the proposal keeps its title: the proposal stays too.
  */
 async function clearProjects(tx: BusinessTx, clientId: string): Promise<string[]> {
   const updatedAt = new Date();
@@ -197,7 +198,13 @@ async function clearProjects(tx: BusinessTx, clientId: string): Promise<string[]
     .returning({ id: clientProjects.id });
   const deliverables = await tx
     .update(projectDeliverables)
-    .set({ linkUrl: null, clientNote: null, revision: nextRevision(projectDeliverables.revision), updatedAt })
+    .set({
+      title: sql`case when ${projectDeliverables.sourceScopeId} is null then 'Deliverable terhapus' else ${projectDeliverables.title} end`,
+      linkUrl: null,
+      clientNote: null,
+      revision: nextRevision(projectDeliverables.revision),
+      updatedAt,
+    })
     .where(inArray(projectDeliverables.projectId, ofClient))
     .returning({ id: projectDeliverables.id });
   const cycles = await tx
@@ -209,15 +216,26 @@ async function clearProjects(tx: BusinessTx, clientId: string): Promise<string[]
     .delete(projectLinks)
     .where(inArray(projectLinks.projectId, ofClient))
     .returning({ id: projectLinks.id });
-  // They stay as they are, but not the hash of what someone typed for them.
+  const reviewPoints = await tx
+    .update(projectReviewPoints)
+    .set({ title: 'Titik review terhapus', revision: nextRevision(projectReviewPoints.revision), updatedAt })
+    .where(inArray(projectReviewPoints.projectId, ofClient))
+    .returning({ id: projectReviewPoints.id });
+  await tx
+    .update(projectMilestones)
+    .set({ title: 'Milestone terhapus', revision: nextRevision(projectMilestones.revision), updatedAt })
+    .where(
+      and(
+        inArray(projectMilestones.projectId, ofClient),
+        isNull(projectMilestones.sourceMilestoneId),
+        isNull(projectMilestones.sourceInstallmentId),
+      ),
+    );
+  // All of them, for the hash of what someone typed.
   const milestones = await tx
     .select({ id: projectMilestones.id })
     .from(projectMilestones)
     .where(inArray(projectMilestones.projectId, ofClient));
-  const reviewPoints = await tx
-    .select({ id: projectReviewPoints.id })
-    .from(projectReviewPoints)
-    .where(inArray(projectReviewPoints.projectId, ofClient));
   return idsOf([...cleared, ...deliverables, ...cycles, ...links, ...milestones, ...reviewPoints]);
 }
 
@@ -323,11 +341,7 @@ export async function anonymizeClient(
       }
       const recordIds: string[] = [];
       for (const step of ANONYMIZE_STEPS) recordIds.push(...(await step(tx, clientId)));
-      // A hash of a phone number or a name can be guessed back. The ids stay used up.
-      await tx
-        .update(businessOperations)
-        .set({ inputHash: 'anonymized' })
-        .where(inArray(businessOperations.entityId, recordIds));
+      await clearInputHashes(tx, recordIds);
       await writeAudit(tx, { actor, action: 'client.anonymize', entityType: 'client', entityId: clientId });
       return { entityId: clientId };
     },

@@ -517,7 +517,11 @@ export const projectMilestones = pgTable(
     status: text('status').$type<MilestoneStatus>().notNull().default('belum'),
     completedOn: date('completed_on'),
     sort: integer('sort').notNull(),
-    /** The id of the installment in the approved proposal that the amount comes from. */
+    /**
+     * The ids of the step and of the installment in the approved proposal that it comes from. Both are
+     * null for one that was added by hand.
+     */
+    sourceMilestoneId: uuid('source_milestone_id'),
     sourceInstallmentId: uuid('source_installment_id'),
     revision: integer('revision').notNull().default(1),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -538,6 +542,7 @@ export const projectReviewPoints = pgTable(
     plannedOn: date('planned_on').notNull(),
     doneOn: date('done_on'),
     reviewLinkId: uuid('review_link_id').references(() => reviewLinks.id, { onDelete: 'restrict' }),
+    revision: integer('revision').notNull().default(1),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -553,6 +558,7 @@ export const projectLinks = pgTable(
       .references(() => clientProjects.id, { onDelete: 'restrict' }),
     label: text('label').notNull(),
     url: text('url').notNull(),
+    revision: integer('revision').notNull().default(1),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },

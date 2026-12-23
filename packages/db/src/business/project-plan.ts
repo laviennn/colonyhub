@@ -14,6 +14,7 @@ type PlannedMilestone = {
   amount: number | null;
   billWhen: BillWhen;
   sort: number;
+  sourceMilestoneId: string | null;
   sourceInstallmentId: string | null;
 };
 
@@ -42,13 +43,20 @@ export function planProject(content: ProposalDraft, today: IsoDate): ProjectPlan
   const isStep = (id: string | null) => id !== null && steps.has(id);
 
   const onDate = (dueOn: IsoDate, { id, label, amount }: ProposalDraft['installments'][number]) =>
-    ({ title: label, dueOn, amount, billWhen: 'tanggal', sourceInstallmentId: id }) as const;
+    ({ title: label, dueOn, amount, billWhen: 'tanggal', sourceMilestoneId: null, sourceInstallmentId: id }) as const;
   const separate = installments.filter(({ milestoneId }) => !isStep(milestoneId));
   const onApproval = separate.flatMap((row) => (row.dueOn === null ? [onDate(today, row)] : []));
   const later = separate.flatMap((row) => (row.dueOn === null ? [] : [onDate(row.dueOn, row)]));
   const ofWork = milestones.flatMap(({ id, title, dueOn }) => {
     const [first, ...others] = installments.filter(({ milestoneId }) => milestoneId === id);
-    const step = { title, dueOn, amount: first?.amount ?? null, billWhen: 'selesai', sourceInstallmentId: first?.id ?? null } as const;
+    const step = {
+      title,
+      dueOn,
+      amount: first?.amount ?? null,
+      billWhen: 'selesai',
+      sourceMilestoneId: id,
+      sourceInstallmentId: first?.id ?? null,
+    } as const;
     return [step, ...others.map((row) => ({ ...step, title: row.label, amount: row.amount, sourceInstallmentId: row.id }))];
   });
   const planned = [...onApproval, ...ofWork, ...later].map((row, sort) => ({ ...row, sort }));
@@ -59,7 +67,8 @@ export function planProject(content: ProposalDraft, today: IsoDate): ProjectPlan
   return {
     deliverables: scope.map(({ id, unit, text }, sort) => ({ unit, title: text, sort, sourceScopeId: id })),
     milestones: planned,
-    period: firstPeriod(model, monthly?.startsOn ?? today),
+    // The billing can start later than the work, but no month before the approval can be the first one.
+    period: firstPeriod(model, monthly?.startsOn && monthly.startsOn > today ? monthly.startsOn : today),
   };
 }
 

@@ -18,8 +18,11 @@ import {
   saveProposal,
   sendProposal,
   submitReviewDecisions,
+  type Actor,
   type DecisionInput,
   type LeadRecord,
+  type MutationResult,
+  type ProjectRecord,
   type ProposalRecord,
 } from '../../index';
 import { done, op, useClientDatabase } from './client-fixtures';
@@ -56,6 +59,15 @@ export const decide = (rawToken: string, decision: ReviewDecision, overrides: Pa
 export const stored = (itemRef = 'utama') => ({ ok: true, results: [{ itemRef, status: 'tersimpan' }] });
 export const answered = (status: string) => ({ ok: true, results: [{ itemRef: 'utama', status }] });
 export const CLOSED = { ok: false, reason: 'closed' };
+
+/** Closes a project whatever is unfinished, like someone who confirms the question. */
+export async function closeAnyway(id: string, revision: number, actor: Actor): Promise<MutationResult<ProjectRecord>> {
+  let result = await closeProject(id, {}, revision, actor, op());
+  while (!result.ok && result.reason === 'invalid' && result.openItems) {
+    result = await closeProject(id, { confirmOpenItems: result.openItems }, revision, actor, op());
+  }
+  return result;
+}
 
 export type SentProposal = { proposal: ProposalRecord; lead: LeadRecord; linkId: string; rawToken: string };
 
@@ -105,7 +117,7 @@ export function useProposalDatabase() {
         .from(clientProjects)
         .where(and(eq(clientProjects.clientId, clientId), inArray(clientProjects.status, ['berjalan', 'jeda'])));
       for (const { id, revision } of open) {
-        await done(closeProject(id, { confirmOpenItems: true }, revision, state.actor, op()));
+        await done(closeAnyway(id, revision, state.actor));
       }
     },
     /** A link of a kind that a later phase brings. */

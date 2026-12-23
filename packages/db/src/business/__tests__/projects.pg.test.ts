@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { asc, eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { randomUuid, todayJakarta, type ProposalDraft } from '@colonyhub/content/business';
+import { randomUuid, todayJakarta, type OpenItems, type ProposalDraft } from '@colonyhub/content/business';
 import {
   anonymizeClient,
   businessAudit,
@@ -11,6 +11,7 @@ import {
   clients,
   closeProject,
   completeMilestone,
+  createReviewLink,
   createProject,
   createProjectFromProposal,
   getClient,
@@ -22,8 +23,16 @@ import {
   listProjectBoard,
   projectCycles,
   projectDeliverables,
+  projectLinks,
   projectMilestones,
+  projectReviewPoints,
   proposalVersions,
+  removeDeliverable,
+  removeMilestone,
+  removeProjectLink,
+  removeReviewPoint,
+  reopenMilestone,
+  reopenProject,
   reviewDecisions,
   saveCycle,
   saveDeliverable,
@@ -71,16 +80,27 @@ describe.skipIf(!databaseUrl)('projects', () => {
   }
   const deliverable = (projectId: string, more: Partial<Parameters<typeof saveDeliverable>[0]> = {}) =>
     saveDeliverable({ projectId, unit: 'creative', title: 'Logo', ...more }, state.actor, op());
-  const milestone = (projectId: string, more: Partial<Parameters<typeof saveMilestone>[0]> = {}) =>
-    saveMilestone({ projectId, title: 'Tayang', ...more }, state.actor, op());
+  const milestone = (projectId: string, more: Partial<Parameters<typeof saveMilestone>[0]> = {}, canSeeMoney = true) =>
+    saveMilestone({ projectId, title: 'Tayang', ...more }, { canSeeMoney }, state.actor, op());
   const complete = (projectId: string, id: string, expectedRevision = 1) =>
     completeMilestone({ projectId, id, expectedRevision }, state.actor, op());
   const update = (project: ProjectRecord, patch: Parameters<typeof updateProject>[1]) =>
     updateProject(project.id, patch, project.revision, state.actor, op());
-  const close = (project: ProjectRecord, confirmOpenItems = false) =>
+  const reopenStep = (projectId: string, id: string, expectedRevision: number) =>
+    reopenMilestone({ projectId, id, expectedRevision }, state.actor, op());
+  const point = (projectId: string, more: Partial<Parameters<typeof saveReviewPoint>[0]> = {}) =>
+    saveReviewPoint({ projectId, title: 'Tinjau desain', plannedOn: '2027-01-20', ...more }, state.actor, op());
+  const link = (projectId: string, more: Partial<Parameters<typeof saveProjectLink>[0]> = {}) =>
+    saveProjectLink({ projectId, label: 'Figma', url: 'https://contoh.test/a', ...more }, state.actor, op());
+  const items = (deliverables: number, milestones: number) => ({ deliverables, milestones });
+  const close = (project: ProjectRecord, confirmOpenItems?: OpenItems) =>
     closeProject(project.id, { confirmOpenItems }, project.revision, state.actor, op());
-  const cancel = (project: ProjectRecord, reason = 'Klien berhenti') =>
-    cancelProject(project.id, reason, project.revision, state.actor, op());
+  const cancel = (project: ProjectRecord, reason = 'Klien berhenti', confirmOpenItems?: OpenItems) =>
+    cancelProject(project.id, { reason, confirmOpenItems }, project.revision, state.actor, op());
+  const reopen = (project: ProjectRecord) => reopenProject(project.id, project.revision, state.actor, op());
+  /** The question that names how much is unfinished. */
+  const asksFor = (deliverables: number, milestones: number) =>
+    expect.objectContaining({ ok: false, code: 'open_items', openItems: items(deliverables, milestones) });
 
   /** Approves a proposal and gives the project it makes. */
   async function approve(draft: ProposalDraft = readyDraft()) {
@@ -191,6 +211,9 @@ describe.skipIf(!databaseUrl)('projects', () => {
       const grow = await approve(readyDraft({ model: 'grow', monthly }));
       expect(grow.project.stage).toBe('improve');
       expect((await getProject(grow.project.id))!.cycles.items).toMatchObject([{ period: '2027-03', status: 'berjalan', focus: '' }]);
+      // A month that is over cannot be the first one.
+      const past = await approve(readyDraft({ model: 'grow', monthly: { ...monthly, startsOn: '2026-01-15' } }));
+      expect((await getProject(past.project.id))!.cycles.items).toMatchObject([{ period: todayJakarta().slice(0, 7) }]);
       const now = await approve(readyDraft({ model: 'grow', monthly: { ...monthly, startsOn: null } }));
       expect((await getProject(now.project.id))!.cycles.items).toMatchObject([{ period: todayJakarta().slice(0, 7) }]);
       const scale = await approve(readyDraft({ model: 'scale', monthly }));
@@ -299,10 +322,10 @@ describe.skipIf(!databaseUrl)('projects', () => {
     it('asks first when a deliverable is unfinished', async () => {
       const project = await addProject();
       await done(deliverable(project.id));
-      expect(await close(project)).toEqual(refused('open_items'));
+      expect(await close(project)).toEqual(asksFor(1, 0));
       expect((await projectNow(project.id)).status).toBe('berjalan');
       vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-31T17:00:00.000Z') });
-      expect(await done(close(project, true))).toMatchObject({ status: 'selesai', closedOn: '2027-02-01', cancelReason: null, revision: 2 });
+      expect(await done(close(project, items(1, 0)))).toMatchObject({ status: 'selesai', closedOn: '2027-02-01', cancelReason: null, revision: 2 });
       expect(await auditOf('project.close')).toMatchObject([{ entityId: project.id }]);
     });
 
@@ -310,9 +333,48 @@ describe.skipIf(!databaseUrl)('projects', () => {
       const project = await addProject();
       await done(milestone(project.id, { billWhen: 'tanggal', dueOn: '2027-01-08', title: 'Uang muka' }));
       const last = await done(milestone(project.id));
-      expect(await close(project)).toEqual(refused('open_items'));
+      expect(await close(project)).toEqual(asksFor(0, 1));
       await done(complete(project.id, last.id));
       expect(await close(project)).toMatchObject({ ok: true });
+    });
+
+    it('asks again when something else is unfinished than what was confirmed', async () => {
+      const project = await addProject();
+      const item = await done(deliverable(project.id));
+      expect(await close(project)).toEqual(asksFor(1, 0));
+      // A colleague adds something to bill while the question is on the screen.
+      await done(milestone(project.id, { amount: 50_000_000 }));
+      expect(await close(project, items(1, 0))).toEqual(asksFor(1, 1));
+      expect(await close(project, items(0, 1))).toEqual(asksFor(1, 1));
+      expect((await projectNow(project.id)).status).toBe('berjalan');
+      await done(deliverable(project.id, { id: item.id, expectedRevision: 1, status: 'selesai' }));
+      expect(await close(project, items(1, 1))).toEqual(asksFor(0, 1));
+      expect(await close(project, items(0, 1))).toMatchObject({ ok: true });
+      // Nothing is left to ask about.
+      const finished = await addProject();
+      expect(await close(finished, items(2, 0))).toMatchObject({ ok: true });
+    });
+
+    it('asks before cancelling when a milestone would never be billed, with or without an amount', async () => {
+      for (const amount of [5, null]) {
+        const project = await addProject();
+        await done(deliverable(project.id));
+        await done(milestone(project.id, { amount }));
+        expect(await cancel(project)).toEqual(asksFor(1, 1));
+        expect(await cancel(project, 'Klien berhenti', items(1, 2))).toEqual(asksFor(1, 1));
+        expect(await done(cancel(project, 'Klien berhenti', items(1, 1)))).toMatchObject({ status: 'batal' });
+      }
+      const dated = await addProject();
+      await done(milestone(dated.id, { amount: 5, billWhen: 'tanggal', dueOn: '2027-01-08' }));
+      expect(await cancel(dated)).toMatchObject({ ok: true });
+    });
+
+    it('refuses to close or cancel what someone else has changed', async () => {
+      const project = await addProject();
+      await done(update(project, { name: 'Baru' }));
+      expect(await close(project)).toEqual(conflictAt(2));
+      expect(await cancel(project)).toEqual(conflictAt(2));
+      expect(await projectNow(project.id)).toMatchObject({ status: 'berjalan', revision: 2 });
     });
 
     it('closes at once when all is done, also from a pause', async () => {
@@ -329,23 +391,31 @@ describe.skipIf(!databaseUrl)('projects', () => {
       expect(JSON.stringify(await auditOf('project.cancel'))).not.toContain('Klien berhenti');
     });
 
-    it('is final: nothing of the project changes afterwards', async () => {
-      for (const end of [(project: ProjectRecord) => close(project, true), (project: ProjectRecord) => cancel(project)]) {
+    it('locks everything of the project', async () => {
+      const all = items(1, 1);
+      for (const end of [(project: ProjectRecord) => close(project, all), (project: ProjectRecord) => cancel(project, 'x', all)]) {
         const project = await addProject({ model: 'grow' });
         const item = await done(deliverable(project.id));
         const step = await done(milestone(project.id, { amount: 5 }));
+        const [review, folder] = [await done(point(project.id)), await done(link(project.id))];
+        const target = (id: string) => ({ projectId: project.id, id, expectedRevision: 1 });
         const ended = await done(end(project));
         const before = await getProject(project.id);
         const attempts = [
           update(ended, { status: 'berjalan' }),
-          close(ended, true),
+          close(ended, all),
           cancel(ended),
           deliverable(project.id),
           deliverable(project.id, { id: item.id, expectedRevision: 1, status: 'selesai' }),
           milestone(project.id),
           complete(project.id, step.id),
-          saveReviewPoint({ projectId: project.id, title: 'Tinjau', plannedOn: '2027-01-08' }, state.actor, op()),
-          saveProjectLink({ projectId: project.id, label: 'Figma', url: 'https://contoh.test' }, state.actor, op()),
+          reopenStep(project.id, step.id, 1),
+          point(project.id),
+          link(project.id),
+          removeDeliverable(target(item.id), state.actor, op()),
+          removeMilestone(target(step.id), state.actor, op()),
+          removeReviewPoint(target(review.id), state.actor, op()),
+          removeProjectLink(target(folder.id), state.actor, op()),
           saveCycle({ projectId: project.id, period: '2027-05', focus: 'Iklan' }, state.actor, op()),
         ];
         for (const attempt of attempts) expect(await attempt).toEqual(refused('project_closed'));
@@ -356,14 +426,147 @@ describe.skipIf(!databaseUrl)('projects', () => {
     it('sees a deliverable that is added at the same moment', async () => {
       const project = await addProject();
       const [added, closed] = await overlap(project.clientId, () => deliverable(project.id), () => close(project));
-      expect([added.ok, closed]).toEqual([true, refused('open_items')]);
+      expect([added.ok, closed]).toEqual([true, asksFor(1, 0)]);
       const other = await addProject();
       const results = await overlap(other.clientId, () => close(other), () => deliverable(other.id));
       expect(results).toMatchObject([{ ok: true }, refused('project_closed')]);
     });
   });
 
+  describe('reopenProject', () => {
+    it('takes a finished project up again, and keeps the day it was closed in the audit', async () => {
+      const project = await addProject();
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-31T17:00:00.000Z') });
+      const closed = await done(close(project));
+      const operationId = op();
+      const again = () => reopenProject(closed.id, closed.revision, state.actor, operationId);
+      expect(await done(again())).toMatchObject({ status: 'berjalan', closedOn: null, revision: 3 });
+      expect(await again()).toMatchObject({ ok: true, replayed: true });
+      expect(await auditOf('project.reopen')).toMatchObject([{ entityId: project.id, fields: ['status', 'closedOn:2027-02-01'] }]);
+      await done(deliverable(project.id));
+    });
+
+    it('is only for a finished project that nobody has changed since', async () => {
+      const project = await addProject();
+      expect(await reopen(project)).toEqual(refused('project_open'));
+      const paused = await done(update(project, { status: 'jeda' }));
+      expect(await reopen(paused)).toEqual(refused('project_open'));
+      const closed = await done(close(paused));
+      expect(await reopen(paused)).toEqual(conflictAt(closed.revision));
+      const cancelled = await done(cancel(await addProject()));
+      expect(await reopen(cancelled)).toEqual(refused('project_cancelled'));
+      expect(await projectNow(cancelled.id)).toEqual(cancelled);
+      expect(await reopenProject(crypto.randomUUID(), 1, state.actor, op())).toEqual(NOT_FOUND);
+    });
+
+    it('makes an archived client a client again', async () => {
+      const closed = await done(close(await addProject()));
+      await db().update(clients).set({ stage: 'arsip' });
+      await done(reopen(closed));
+      expect((await getClient(closed.clientId))!.client.stage).toBe('klien');
+    });
+
+    it('never brings back the work of someone who was anonymized', async () => {
+      const closed = await done(close(await addProject()));
+      const anonymize = (clientId: string) => anonymizeClient(clientId, state.actor, op());
+      const first = await overlap<unknown[]>(closed.clientId, () => anonymize(closed.clientId), () => reopen(closed));
+      expect(first).toEqual([expect.objectContaining({ ok: true }), refused('client_anonymized')]);
+      const other = await done(close(await addProject()));
+      const second = await overlap<unknown[]>(other.clientId, () => reopen(other), () => anonymize(other.clientId));
+      expect(second).toEqual([expect.objectContaining({ ok: true }), refused('has_active_work')]);
+    });
+  });
+
+  describe('removing', () => {
+    const removals = {
+      deliverable: { add: deliverable, remove: removeDeliverable, table: projectDeliverables },
+      milestone: { add: milestone, remove: removeMilestone, table: projectMilestones },
+      review_point: { add: point, remove: removeReviewPoint, table: projectReviewPoints },
+      project_link: { add: link, remove: removeProjectLink, table: projectLinks },
+    };
+
+    it.each(Object.entries(removals))('takes away a %s that was added by hand, with what it was typed from', async (entity, kind) => {
+      const { id: projectId } = await addProject();
+      const { id } = (await done(kind.add(projectId) as ReturnType<typeof deliverable>));
+      await done(kind.add(projectId, { id, expectedRevision: 1 }) as ReturnType<typeof deliverable>);
+      const target = { projectId, id, expectedRevision: 2 };
+      const attempt = (more: Partial<typeof target>, operationId = op()) =>
+        kind.remove({ ...target, ...more }, state.actor, operationId);
+      expect(await attempt({ expectedRevision: 1 })).toEqual(conflictAt(2));
+      expect(await attempt({ projectId: (await addProject()).id })).toEqual(NOT_FOUND);
+      expect(await attempt({ id: 'x' })).toEqual(NOT_FOUND);
+      const operationId = op();
+      expect(await attempt({}, operationId)).toEqual({ ok: true, replayed: false, value: { id } });
+      expect(await attempt({}, operationId)).toEqual({ ok: true, replayed: true, value: { id } });
+      expect(await attempt({})).toEqual(NOT_FOUND);
+      expect(await db().select().from(kind.table)).toEqual([]);
+      expect(await auditOf(`${entity}.remove`)).toMatchObject([{ entityId: id, fields: [] }]);
+      const operations = await db().select().from(businessOperations).where(eq(businessOperations.entityId, id));
+      expect(operations.map(({ kind: name, inputHash }) => [name, inputHash === 'anonymized']).sort()).toEqual(
+        [[`${entity}.remove`, false], [`${entity}.save`, true], [`${entity}.save`, true]].sort(),
+      );
+    });
+
+    it('never touches what the client approved, a step without an amount included', async () => {
+      const draft = readyDraft();
+      draft.milestones.push({ id: randomUuid(), title: 'Tanpa termin', dueOn: null });
+      const { project } = await approve(draft);
+      const { deliverables, milestones } = (await getProject(project.id))!;
+      expect(milestones.items).toHaveLength(3);
+      const before = await getProject(project.id);
+      for (const { id } of milestones.items) {
+        const target = { projectId: project.id, id, expectedRevision: 1 };
+        expect(await removeMilestone(target, state.actor, op())).toEqual(refused('item_from_proposal'));
+      }
+      const target = { projectId: project.id, id: deliverables.items[0]!.id, expectedRevision: 1 };
+      expect(await removeDeliverable(target, state.actor, op())).toEqual(refused('item_from_proposal'));
+      expect(await getProject(project.id)).toEqual(before);
+    });
+
+    it('never touches what a client was asked about, also when that link is over', async () => {
+      const project = await addProject();
+      const item = await done(deliverable(project.id));
+      const review = await done(point(project.id));
+      const { linkId } = await db().transaction((tx) =>
+        createReviewLink(tx, {
+          kind: 'deliverable',
+          targetId: item.id,
+          clientId: project.clientId,
+          locale: 'id',
+          snapshot: {},
+          expiresAt: new Date(Date.now() + 60_000),
+          actor: state.actor,
+        }),
+      );
+      await state.sql`UPDATE review_links SET revoked_at = now(), revoke_reason = 'manual'`;
+      await db().update(projectReviewPoints).set({ reviewLinkId: linkId });
+      const target = (id: string) => ({ projectId: project.id, id, expectedRevision: 1 });
+      expect(await removeDeliverable(target(item.id), state.actor, op())).toEqual(refused('item_seen_by_client'));
+      expect(await removeReviewPoint(target(review.id), state.actor, op())).toEqual(refused('item_seen_by_client'));
+    });
+
+    it('takes a finished milestone only after it was opened again', async () => {
+      const { id: projectId } = await addProject();
+      const { id } = await done(milestone(projectId, { amount: 5 }));
+      await done(complete(projectId, id));
+      const remove = (expectedRevision: number) => removeMilestone({ projectId, id, expectedRevision }, state.actor, op());
+      expect(await remove(2)).toEqual(refused('milestone_locked'));
+      await done(reopenStep(projectId, id, 2));
+      expect(await remove(3)).toMatchObject({ ok: true });
+    });
+  });
+
   describe('deliverables', () => {
+    it('are for a unit of the project', async () => {
+      const project = await addProject({ units: ['creative', 'growth'] });
+      expect(await deliverable(project.id, { unit: 'social' })).toEqual(refused('unit_not_in_project'));
+      const item = await done(deliverable(project.id, { unit: 'growth' }));
+      await done(update(project, { units: ['creative'] }));
+      // It can still be worked on, only not be given to another unit outside the project.
+      await done(deliverable(project.id, { id: item.id, expectedRevision: 1, unit: 'growth', status: 'dikerjakan' }));
+      expect(await deliverable(project.id, { id: item.id, expectedRevision: 2, unit: 'social' })).toEqual(refused('unit_not_in_project'));
+    });
+
     it('come last unless a place is given, and keep what is left out', async () => {
       const { id } = await addProject();
       const first = await done(deliverable(id, { linkUrl: 'https://contoh.test/logo', dueOn: '2027-01-20' }));
@@ -445,18 +648,66 @@ describe.skipIf(!databaseUrl)('projects', () => {
       expect(await complete(id, milestoneId, 1)).toEqual(conflictAt(2));
       expect(await complete(id, milestoneId, 2)).toEqual(refused('milestone_completed'));
     });
+
+    it('can be opened again', async () => {
+      const { id } = await addProject();
+      const { id: milestoneId } = await done(milestone(id, { amount: 5 }));
+      expect(await reopenStep(id, milestoneId, 1)).toEqual(refused('milestone_open'));
+      await done(complete(id, milestoneId));
+      expect(await reopenStep(id, milestoneId, 1)).toEqual(conflictAt(2));
+      expect(await reopenStep((await addProject()).id, milestoneId, 2)).toEqual(NOT_FOUND);
+      expect(await done(reopenStep(id, milestoneId, 2))).toMatchObject({ status: 'belum', completedOn: null, amount: 5, revision: 3 });
+      expect(await auditOf('milestone.reopen')).toMatchObject([{ entityId: milestoneId, fields: ['status', 'completedOn'] }]);
+      await done(complete(id, milestoneId, 3));
+    });
+
+    it('stay as they were finished, except for their place', async () => {
+      const { id } = await addProject();
+      const saved = await done(milestone(id, { amount: 5, dueOn: '2027-01-20' }));
+      await done(complete(id, saved.id));
+      const save = (more: object, expectedRevision = 2) => milestone(id, { id: saved.id, expectedRevision, ...more });
+      for (const change of [{ amount: 1 }, { amount: null }, { billWhen: 'tanggal' }, { dueOn: '2099-01-01' }, { dueOn: null }, { title: 'Lain' }]) {
+        expect(await save(change)).toEqual(refused('milestone_locked'));
+      }
+      expect(await done(save({ amount: 5, dueOn: '2027-01-20', billWhen: 'selesai', sort: 3 }))).toMatchObject({ sort: 3, status: 'selesai' });
+      await done(reopenStep(id, saved.id, 3));
+      await done(save({ amount: 1 }, 4));
+    });
+
+    it('let only someone who sees amounts decide when money is asked for', async () => {
+      const { id } = await addProject();
+      const without = (more: object) => milestone(id, more, false);
+      for (const more of [{ amount: 5 }, { amount: null }, { billWhen: 'tanggal', dueOn: '2027-01-20' }]) {
+        expect(await without(more)).toEqual(refused('finance_required'));
+      }
+      const planned = await done(without({ billWhen: 'selesai', dueOn: '2027-01-20' }));
+      await done(without({ id: planned.id, expectedRevision: 1, dueOn: '2027-01-21' }));
+
+      // The same answer with and without an amount.
+      const answers = [];
+      for (const amount of [7_654_321, null]) {
+        const dated = await done(milestone(id, { amount, billWhen: 'tanggal', dueOn: '2027-01-20' }));
+        const change = (more: object, expectedRevision = 1) => without({ id: dated.id, expectedRevision, ...more });
+        answers.push([await change({ dueOn: '2027-02-20' }), await change({ billWhen: 'selesai' }), await change({ dueOn: null })]);
+        // What the form sends back unchanged is no change.
+        await done(change({ title: 'Uang muka', billWhen: 'tanggal', dueOn: '2027-01-20' }));
+        expect(await done(milestone(id, { id: dated.id, expectedRevision: 2, dueOn: '2027-02-20' }))).toMatchObject({ amount });
+      }
+      expect(answers[0]).toEqual(Array(3).fill(refused('finance_required')));
+      expect(answers[1]).toEqual(answers[0]);
+    });
   });
 
   it('saves review points and links', async () => {
     const { id } = await addProject();
-    const point = { projectId: id, title: 'Tinjau desain', plannedOn: '2027-01-20' };
-    const saved = await done(saveReviewPoint(point, state.actor, op()));
+    const saved = await done(point(id));
     const doneOn = todayJakarta();
-    expect(await done(saveReviewPoint({ ...point, id: saved.id, doneOn }, state.actor, op()))).toMatchObject({ doneOn, reviewLinkId: null });
-    expect(await saveReviewPoint({ ...point, doneOn: '2099-01-01' }, state.actor, op())).toEqual(refused('date_in_future'));
-    const link = { projectId: id, label: 'Figma', url: 'https://contoh.test/a' };
-    const first = await done(saveProjectLink(link, state.actor, op()));
-    await done(saveProjectLink({ ...link, id: first.id, label: 'Desain' }, state.actor, op()));
+    expect(await done(point(id, { id: saved.id, expectedRevision: 1, doneOn }))).toMatchObject({ doneOn, reviewLinkId: null, revision: 2 });
+    expect(await point(id, { id: saved.id, expectedRevision: 1 })).toEqual(conflictAt(2));
+    expect(await point(id, { doneOn: '2099-01-01' })).toEqual(refused('date_in_future'));
+    const first = await done(link(id));
+    await done(link(id, { id: first.id, expectedRevision: 1, label: 'Desain' }));
+    expect(await link(id, { id: first.id, expectedRevision: 1 })).toEqual(conflictAt(2));
     expect((await getProject(id))!.links.items).toMatchObject([{ id: first.id, label: 'Desain', url: 'https://contoh.test/a' }]);
   });
 
@@ -566,6 +817,14 @@ describe.skipIf(!databaseUrl)('projects', () => {
       expect(await anonymizeClient(project.clientId, state.actor, op(), { inactiveSince: '2026-01-01' })).toEqual(refused('not_inactive'));
     });
 
+    it('is no quiet prospect when someone made it a prospect again', async () => {
+      const project = await done(close(await addProject()));
+      await db().update(clients).set({ stage: 'prospek', lastActivityOn: '2020-01-01' });
+      expect((await listClients({ inactiveSince: '2026-01-01' })).items).toEqual([]);
+      expect(await anonymizeClient(project.clientId, state.actor, op(), { inactiveSince: '2026-01-01' })).toEqual(refused('not_inactive'));
+      expect(await anonymizeClient(project.clientId, state.actor, op())).toMatchObject({ ok: true });
+    });
+
     it('cannot be anonymized while a project runs or is paused', async () => {
       const project = await addProject();
       const anonymize = () => anonymizeClient(project.clientId, state.actor, op());
@@ -595,7 +854,9 @@ describe.skipIf(!databaseUrl)('projects', () => {
     });
 
     it('loses its texts and keeps its amounts, dates and work', async () => {
-      const { project, lead } = await approve(readyDraft({ model: 'grow' }));
+      const draft = readyDraft({ model: 'grow' });
+      draft.milestones.push({ id: randomUuid(), title: 'Tanpa termin', dueOn: null });
+      const { project, lead } = await approve(draft);
       const { id } = project;
       const named = await done(update(project, { name: 'Website Budi', notes: 'Telepon Budi' }));
       const detail = (await getProject(id))!;
@@ -605,7 +866,9 @@ describe.skipIf(!databaseUrl)('projects', () => {
       );
       await db().update(projectDeliverables).set({ clientNote: 'Kata Budi' }).where(eq(projectDeliverables.id, item.id));
       await done(saveProjectLink({ projectId: id, label: 'Folder Budi', url: 'https://contoh.test/budi' }, state.actor, op()));
-      await done(saveReviewPoint({ projectId: id, title: 'Tinjau', plannedOn: '2027-01-20' }, state.actor, op()));
+      await done(point(id, { title: 'Rapat dengan Budi' }));
+      await done(deliverable(id, { title: 'Foto Budi' }));
+      const added = await done(milestone(id, { title: 'Budi setuju', amount: 5, dueOn: '2027-01-20' }));
       const cycle = detail.cycles.items[0]!;
       await done(
         saveCycle(
@@ -614,7 +877,8 @@ describe.skipIf(!databaseUrl)('projects', () => {
           op(),
         ),
       );
-      await done(cancel(named, 'Budi pindah'));
+      const open = items(detail.deliverables.items.length + 1, 3);
+      await done(cancel(named, 'Budi pindah', open));
       const milestones = await milestoneRows(id);
       await done(anonymizeClient(lead.clientId, state.actor, op()));
 
@@ -628,9 +892,13 @@ describe.skipIf(!databaseUrl)('projects', () => {
         proposalVersionId: project.proposalVersionId,
       });
       expect(after.links.items).toEqual([]);
-      expect(after.deliverables.items).toHaveLength(detail.deliverables.items.length);
+      const titles = detail.deliverables.items.map(({ title }) => title);
+      expect(after.deliverables.items.map(({ title }) => title)).toEqual([...titles, 'Deliverable terhapus']);
       expect(after.deliverables.items[0]).toMatchObject({ title: item.title, linkUrl: null, clientNote: null });
-      expect(await milestoneRows(id)).toEqual(milestones);
+      expect(after.reviewPoints.items).toMatchObject([{ title: 'Titik review terhapus', plannedOn: '2027-01-20' }]);
+      // What was approved stays to the letter, and of the added one everything but its title.
+      const cleared = { title: 'Milestone terhapus', revision: 2, updatedAt: expect.any(Date) };
+      expect(await milestoneRows(id)).toEqual(milestones.map((row) => (row.id === added.id ? { ...row, ...cleared } : row)));
       expect(after.cycles.items).toMatchObject([{ period: cycle.period, focus: '', summary: null }]);
       const { proposal, clientName, ...rest } = after;
       expect([proposal, clientName]).toEqual([expect.anything(), 'Klien terhapus']);

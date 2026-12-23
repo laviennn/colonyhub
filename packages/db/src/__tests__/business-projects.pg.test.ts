@@ -73,6 +73,8 @@ describe.skipIf(!databaseUrl)('migration 0008', () => {
     await insert('project_deliverables', { project_id: id, unit: 'creative', title: 'Logo', sort: 0 });
     await insert('project_milestones', { project_id: id, title: 'Tayang', sort: 0 });
     await insert('project_cycles', { project_id: id, period: '2027-01', focus: 'Iklan' });
+    await insert('project_review_points', { project_id: id, title: 'Tinjau', planned_on: '2027-01-08' });
+    await insert('project_links', { project_id: id, label: 'Figma', url: 'https://contoh.test' });
     expect([...(await sql`SELECT units, max_active, default_rate, rate_unit, status, revision FROM team_members`)]).toEqual([
       { units: [], max_active: 5, default_rate: null, rate_unit: null, status: 'aktif', revision: 1 },
     ]);
@@ -80,8 +82,15 @@ describe.skipIf(!databaseUrl)('migration 0008', () => {
       { status: 'berjalan', closed_on: null, revision: 1 },
     ]);
     expect([...(await sql`SELECT status, revision FROM project_deliverables`)]).toEqual([{ status: 'belum', revision: 1 }]);
-    expect([...(await sql`SELECT status, bill_when, amount, revision FROM project_milestones`)]).toEqual([
-      { status: 'belum', bill_when: 'selesai', amount: null, revision: 1 },
+    expect([
+      ...(await sql`
+        SELECT status, bill_when, amount, source_milestone_id, source_installment_id, revision FROM project_milestones`),
+    ]).toEqual([
+      { status: 'belum', bill_when: 'selesai', amount: null, source_milestone_id: null, source_installment_id: null, revision: 1 },
+    ]);
+    expect([...(await sql`SELECT revision FROM project_review_points UNION ALL SELECT revision FROM project_links`)]).toEqual([
+      { revision: 1 },
+      { revision: 1 },
     ]);
     expect([...(await sql`SELECT status, summary FROM project_cycles`)]).toEqual([{ status: 'berjalan', summary: null }]);
   });

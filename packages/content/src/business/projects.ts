@@ -11,7 +11,7 @@ export type ProjectStage = (typeof PROJECT_STAGES)[number];
 /** A project moves between these two until someone closes or cancels it. */
 export const OPEN_PROJECT_STATUSES = ['berjalan', 'jeda'] as const;
 export type OpenProjectStatus = (typeof OPEN_PROJECT_STATUSES)[number];
-/** Final: nothing of such a project changes any more. */
+/** Nothing of such a project changes. One that is `selesai` can be opened again, `batal` is final. */
 export const CLOSED_PROJECT_STATUSES = ['selesai', 'batal'] as const;
 export const PROJECT_STATUSES = [...OPEN_PROJECT_STATUSES, ...CLOSED_PROJECT_STATUSES] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
@@ -106,7 +106,7 @@ const amountSchema = rupiahSchema.refine((amount) => amount !== 0, 'Isi nominal 
 export const projectInputSchema = z
   .object({
     clientId: idSchema,
-    leadId: idSchema.nullable().optional(),
+    leadId: clearable(idSchema),
     name: nameSchema,
     model: z.enum(['seed', 'grow', 'scale']),
     units: someUnitsSchema,
@@ -138,9 +138,19 @@ export const projectPatchSchema = z
   });
 export type ProjectPatch = z.output<typeof projectPatchSchema>;
 
-/** `true` once someone has seen that there is unfinished work. */
-export const projectCloseSchema = z.object({ confirmOpenItems: z.boolean() }).strict();
-export const projectCancelSchema = z.object({ reason: requiredParagraph(500) }).strict();
+/**
+ * How much of a project is unfinished: the refusal `open_items` brings it, and the confirmation sends it
+ * back. When it is something else by then, someone has not seen what they are confirming.
+ */
+export const openItemsSchema = z
+  .object({ deliverables: z.number().int().min(0), milestones: z.number().int().min(0) })
+  .strict();
+export type OpenItems = z.output<typeof openItemsSchema>;
+
+export const projectCloseSchema = z.object({ confirmOpenItems: openItemsSchema.optional() }).strict();
+export type ProjectClose = z.output<typeof projectCloseSchema>;
+export const projectCancelSchema = projectCloseSchema.extend({ reason: requiredParagraph(500) });
+export type ProjectCancel = z.output<typeof projectCancelSchema>;
 
 /** The title is as long as a line in the scope of a proposal, because that is where most come from. */
 export const deliverableInputSchema = z
@@ -161,7 +171,7 @@ export const milestoneInputSchema = z
   .object({
     title: nameSchema,
     dueOn: clearable(isoDateSchema),
-    /** Only with `finance:view`. */
+    /** Only with `finance:view`, and so is when it is billed: see `milestoneMoneyFields`. */
     amount: amountSchema.nullable().optional(),
     billWhen: z.enum(BILL_WHEN).optional(),
     sort: sortSchema.optional(),
@@ -218,20 +228,28 @@ export type TeamMemberInput = z.output<typeof teamMemberInputSchema>;
 
 /** What to tell the person whose change was refused, for every code. */
 export const PROJECT_MESSAGES = {
-  project_closed: 'Proyek ini sudah selesai atau dibatalkan, jadi tidak bisa diubah lagi.',
+  project_closed: 'Proyek ini sudah selesai atau dibatalkan, jadi tidak bisa diubah. Proyek yang selesai bisa dibuka lagi.',
+  project_open: 'Proyek ini masih terbuka.',
+  project_cancelled: 'Proyek yang dibatalkan tidak bisa dibuka lagi. Buat proyek baru bila pekerjaannya dilanjutkan.',
   open_items:
-    'Masih ada deliverable atau milestone yang belum selesai. Proyek yang ditutup tidak bisa diubah lagi. Selesaikan dulu, atau konfirmasi untuk tetap menutupnya.',
+    'Masih ada deliverable atau milestone yang belum selesai. Milestone yang ditagih setelah selesai tidak akan bisa ditagih. Selesaikan dulu, atau konfirmasi untuk melanjutkan.',
   cancel_reason_required: 'Tulis alasan proyek ini dibatalkan.',
   due_before_start: 'Tenggat proyek tidak boleh lebih awal dari tanggal mulainya.',
   lead_not_found: 'Prospek ini tidak ada pada klien yang dipilih.',
   member_not_found: 'Anggota tim ini tidak ada. Pilih yang lain.',
   member_inactive: 'Anggota tim ini nonaktif. Pilih yang masih aktif.',
   review_needs_request: 'Status Review terisi sendiri saat hasilnya dikirim ke klien untuk disetujui.',
+  unit_not_in_project: 'Unit ini tidak ada di proyek ini. Pilih yang lain, atau tambahkan dulu ke proyeknya.',
   milestone_completed: 'Milestone ini sudah selesai.',
+  milestone_open: 'Milestone ini belum selesai.',
+  milestone_locked: 'Milestone yang sudah selesai tidak bisa diubah atau dihapus. Buka lagi dulu.',
+  milestone_billed: 'Milestone ini sudah masuk invoice. Batalkan dulu invoice-nya.',
+  item_from_proposal: 'Bagian ini berasal dari proposal yang disetujui klien, jadi tidak bisa dihapus.',
+  item_seen_by_client: 'Bagian ini sudah pernah dikirim ke klien, jadi tidak bisa dihapus.',
   milestone_date_required: 'Isi tanggal milestone ini, karena nominalnya ditagih menurut tanggal.',
   date_in_future: 'Isi tanggal saat ini sudah dilakukan, paling lambat hari ini.',
   cycles_unavailable: 'Siklus bulanan hanya untuk proyek Grow dan Scale.',
   cycle_exists: 'Bulan ini sudah punya siklus di proyek ini.',
-  finance_required: 'Nominal hanya bisa diubah oleh pengguna dengan izin Finance.',
+  finance_required: 'Nominal dan waktu penagihan hanya bisa diubah oleh pengguna dengan izin Finance.',
 } as const;
 export type ProjectRefusalCode = keyof typeof PROJECT_MESSAGES;

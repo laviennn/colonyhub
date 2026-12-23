@@ -6,6 +6,7 @@ import {
   milestoneInputSchema,
   projectCancelSchema,
   projectCardOrder,
+  projectCloseSchema,
   projectInputSchema,
   projectLinkSchema,
   projectPatchSchema,
@@ -100,6 +101,22 @@ describe('project schemas', () => {
       notes: null,
     });
     expect(refused(projectCancelSchema, { reason: '  ' })).toEqual(['reason']);
+  });
+
+  it('confirm unfinished work by how much there is, never with a plain yes', () => {
+    const confirmOpenItems = { deliverables: 2, milestones: 0 };
+    for (const [schema, input] of [[projectCloseSchema, {}], [projectCancelSchema, { reason: 'Klien berhenti' }]] as const) {
+      expect(refused(schema, input)).toEqual([]);
+      expect(schema.parse({ ...input, confirmOpenItems })).toEqual({ ...input, confirmOpenItems });
+      for (const wrong of [true, { deliverables: 2 }, { deliverables: -1, milestones: 0 }, { deliverables: 0.5, milestones: 0 }]) {
+        expect(refused(schema, { ...input, confirmOpenItems: wrong })).not.toEqual([]);
+      }
+    }
+  });
+
+  it('take an empty choice of a lead as none', () => {
+    expect(projectInputSchema.parse({ ...project, leadId: '' }).leadId).toBeNull();
+    expect(refused(projectInputSchema, { ...project, leadId: 'x' })).toEqual(['leadId']);
   });
 
   it('take whole Rupiah for a milestone, or null for none, but never Rp0', () => {

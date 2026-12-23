@@ -5,22 +5,31 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import { shiftDate, todayJakarta, type ProposalSnapshot } from '@colonyhub/content/business';
 import {
   anonymizeClient,
+  businessAudit,
   cancelProposal,
   clientProjects,
   clients,
-  closeProject,
   completeMilestone,
   createProject,
   expireProposals,
+  projectDeliverables,
   projectMilestones,
   proposals,
   proposalVersions,
   reissueReviewLink,
+  removeDeliverable,
+  removeMilestone,
+  removeProjectLink,
+  removeReviewPoint,
+  reopenMilestone,
+  reopenProject,
   reviewDecisions,
   reviewLinks,
   revokeReviewLink,
   saveDeliverable,
   saveMilestone,
+  saveProjectLink,
+  saveReviewPoint,
   sendProposal,
   updateLead,
   updateProject,
@@ -28,7 +37,7 @@ import {
 import * as schema from '../../schema';
 import { contentHash } from '../canonical-json';
 import { databaseUrl, done, op } from './client-fixtures';
-import { CLOSED, decide, stored, useProposalDatabase, type SentProposal } from './proposal-fixtures';
+import { CLOSED, closeAnyway, decide, stored, useProposalDatabase, type SentProposal } from './proposal-fixtures';
 
 const CONNECTIONS = 20;
 
@@ -200,8 +209,18 @@ describe.skipIf(!databaseUrl)('client answers next to everything else', () => {
         const project = await done(createProject(input, actor, op()));
         const work = { projectId: project.id, unit: 'creative' as const, title: 'Logo', status: 'selesai' as const };
         await done(saveDeliverable(work, actor, op()));
-        const milestone = await done(saveMilestone({ projectId: project.id, title: 'Tayang', amount: 5 }, actor, op()));
-        return { clientId, project, milestone, work };
+        const step = () => saveMilestone({ projectId: project.id, title: 'Tayang', amount: 5 }, { canSeeMoney: true }, actor, op());
+        const milestone = await done(step());
+        const extra = await done(saveDeliverable({ ...work, title: 'Keliru' }, actor, op()));
+        const point = await done(saveReviewPoint({ projectId: project.id, title: 'Tinjau', plannedOn: '2027-01-20' }, actor, op()));
+        const link = await done(saveProjectLink({ projectId: project.id, label: 'Figma', url: 'https://contoh.test' }, actor, op()));
+        const target = ({ id }: { id: string }) => ({ projectId: project.id, id, expectedRevision: 1 });
+        const removals = [
+          () => removeDeliverable(target(extra), actor, op()),
+          () => removeReviewPoint(target(point), actor, op()),
+          () => removeProjectLink(target(link), actor, op()),
+        ];
+        return { clientId, project, milestone, work, removals, target };
       }),
     );
     await settle([
@@ -213,18 +232,35 @@ describe.skipIf(!databaseUrl)('client answers next to everything else', () => {
       ]),
       // They come at another moment for every client: before, between and after its approvals. The last
       // one keeps its project, so it cannot be anonymized and its approvals must go through.
-      ...running.flatMap(({ clientId, project, milestone, work }, n): Promise<unknown>[] => [
+      ...running.flatMap(({ clientId, project, milestone, work, removals, target }, n): Promise<unknown>[] => [
         updateProject(project.id, { stage: 'create' }, 1, actor, op()),
         saveDeliverable({ ...work, title: 'Panduan' }, actor, op()),
-        completeMilestone({ projectId: project.id, id: milestone.id, expectedRevision: 1 }, actor, op()),
+        // Finished and opened again, while someone else removes it.
+        completeMilestone(target(milestone), actor, op()).then((finished) =>
+          finished.ok ? reopenMilestone({ ...target(milestone), expectedRevision: finished.value.revision }, actor, op()) : null,
+        ),
+        removeMilestone(target(milestone), actor, op()),
+        // Twice at once, so one of the two finds nothing.
+        ...removals.flatMap((remove) => [remove(), remove()]),
         ...(n < running.length - 1
-          ? [sleep(n * 20).then(() => closeProject(project.id, { confirmOpenItems: true }, 1, actor, op()))]
+          ? [
+              // Closed and opened again around the moment the client is anonymized.
+              sleep(n * 20)
+                .then(() => closeAnyway(project.id, 1, actor))
+                .then((ended) => (ended.ok ? reopenProject(project.id, ended.value.revision, actor, op()) : null)),
+            ]
           : []),
         sleep(n * 20 + 5).then(() => anonymizeClient(clientId, actor, op())),
         sleep(n * 20 + 15).then(() => anonymizeClient(clientId, actor, op())),
       ]),
     ]);
     expect(await expectApprovedIsSent()).toBeGreaterThanOrEqual(2);
+
+    // Every removal happened once, unless the client or the project was closed to it before.
+    const left = (await db().select().from(projectDeliverables)).filter(({ title }) => title === 'Keliru');
+    const removed = (await db().select().from(businessAudit)).filter(({ action }) => action === 'deliverable.remove');
+    expect(left.length + removed.length).toBeLessThanOrEqual(running.length);
+    expect(removed.length).toBeGreaterThan(0);
 
     // Whoever was anonymized has no work left that nobody can see any more.
     const isOpen = ({ status }: { status: string }) => status === 'berjalan' || status === 'jeda';

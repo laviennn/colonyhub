@@ -1,9 +1,9 @@
-import { and, eq, exists, lte, not, or, sql, type SQL } from 'drizzle-orm';
+import { and, eq, exists, inArray, lte, not, or, sql, type SQL } from 'drizzle-orm';
 import type { IsoDate } from '@colonyhub/content/business';
 import { users } from '../schema';
 import { isUuid } from '../repository';
 import { getBusinessDb, type BusinessTx, type MutationFailure } from './runtime';
-import { clientProjects, clients, leads, proposals } from './schema';
+import { businessOperations, clientProjects, clients, leads, proposals } from './schema';
 
 /*
  * Lock order: the client first, then what belongs to it: a proposal, its lead, a project, its
@@ -63,17 +63,22 @@ export function provenClient(): SQL | undefined {
     .select({ id: proposals.id })
     .from(proposals)
     .where(and(eq(proposals.clientId, clients.id), eq(proposals.status, 'disetujui')));
-  const project = db.select({ id: clientProjects.id }).from(clientProjects).where(eq(clientProjects.clientId, clients.id));
-  return or(clients.enteredAsClient, exists(won), exists(approved), exists(project));
+  return or(clients.enteredAsClient, exists(won), exists(approved), hasProject());
+}
+
+function hasProject(): SQL {
+  const db = getBusinessDb();
+  return exists(db.select({ id: clientProjects.id }).from(clientProjects).where(eq(clientProjects.clientId, clients.id)));
 }
 
 /**
- * Never became a client, archived or not, and last active on that date or earlier. The list of whom to
- * anonymize and the check right before it both use this. For the WHERE of a query on `clients`.
+ * Never became a client, archived or not, and last active on that date or earlier. Someone with a project
+ * is never one, also when the stage was set back to `prospek` by hand. The list of whom to anonymize and
+ * the check right before it both use this. For the WHERE of a query on `clients`.
  */
 export function inactiveProspect(since: IsoDate): SQL | undefined {
   const neverClient = or(eq(clients.stage, 'prospek'), and(eq(clients.stage, 'arsip'), not(provenClient()!)));
-  return and(neverClient, lte(clients.lastActivityOn, since));
+  return and(neverClient, not(hasProject()), lte(clients.lastActivityOn, since));
 }
 
 /** The date only moves forward: an old conversation that is written down later is not a new one. */
@@ -106,4 +111,15 @@ export function changedFields(stored: Record<string, unknown>, next: Record<stri
   return Object.keys(next).filter(
     (field) => next[field] !== undefined && JSON.stringify(next[field]) !== JSON.stringify(stored[field]),
   );
+}
+
+/**
+ * Forgets what the operations on these records were sent with, because a hash of a phone number or a
+ * name can be guessed back. The operation ids stay used up.
+ */
+export async function clearInputHashes(tx: BusinessTx, recordIds: string[]): Promise<void> {
+  await tx
+    .update(businessOperations)
+    .set({ inputHash: 'anonymized' })
+    .where(inArray(businessOperations.entityId, recordIds));
 }

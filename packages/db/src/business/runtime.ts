@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { operationIdSchema } from '@colonyhub/content/business';
+import { operationIdSchema, type OpenItems } from '@colonyhub/content/business';
 import { getPostgresDb, hasDatabaseUrl } from '../client';
 import { contentHash } from './canonical-json';
 import { businessAudit, businessOperations } from './schema';
@@ -13,8 +13,18 @@ export type Actor = { userId: string | null; label: string; correlationId: strin
 export type MutationFailure =
   | { ok: false; reason: 'conflict'; currentRevision: number }
   | { ok: false; reason: 'not_found' }
-  /** `issues` has a message for every field that has to change first, by its path: `lines.0.unit`. */
-  | { ok: false; reason: 'invalid'; code: string; message: string; issues?: Record<string, string> };
+  /**
+   * `issues` has a message for every field that has to change first, by its path: `lines.0.unit`.
+   * `openItems` comes with `open_items`, to be sent back as the confirmation.
+   */
+  | {
+      ok: false;
+      reason: 'invalid';
+      code: string;
+      message: string;
+      issues?: Record<string, string>;
+      openItems?: OpenItems;
+    };
 
 export type MutationResult<T> = { ok: true; value: T; replayed: boolean } | MutationFailure;
 
@@ -24,7 +34,7 @@ export type AuditEntry = {
   action: string;
   entityType: string;
   entityId: string | null;
-  /** Names of the changed fields, never what someone typed. */
+  /** Names of the changed fields, never what someone typed. Only reopening a project adds a date to one. */
   fields?: string[];
   result?: 'ok' | 'denied' | 'conflict' | 'error';
 };

@@ -50,10 +50,10 @@ describe('planProject', () => {
     const [last, down, second] = content.installments;
     const { milestones } = planProject(content, TODAY);
     expect(milestones).toEqual([
-      { title: 'Uang muka', dueOn: TODAY, amount: 5_000, billWhen: 'tanggal', sort: 0, sourceInstallmentId: down!.id },
-      { title: 'Desain', dueOn: '2027-02-01', amount: null, billWhen: 'selesai', sort: 1, sourceInstallmentId: null },
-      { title: 'Tayang', dueOn: null, amount: 4_000, billWhen: 'selesai', sort: 2, sourceInstallmentId: second!.id },
-      { title: 'Pelunasan', dueOn: '2027-03-31', amount: 1_000, billWhen: 'tanggal', sort: 3, sourceInstallmentId: last!.id },
+      { title: 'Uang muka', dueOn: TODAY, amount: 5_000, billWhen: 'tanggal', sort: 0, sourceMilestoneId: null, sourceInstallmentId: down!.id },
+      { title: 'Desain', dueOn: '2027-02-01', amount: null, billWhen: 'selesai', sort: 1, sourceMilestoneId: design.id, sourceInstallmentId: null },
+      { title: 'Tayang', dueOn: null, amount: 4_000, billWhen: 'selesai', sort: 2, sourceMilestoneId: live.id, sourceInstallmentId: second!.id },
+      { title: 'Pelunasan', dueOn: '2027-03-31', amount: 1_000, billWhen: 'tanggal', sort: 3, sourceMilestoneId: null, sourceInstallmentId: last!.id },
     ]);
   });
 
@@ -65,8 +65,8 @@ describe('planProject', () => {
       installments: [installment('Termin 1', 6_000, { milestoneId: live.id }), installment('Termin 2', 4_000, { milestoneId: live.id })],
     });
     expect(planProject(content, TODAY).milestones).toMatchObject([
-      { title: 'Tayang', amount: 6_000, billWhen: 'selesai', dueOn: '2027-02-01' },
-      { title: 'Termin 2', amount: 4_000, billWhen: 'selesai', dueOn: '2027-02-01' },
+      { title: 'Tayang', amount: 6_000, billWhen: 'selesai', dueOn: '2027-02-01', sourceMilestoneId: live.id },
+      { title: 'Termin 2', amount: 4_000, billWhen: 'selesai', dueOn: '2027-02-01', sourceMilestoneId: live.id },
     ]);
   });
 
@@ -99,6 +99,8 @@ describe('planProject', () => {
       expect(sum(plan)).toBe(proposalTotals(content).once);
       const sources = plan.milestones.flatMap(({ sourceInstallmentId }) => sourceInstallmentId ?? []);
       expect(sources.sort()).toEqual(installments.map(({ id }) => id).sort());
+      // Otherwise it would look like one that was added by hand.
+      expect(plan.milestones.every((each) => each.sourceMilestoneId !== null || each.sourceInstallmentId !== null)).toBe(true);
       expect(plan.milestones.every(({ billWhen, dueOn }) => billWhen === 'selesai' || dueOn !== null)).toBe(true);
       expect(plan.milestones.map(({ sort }) => sort)).toEqual(plan.milestones.map((_, index) => index));
     }
@@ -109,12 +111,13 @@ describe('planProject', () => {
     expect(() => planProject(draft({ lines: [line(10_000)], installments: [installment('Lunas', 9_999)] }), TODAY)).toThrow(/add up/);
   });
 
-  it('starts a monthly cycle for Grow only, in the month of the monthly billing or of the approval', () => {
+  it('starts a monthly cycle for Grow only, in the month of the monthly billing or of the approval, whichever is later', () => {
     const monthly = { startsOn: '2027-03-15', months: 3, issueDay: 1 };
     const period = (overrides: Partial<ProposalDraft>) => planProject(draft(overrides), TODAY).period;
     expect(period({ model: 'grow', monthly })).toBe('2027-03');
     expect(period({ model: 'grow', monthly: { ...monthly, startsOn: null } })).toBe('2027-01');
     expect(period({ model: 'grow' })).toBe('2027-01');
+    expect(period({ model: 'grow', monthly: { ...monthly, startsOn: '2026-10-01' } })).toBe('2027-01');
     for (const model of ['seed', 'scale'] as const) expect(period({ model, monthly })).toBeNull();
   });
 });

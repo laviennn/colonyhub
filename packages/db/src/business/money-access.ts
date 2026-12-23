@@ -1,3 +1,5 @@
+import type { BillWhen, IsoDate, MilestoneInput } from '@colonyhub/content/business';
+
 /*
  * Amounts are for people with `finance:view` only. Everything that leaves the server with one of these
  * fields goes through `moneyView`: the answer of a route, also of one that saves, and the props of a
@@ -48,4 +50,24 @@ export function moneyFieldsIn(input: unknown): string[] {
     isMoney(field) && part !== undefined ? [field] : moneyFieldsIn(part),
   );
   return [...new Set(found)];
+}
+
+/**
+ * `moneyFieldsIn` for a milestone, where two more fields can decide when money is asked for: how it is
+ * billed, and its date while it is billed by date. Those count only when they change, because a form
+ * sends them back as they were. `stored` is null for a new one. It never looks at the stored amount, so
+ * a refusal does not tell whether there is one.
+ */
+export function milestoneMoneyFields(
+  input: Partial<MilestoneInput>,
+  stored: { billWhen: BillWhen; dueOn: IsoDate | null } | null,
+): string[] {
+  const before = stored ?? { billWhen: 'selesai', dueOn: null };
+  const { billWhen = before.billWhen, dueOn = before.dueOn } = input;
+  const isByDate = billWhen === 'tanggal' || before.billWhen === 'tanggal';
+  return [
+    ...moneyFieldsIn(input),
+    ...(billWhen !== before.billWhen ? ['billWhen'] : []),
+    ...(isByDate && dueOn !== before.dueOn ? ['dueOn'] : []),
+  ];
 }

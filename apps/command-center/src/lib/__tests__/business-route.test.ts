@@ -449,6 +449,11 @@ describe.skipIf(!databaseUrl)('with Postgres', () => {
       status: 422,
       body: { ok: false, code: 'possible_duplicate', error: 'Sudah ada.', issues },
     });
+    const openItems = { deliverables: 2, milestones: 1 };
+    expect(await send(answerWith({ ...invalid, code: 'open_items', openItems }))).toMatchObject({
+      status: 422,
+      body: { code: 'open_items', openItems },
+    });
     const finance = businessRoute({
       menu: 'insights',
       action: 'edit',

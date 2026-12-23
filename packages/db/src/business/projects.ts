@@ -11,7 +11,10 @@ import {
   type DeliverableInput,
   type IsoDate,
   type MilestoneInput,
+  type OpenItems,
+  type ProjectCancel,
   type ProjectCard,
+  type ProjectClose,
   type ProjectInput,
   type ProjectLinkInput,
   type ProjectPatch,
@@ -24,6 +27,7 @@ import {
 import { isUuid } from '../repository';
 import {
   changedFields,
+  clearInputHashes,
   conflict,
   invalid,
   lockEditableClient,
@@ -34,6 +38,7 @@ import {
 } from './client-lock';
 import { setClientStage } from './leads';
 import { isUsableFilter, LIST_LIMIT, limitedList, type LimitedList } from './lists';
+import { milestoneMoneyFields } from './money-access';
 import { firstPeriod, planProject, type ProjectPlan } from './project-plan';
 import {
   getBusinessDb,
@@ -55,6 +60,7 @@ import {
   projectReviewPoints,
   proposals,
   proposalVersions,
+  reviewLinks,
   teamMembers,
 } from './schema';
 
@@ -212,21 +218,22 @@ async function findProject(tx: Pick<BusinessTx, 'select'>, id: string): Promise<
   return project ?? null;
 }
 
-/**
- * The project, locked after its client. Refuses one that is over, because closing and cancelling are
- * final. A project never moves to another client.
- */
-export async function lockOpenProject(
-  tx: BusinessTx,
-  id: string,
-): Promise<{ client: ClientRecord; project: ProjectRecord } | MutationFailure> {
+type LockedProject = { client: ClientRecord; project: ProjectRecord };
+
+/** The project, locked after its client. A project never moves to another client. */
+async function lockProject(tx: BusinessTx, id: string): Promise<LockedProject | MutationFailure> {
   const found = isUuid(id) ? await findProject(tx, id) : null;
   if (!found) return NOT_FOUND;
   const client = await lockEditableClient(tx, found.clientId);
   if ('ok' in client) return client;
   const [project] = await tx.select().from(clientProjects).where(eq(clientProjects.id, found.id)).for('no key update');
-  if (!project) return NOT_FOUND;
-  return isClosed(project) ? refusal('project_closed') : { client, project };
+  return project ? { client, project } : NOT_FOUND;
+}
+
+/** Refuses a project that is over: until it is opened again nothing of it changes. */
+export async function lockOpenProject(tx: BusinessTx, id: string): Promise<LockedProject | MutationFailure> {
+  const locked = await lockProject(tx, id);
+  return 'project' in locked && isClosed(locked.project) ? refusal('project_closed') : locked;
 }
 
 /**
@@ -373,37 +380,64 @@ export async function updateProject(
   });
 }
 
-/** `end` gives the columns that say how it ended, or why it cannot. */
+/**
+ * What is unfinished: deliverables, and milestones that are billed once they are finished, with or
+ * without an amount. A milestone that is billed by date needs no finishing.
+ */
+async function countOpenItems(tx: BusinessTx, projectId: string): Promise<OpenItems> {
+  const [work] = await tx
+    .select({ open: count() })
+    .from(projectDeliverables)
+    .where(and(eq(projectDeliverables.projectId, projectId), ne(projectDeliverables.status, 'selesai')));
+  const [steps] = await tx
+    .select({ open: count() })
+    .from(projectMilestones)
+    .where(
+      and(
+        eq(projectMilestones.projectId, projectId),
+        eq(projectMilestones.billWhen, 'selesai'),
+        eq(projectMilestones.status, 'belum'),
+      ),
+    );
+  return { deliverables: work!.open, milestones: steps!.open };
+}
+
+/**
+ * Ends a project. `asksFor` says whether what is unfinished needs a confirmation. That names how much it
+ * is: a save of an item leaves the revision of the project alone, so only the counts can tell that a
+ * colleague has added something since the question.
+ */
 function endProject(
   spec: {
     id: string;
     expectedRevision: number;
     verb: 'close' | 'cancel';
-    input: Record<string, unknown>;
-    end: (
-      tx: BusinessTx,
-      project: ProjectRecord,
-    ) => Promise<{ status: 'selesai' } | { status: 'batal'; cancelReason: string } | MutationFailure>;
+    input: ProjectClose;
+    end: { status: 'selesai' } | { status: 'batal'; cancelReason: string };
+    asksFor: (open: OpenItems) => boolean;
   },
   actor: Actor,
   operationId: string,
 ): Promise<MutationResult<ProjectRecord>> {
-  const { id, expectedRevision, verb, input, end } = spec;
+  const { id, expectedRevision, verb, input, end, asksFor } = spec;
   return runMutation({
     actor,
     operationId,
     kind: `project.${verb}`,
-    input: { id, expectedRevision, ...input },
+    input: { ...input, id, expectedRevision },
     run: async (tx) => {
       const locked = await lockOpenProject(tx, id);
       if ('ok' in locked) return locked;
       const { project } = locked;
       if (project.revision !== expectedRevision) return conflict(project.revision);
-      const ended = await end(tx, project);
-      if ('ok' in ended) return ended;
+      if (end.status === 'batal' && !end.cancelReason) return refusal('cancel_reason_required');
+      const openItems = await countOpenItems(tx, project.id);
+      const seen = input.confirmOpenItems;
+      const isSeen = seen?.deliverables === openItems.deliverables && seen.milestones === openItems.milestones;
+      if (asksFor(openItems) && !isSeen) return { ...refusal('open_items'), openItems };
       await tx
         .update(clientProjects)
-        .set({ ...ended, closedOn: todayJakarta(), revision: project.revision + 1, updatedAt: new Date() })
+        .set({ ...end, closedOn: todayJakarta(), revision: project.revision + 1, updatedAt: new Date() })
         .where(eq(clientProjects.id, project.id));
       await writeAudit(tx, {
         actor,
@@ -418,52 +452,71 @@ function endProject(
   });
 }
 
-/**
- * Finishes a project for good. While there is unfinished work it asks with `open_items` first: that is
- * a deliverable, or a milestone whose amount can only be billed once it is finished. A milestone that is
- * billed by date needs no finishing.
- */
+/** Finishes a project. While anything is unfinished it asks with `open_items` first. */
 export function closeProject(
   id: string,
-  { confirmOpenItems }: { confirmOpenItems: boolean },
+  input: ProjectClose,
   expectedRevision: number,
   actor: Actor,
   operationId: string,
 ): Promise<MutationResult<ProjectRecord>> {
-  const end = async (tx: BusinessTx, project: ProjectRecord) => {
-    if (!confirmOpenItems) {
-      const [work] = await tx
-        .select({ open: count() })
-        .from(projectDeliverables)
-        .where(and(eq(projectDeliverables.projectId, project.id), ne(projectDeliverables.status, 'selesai')));
-      const [steps] = await tx
-        .select({ open: count() })
-        .from(projectMilestones)
-        .where(
-          and(
-            eq(projectMilestones.projectId, project.id),
-            eq(projectMilestones.billWhen, 'selesai'),
-            eq(projectMilestones.status, 'belum'),
-          ),
-        );
-      if (work!.open + steps!.open > 0) return refusal('open_items');
-    }
-    return { status: 'selesai' } as const;
-  };
-  return endProject({ id, expectedRevision, verb: 'close', input: { confirmOpenItems }, end }, actor, operationId);
+  const asksFor = ({ deliverables, milestones }: OpenItems) => deliverables + milestones > 0;
+  return endProject({ id, expectedRevision, verb: 'close', input, end: { status: 'selesai' }, asksFor }, actor, operationId);
 }
 
-/** Stops a project for good. The reason can name people, so it is only stored with the project. */
+/**
+ * Stops a project for good. The reason can name people, so it is only stored with the project. Work that
+ * stays undone is what cancelling is for, so it asks only for milestones that could never be billed
+ * afterwards. It asks for one without an amount too, or the question would tell that there is one.
+ */
 export function cancelProject(
   id: string,
-  reason: string,
+  input: ProjectCancel,
   expectedRevision: number,
   actor: Actor,
   operationId: string,
 ): Promise<MutationResult<ProjectRecord>> {
-  const cancelReason = reason.trim();
-  const end = async () => (cancelReason ? ({ status: 'batal', cancelReason } as const) : refusal('cancel_reason_required'));
-  return endProject({ id, expectedRevision, verb: 'cancel', input: { reason }, end }, actor, operationId);
+  const end = { status: 'batal', cancelReason: input.reason.trim() } as const;
+  const asksFor = ({ milestones }: OpenItems) => milestones > 0;
+  return endProject({ id, expectedRevision, verb: 'cancel', input, end, asksFor }, actor, operationId);
+}
+
+/** Takes a finished project up again. One that was cancelled stays so. */
+export async function reopenProject(
+  id: string,
+  expectedRevision: number,
+  actor: Actor,
+  operationId: string,
+): Promise<MutationResult<ProjectRecord>> {
+  return runMutation({
+    actor,
+    operationId,
+    kind: 'project.reopen',
+    input: { id, expectedRevision },
+    run: async (tx) => {
+      const locked = await lockProject(tx, id);
+      if ('ok' in locked) return locked;
+      const { client, project } = locked;
+      if (project.revision !== expectedRevision) return conflict(project.revision);
+      if (project.status === 'batal') return refusal('project_cancelled');
+      if (project.status !== 'selesai') return refusal('project_open');
+      await tx
+        .update(clientProjects)
+        .set({ status: 'berjalan', closedOn: null, revision: project.revision + 1, updatedAt: new Date() })
+        .where(eq(clientProjects.id, project.id));
+      await writeAudit(tx, {
+        actor,
+        action: 'project.reopen',
+        entityType: 'project',
+        entityId: project.id,
+        // The day it was closed is stored nowhere else from now on.
+        fields: ['status', `closedOn:${project.closedOn}`],
+      });
+      await setClientStage(tx, client, 'klien', actor);
+      return { entityId: project.id };
+    },
+    load: findProject,
+  });
 }
 
 /* ------------------------------------------------- what belongs to a project */
@@ -475,11 +528,10 @@ type ItemTable =
   | typeof projectLinks
   | typeof projectCycles;
 
-/**
- * Without `id` it is added, with `id` changed. `expectedRevision` goes with an `id`, except for review
- * points and links: they have no revision, so there the last one who saves wins.
- */
+/** Without `id` it is added, with `id` changed. `expectedRevision` goes with an `id`. */
 export type ItemTarget = { projectId: string; id?: string; expectedRevision?: number };
+/** An item that is there already. */
+export type StoredItem = Required<ItemTarget>;
 
 async function findItem<T extends ItemTable>(
   tx: Pick<BusinessTx, 'select'>,
@@ -521,8 +573,7 @@ function saveItem<T extends ItemTable>(
       const { project } = locked;
       const stored = id === undefined ? null : await lockItem(tx, table, project.id, id);
       if (id !== undefined && !stored) return NOT_FOUND;
-      const revision = stored && 'revision' in stored ? stored.revision : null;
-      if (revision !== null && revision !== expectedRevision) return conflict(revision);
+      if (stored && stored.revision !== expectedRevision) return conflict(stored.revision);
       const added = (await prepare?.(tx, { project, stored })) ?? {};
       if ('ok' in added) return added as MutationFailure;
       const next: Record<string, unknown> = { ...values, ...added };
@@ -538,7 +589,7 @@ function saveItem<T extends ItemTable>(
       }
       await tx
         .update(table as PgTable)
-        .set({ ...next, ...(revision !== null && { revision: revision + 1 }), updatedAt: new Date() })
+        .set({ ...next, revision: stored.revision + 1, updatedAt: new Date() })
         .where(eq(table.id, stored.id));
       const fields = changedFields(stored, next);
       await writeAudit(tx, { actor, action: `${entityType}.update`, entityType, entityId: stored.id, fields });
@@ -562,6 +613,45 @@ async function lockItem<T extends ItemTable>(
     .where(and(eq(table.id, id), eq(table.projectId, projectId)))
     .for('no key update');
   return (item as T['$inferSelect'] | undefined) ?? null;
+}
+
+/**
+ * Removes what was added by mistake, for good. `refuse` says why an item has to stay. The answer is the
+ * id alone, because there is nothing left to read.
+ */
+function removeItem<T extends ItemTable>(
+  spec: {
+    table: T;
+    entityType: string;
+    target: StoredItem;
+    refuse?: (tx: BusinessTx, item: T['$inferSelect']) => Promise<MutationFailure | null>;
+  },
+  actor: Actor,
+  operationId: string,
+): Promise<MutationResult<{ id: string }>> {
+  const { table, entityType, target, refuse } = spec;
+  const { projectId, id, expectedRevision } = target;
+  return runMutation({
+    actor,
+    operationId,
+    kind: `${entityType}.remove`,
+    input: { projectId, id, expectedRevision },
+    run: async (tx) => {
+      const locked = await lockOpenProject(tx, projectId);
+      if ('ok' in locked) return locked;
+      const item = await lockItem(tx, table, locked.project.id, id);
+      if (!item) return NOT_FOUND;
+      if (item.revision !== expectedRevision) return conflict(item.revision);
+      const refused = await refuse?.(tx, item);
+      if (refused) return refused;
+      await tx.delete(table as PgTable).where(eq(table.id, item.id));
+      // Anonymizing the client finds operations by the records that are left, so it would miss these.
+      await clearInputHashes(tx, [item.id]);
+      await writeAudit(tx, { actor, action: `${entityType}.remove`, entityType, entityId: item.id });
+      return { entityId: item.id };
+    },
+    load: async (_tx, itemId) => ({ id: itemId }),
+  });
 }
 
 /** The place after the last one. */
@@ -595,6 +685,8 @@ export function saveDeliverable(
       input,
       values: { unit, title, status, assigneeId, dueOn, linkUrl, sort },
       prepare: async (tx, { project, stored }) => {
+        // One that is there keeps its unit, also when the project has lost it since.
+        if (unit !== stored?.unit && !project.units.includes(unit)) return refusal('unit_not_in_project');
         if (status === 'review' && stored?.status !== 'review') return refusal('review_needs_request');
         const refused = assigneeId && assigneeId !== stored?.assigneeId ? await refuseMember(tx, assigneeId) : null;
         if (refused) return refused;
@@ -606,9 +698,46 @@ export function saveDeliverable(
   );
 }
 
-/** Without `amount` the stored one stays, so someone without `finance:view` can save the rest. */
+/** Only one that was added by hand, and that no client was ever asked about. */
+export function removeDeliverable(
+  target: StoredItem,
+  actor: Actor,
+  operationId: string,
+): Promise<MutationResult<{ id: string }>> {
+  const refuse = async (tx: BusinessTx, item: DeliverableRecord) => {
+    if (item.sourceScopeId !== null) return refusal('item_from_proposal');
+    const [link] = await tx
+      .select({ id: reviewLinks.id })
+      .from(reviewLinks)
+      .where(and(eq(reviewLinks.kind, 'deliverable'), eq(reviewLinks.targetId, item.id)))
+      .limit(1);
+    return link ? refusal('item_seen_by_client') : null;
+  };
+  return removeItem({ table: projectDeliverables, entityType: 'deliverable', target, refuse }, actor, operationId);
+}
+
+/**
+ * Whether an invoice has this milestone. There are no invoices before phase 5, which fills this in with
+ * `invoice_id`. The caller holds the milestone.
+ */
+async function isBilled(_tx: BusinessTx, _milestone: MilestoneRecord): Promise<boolean> {
+  return false;
+}
+
+/** Why what a milestone bills, and when, can no longer change. */
+async function refuseSettled(tx: BusinessTx, milestone: MilestoneRecord): Promise<MutationFailure | null> {
+  if (await isBilled(tx, milestone)) return refusal('milestone_billed');
+  return milestone.status === 'selesai' ? refusal('milestone_locked') : null;
+}
+
+/**
+ * Without `amount` the stored one stays, so someone without `finance:view` can save the rest.
+ * `canSeeMoney` says whether this user has that right. It is checked here and not by the route, because
+ * what counts depends on what is stored: see `milestoneMoneyFields`.
+ */
 export function saveMilestone(
   input: MilestoneInput & ItemTarget,
+  { canSeeMoney }: { canSeeMoney: boolean },
   actor: Actor,
   operationId: string,
 ): Promise<MutationResult<MilestoneRecord>> {
@@ -620,6 +749,10 @@ export function saveMilestone(
       input,
       values: { title, dueOn, amount, billWhen, sort },
       prepare: async (tx, { project, stored }) => {
+        if (!canSeeMoney && milestoneMoneyFields(input, stored).length > 0) return refusal('finance_required');
+        const isChanged = stored !== null && changedFields(stored, { title, dueOn, amount, billWhen }).length > 0;
+        const refused = isChanged ? await refuseSettled(tx, stored) : null;
+        if (refused) return refused;
         const due = dueOn === undefined ? (stored?.dueOn ?? null) : dueOn;
         if ((billWhen ?? stored?.billWhen) === 'tanggal' && due === null) return refusal('milestone_date_required');
         return stored || sort !== undefined ? {} : { sort: await nextSort(tx, projectMilestones, project.id) };
@@ -630,17 +763,25 @@ export function saveMilestone(
   );
 }
 
-/** From then on its amount can be billed. It cannot be undone. */
-export function completeMilestone(
-  target: { projectId: string; id: string; expectedRevision: number },
+/** Locks one milestone of an open project and stores what `change` gives, or refuses. */
+function changeMilestone(
+  spec: {
+    verb: 'complete' | 'reopen';
+    target: StoredItem;
+    change: (
+      tx: BusinessTx,
+      milestone: MilestoneRecord,
+    ) => Promise<Pick<MilestoneRecord, 'status' | 'completedOn'> | MutationFailure>;
+  },
   actor: Actor,
   operationId: string,
 ): Promise<MutationResult<MilestoneRecord>> {
+  const { verb, target, change } = spec;
   const { projectId, id, expectedRevision } = target;
   return runMutation({
     actor,
     operationId,
-    kind: 'milestone.complete',
+    kind: `milestone.${verb}`,
     input: { projectId, id, expectedRevision },
     run: async (tx) => {
       const locked = await lockOpenProject(tx, projectId);
@@ -648,14 +789,15 @@ export function completeMilestone(
       const milestone = await lockItem(tx, projectMilestones, locked.project.id, id);
       if (!milestone) return NOT_FOUND;
       if (milestone.revision !== expectedRevision) return conflict(milestone.revision);
-      if (milestone.status === 'selesai') return refusal('milestone_completed');
+      const changed = await change(tx, milestone);
+      if ('ok' in changed) return changed;
       await tx
         .update(projectMilestones)
-        .set({ status: 'selesai', completedOn: todayJakarta(), revision: milestone.revision + 1, updatedAt: new Date() })
+        .set({ ...changed, revision: milestone.revision + 1, updatedAt: new Date() })
         .where(eq(projectMilestones.id, milestone.id));
       await writeAudit(tx, {
         actor,
-        action: 'milestone.complete',
+        action: `milestone.${verb}`,
         entityType: 'milestone',
         entityId: milestone.id,
         fields: ['status', 'completedOn'],
@@ -666,8 +808,48 @@ export function completeMilestone(
   });
 }
 
+/** From then on its amount can be billed. */
+export function completeMilestone(
+  target: StoredItem,
+  actor: Actor,
+  operationId: string,
+): Promise<MutationResult<MilestoneRecord>> {
+  const change = async (_tx: BusinessTx, { status }: MilestoneRecord) =>
+    status === 'selesai'
+      ? refusal('milestone_completed')
+      : ({ status: 'selesai', completedOn: todayJakarta() } as const);
+  return changeMilestone({ verb: 'complete', target, change }, actor, operationId);
+}
+
+/** Takes the completion back, as long as nothing was billed for it. */
+export function reopenMilestone(
+  target: StoredItem,
+  actor: Actor,
+  operationId: string,
+): Promise<MutationResult<MilestoneRecord>> {
+  const change = async (tx: BusinessTx, milestone: MilestoneRecord) => {
+    if (milestone.status !== 'selesai') return refusal('milestone_open');
+    if (await isBilled(tx, milestone)) return refusal('milestone_billed');
+    return { status: 'belum', completedOn: null } as const;
+  };
+  return changeMilestone({ verb: 'reopen', target, change }, actor, operationId);
+}
+
+/** Only one that was added by hand and is not finished. A step of the proposal can be without an amount. */
+export function removeMilestone(
+  target: StoredItem,
+  actor: Actor,
+  operationId: string,
+): Promise<MutationResult<{ id: string }>> {
+  const refuse = async (tx: BusinessTx, item: MilestoneRecord) => {
+    if (item.sourceMilestoneId !== null || item.sourceInstallmentId !== null) return refusal('item_from_proposal');
+    return refuseSettled(tx, item);
+  };
+  return removeItem({ table: projectMilestones, entityType: 'milestone', target, refuse }, actor, operationId);
+}
+
 export function saveReviewPoint(
-  input: ReviewPointInput & Omit<ItemTarget, 'expectedRevision'>,
+  input: ReviewPointInput & ItemTarget,
   actor: Actor,
   operationId: string,
 ): Promise<MutationResult<ReviewPointRecord>> {
@@ -685,13 +867,32 @@ export function saveReviewPoint(
   );
 }
 
+/** Only one that no client was asked to look at. */
+export function removeReviewPoint(
+  target: StoredItem,
+  actor: Actor,
+  operationId: string,
+): Promise<MutationResult<{ id: string }>> {
+  const refuse = async (_tx: BusinessTx, { reviewLinkId }: ReviewPointRecord) =>
+    reviewLinkId === null ? null : refusal('item_seen_by_client');
+  return removeItem({ table: projectReviewPoints, entityType: 'review_point', target, refuse }, actor, operationId);
+}
+
 export function saveProjectLink(
-  input: ProjectLinkInput & Omit<ItemTarget, 'expectedRevision'>,
+  input: ProjectLinkInput & ItemTarget,
   actor: Actor,
   operationId: string,
 ): Promise<MutationResult<ProjectLinkRecord>> {
   const { label, url } = input;
   return saveItem({ table: projectLinks, entityType: 'project_link', input, values: { label, url } }, actor, operationId);
+}
+
+export function removeProjectLink(
+  target: StoredItem,
+  actor: Actor,
+  operationId: string,
+): Promise<MutationResult<{ id: string }>> {
+  return removeItem({ table: projectLinks, entityType: 'project_link', target }, actor, operationId);
 }
 
 export function saveCycle(

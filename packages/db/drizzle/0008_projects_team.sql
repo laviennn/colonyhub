@@ -113,7 +113,9 @@ CREATE TABLE "project_milestones" (
     CONSTRAINT "project_milestones_status_check" CHECK ("status" IN ('belum', 'selesai')),
   "completed_on" date,
   "sort" integer NOT NULL,
-  -- The id of the installment in the approved proposal that the amount comes from.
+  -- The ids of the step and of the installment in the approved proposal that it comes from. A step can be
+  -- without an installment, and the other way around. Both are null for one that was added by hand.
+  "source_milestone_id" uuid,
   "source_installment_id" uuid,
   "revision" integer NOT NULL DEFAULT 1,
   "created_at" timestamptz NOT NULL DEFAULT now(),
@@ -133,6 +135,7 @@ CREATE TABLE "project_review_points" (
   "planned_on" date NOT NULL,
   "done_on" date,
   "review_link_id" uuid REFERENCES "review_links"("id") ON DELETE RESTRICT,
+  "revision" integer NOT NULL DEFAULT 1,
   "created_at" timestamptz NOT NULL DEFAULT now(),
   "updated_at" timestamptz NOT NULL DEFAULT now()
 );
@@ -144,6 +147,7 @@ CREATE TABLE "project_links" (
   "project_id" uuid NOT NULL REFERENCES "client_projects"("id") ON DELETE RESTRICT,
   "label" text NOT NULL,
   "url" text NOT NULL,
+  "revision" integer NOT NULL DEFAULT 1,
   "created_at" timestamptz NOT NULL DEFAULT now(),
   "updated_at" timestamptz NOT NULL DEFAULT now()
 );
