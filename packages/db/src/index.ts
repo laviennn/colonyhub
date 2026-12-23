@@ -19,6 +19,7 @@ export * from './business/anonymize-client';
 export * from './business/profile';
 export * from './business/money-access';
 export * from './business/projects';
+export * from './business/expenses';
 export * from './business/invoices';
 export * from './business/payments';
 export * from './business/proposals';
