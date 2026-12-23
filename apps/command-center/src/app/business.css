@@ -1440,6 +1440,7 @@ html:has(.cc-biz .cc-form-actions) {
 
   .cc-toolbar-filters {
     flex-basis: 100%;
+    min-width: 0;
   }
 
   .cc-toolbar-search {
