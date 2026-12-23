@@ -14,28 +14,38 @@ export function RecordFormView<V extends FormValues>({
   form,
   label,
   submitLabel,
+  busyLabel = 'Menyimpan…',
   onCancel,
   cancelLabel = 'Batal',
   note,
   actions,
+  conflictReason,
+  closed,
   children,
 }: {
   form: RecordForm<V>;
   /** The accessible name of the form. */
   label: string;
   submitLabel: string;
+  busyLabel?: string;
   onCancel?: () => void;
   cancelLabel?: string;
   /** Next to the buttons: how things stand. */
   note?: ReactNode;
   /** More buttons, after the one that saves. */
   actions?: ReactNode;
+  /** Why the record is not what it was, when that was not the work of a colleague. */
+  conflictReason?: string;
+  /** Why nothing can be saved here any more. The typed text stays, the buttons that send it go. */
+  closed?: ReactNode;
   children: ReactNode;
 }) {
   const element = useRef<HTMLFormElement>(null);
   const messages = useRef<HTMLDivElement>(null);
   const { refusal, conflict, failures } = form;
   const panel = usePanel();
+  const latestIssues = useRef<Record<string, string>>({});
+  latestIssues.current = refusal?.issues ?? {};
 
   // A form that takes the place of something else inside an open panel. SidePanel does it for new panels.
   useEffect(() => {
@@ -44,7 +54,11 @@ export function RecordFormView<V extends FormValues>({
 
   useEffect(() => {
     if (failures === 0) return;
-    const field = element.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    // A field can be marked for another reason than this refusal.
+    const names = Object.keys(latestIssues.current);
+    const marked = [...(element.current?.querySelectorAll<HTMLElement>('[aria-invalid="true"]') ?? [])];
+    const refused = marked.find(({ dataset }) => dataset.field && names.includes(dataset.field));
+    const field = refused ?? (names.length > 0 ? marked[0] : null);
     (field ?? messages.current)?.focus();
   }, [failures]);
 
@@ -61,12 +75,17 @@ export function RecordFormView<V extends FormValues>({
       className="cc-form"
       onSubmit={(event) => {
         event.preventDefault();
-        void form.submit();
+        if (!closed) void form.submit();
       }}
     >
       <div ref={messages} tabIndex={-1} className="cc-form-messages">
-        {conflict ? <ConflictNotice form={form} /> : null}
-        {refusal ? <RefusalAlert refusal={refusal} /> : null}
+        {closed ? (
+          <p role="alert" className="cc-alert cc-alert--error">
+            {closed}
+          </p>
+        ) : null}
+        {conflict && !closed ? <ConflictNotice form={form} reason={conflictReason} /> : null}
+        {refusal && !closed ? <RefusalAlert refusal={refusal} /> : null}
         {others.length > 0 ? (
           <ul className="cc-ss-error">
             {others.map(([name, message]) => (
@@ -79,9 +98,11 @@ export function RecordFormView<V extends FormValues>({
       <div className="cc-actions cc-form-actions">
         {note}
         {/* aria-disabled keeps the focus here while the form is on its way. */}
-        <button type="submit" className="cc-btn cc-btn--navy" aria-disabled={form.busy}>
-          {form.busy ? 'Menyimpan…' : submitLabel}
-        </button>
+        {closed ? null : (
+          <button type="submit" className="cc-btn cc-btn--navy" aria-disabled={form.busy}>
+            {form.busy ? busyLabel : submitLabel}
+          </button>
+        )}
         {onCancel ? (
           <button
             type="button"
@@ -97,7 +118,7 @@ export function RecordFormView<V extends FormValues>({
             {cancelLabel}
           </button>
         ) : null}
-        {actions}
+        {closed ? null : actions}
       </div>
     </form>
   );
@@ -119,13 +140,13 @@ function showDifference<V extends FormValues>(fields: Fields<V>, name: string, v
 }
 
 /** What someone else stored next to what the user typed. The form already holds the merged values. */
-function ConflictNotice<V extends FormValues>({ form }: { form: RecordForm<V> }) {
+function ConflictNotice<V extends FormValues>({ form, reason }: { form: RecordForm<V>; reason?: string }) {
   const differences = form.conflict?.differences ?? [];
   const hasKept = differences.some(({ kept }) => kept !== null);
   return (
     <div role="alert" className="cc-alert cc-alert--error cc-conflict">
       <p>
-        <strong>Data ini baru saja diubah orang lain dan isian Anda belum tersimpan.</strong>{' '}
+        <strong>{reason ?? 'Data ini baru saja diubah orang lain'} dan isian Anda belum tersimpan.</strong>{' '}
         {hasKept
           ? 'Isian Anda tetap ada di formulir. Simpan lagi untuk memakainya, atau pakai nilai terbaru.'
           : 'Formulir ini sekarang memuat nilai terbaru. Periksa, lalu simpan lagi.'}

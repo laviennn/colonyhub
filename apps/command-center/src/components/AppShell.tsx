@@ -160,6 +160,7 @@ export function AppShell({
             <button
               type="button"
               className="cc-signout-btn"
+              data-leaves-page
               onClick={handleLogout}
               disabled={signingOut}
             >
@@ -204,6 +205,7 @@ export function AppShell({
           <button
             type="button"
             className="cc-mobile-exit-btn"
+            data-leaves-page
             onClick={handleLogout}
             disabled={signingOut}
           >

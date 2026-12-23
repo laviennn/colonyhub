@@ -1,13 +1,14 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
-import { isUnsettled, RefusalAlert, SidePanel, useMutation, type Mutation, type Refusal } from '../shared';
+import { RefusalAlert, SidePanel, useMutation, type Mutation, type Refusal } from '../shared';
 
 type Props = {
   open: boolean;
   title: string;
   submitLabel: string;
+  /** Leaves everything as it is. */
+  cancelLabel?: string;
   isDanger?: boolean;
   children: ReactNode;
   onClose: () => void;
@@ -25,8 +26,7 @@ export function ConfirmDialog(props: Props) {
   );
 }
 
-function Confirm({ submitLabel, isDanger, children, onClose, onDone, mutation }: Props) {
-  const router = useRouter();
+function Confirm({ submitLabel, cancelLabel = 'Batal', isDanger, children, onClose, onDone, mutation }: Props) {
   const { busy, send } = useMutation();
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const submit = async () => {
@@ -35,8 +35,6 @@ function Confirm({ submitLabel, isDanger, children, onClose, onDone, mutation }:
     if (!answer) return;
     if (answer.ok) return onDone();
     setRefusal(answer);
-    // What the page shows is out of date, unless nothing arrived at all.
-    if (!isUnsettled(answer)) router.refresh();
   };
   return (
     <div className="cc-form">
@@ -57,7 +55,7 @@ function Confirm({ submitLabel, isDanger, children, onClose, onDone, mutation }:
           aria-disabled={busy}
           onClick={() => (busy ? undefined : onClose())}
         >
-          Batal
+          {cancelLabel}
         </button>
       </div>
     </div>

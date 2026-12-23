@@ -1,4 +1,4 @@
-import { formatRupiah, UNIT_SLUGS, type ProposalDraft } from '@colonyhub/content/business';
+import { formatRupiah, monthlyDuration, ON_APPROVAL, UNIT_SLUGS, type ProposalDraft } from '@colonyhub/content/business';
 import { EmptyState, Fact, formatDate, LOCALE_LABELS, UNIT_LABELS } from '../shared';
 import { moneyOfDraft } from './draft-form';
 import { BILLING_LABELS, KIND_LABELS, MODEL_LABELS } from './labels';
@@ -89,7 +89,7 @@ export function ProposalContent({
                         ? `Saat ${milestoneOf(row.milestoneId)} selesai`
                         : row.dueOn
                           ? formatDate(row.dueOn)
-                          : 'Saat disetujui'}
+                          : ON_APPROVAL.id}
                     </p>
                   </div>
                   <strong>{formatRupiah(row.amount)}</strong>
@@ -101,8 +101,8 @@ export function ProposalContent({
         {monthly ? (
           <Section part="monthly">
             <dl className="cc-facts cc-facts--wide">
-              <Fact term="Mulai">{monthly.startsOn ? formatDate(monthly.startsOn) : null}</Fact>
-              <Fact term="Lama">{monthly.months ? `${monthly.months} bulan` : null}</Fact>
+              <Fact term="Mulai">{monthly.startsOn ? formatDate(monthly.startsOn) : ON_APPROVAL.id}</Fact>
+              <Fact term="Lama">{monthlyDuration(monthly.months, 'id')}</Fact>
               <Fact term="Ditagih tiap tanggal">{monthly.issueDay}</Fact>
             </dl>
           </Section>

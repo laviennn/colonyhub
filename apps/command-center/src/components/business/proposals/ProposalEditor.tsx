@@ -1,8 +1,14 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { formatRupiah, type Model, type ProposalStatus, type UnitSlug } from '@colonyhub/content/business';
+import {
+  formatRupiah,
+  monthlyDuration,
+  ON_APPROVAL,
+  type Model,
+  type ProposalStatus,
+  type UnitSlug,
+} from '@colonyhub/content/business';
 import type { ProposalRecord } from '@colonyhub/db';
 import {
   CheckField,
@@ -30,6 +36,20 @@ import type { AsJson, ClientExtras, ProposalView } from './types';
 
 type Proposal = ProposalView['proposal'];
 type Notes = { messages: string[]; undo?: { before: BasisChange; after: BasisChange } };
+
+/** Why a proposal can never be changed again. */
+const FINAL: Partial<Record<ProposalStatus, string>> = {
+  disetujui: 'Klien sudah menyetujui proposal ini, jadi isinya tidak bisa diubah lagi.',
+  dibatalkan: 'Proposal ini sudah dibatalkan, jadi isinya tidak bisa diubah lagi.',
+};
+export const isFinal = (status: ProposalStatus) => FINAL[status] !== undefined;
+
+/** What happened to a proposal that was sent, when it was not a colleague who changed it. */
+const MEANWHILE: Partial<Record<ProposalStatus, string>> = {
+  revisi: 'Klien baru saja meminta revisi',
+  ditolak: 'Klien baru saja menolak proposal ini',
+  kedaluwarsa: 'Masa berlaku proposal ini baru saja habis',
+};
 
 const editorValues = ({ draftJson, leadId, validUntil }: Proposal) => valuesOf({ draft: draftJson, leadId, validUntil });
 const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -70,16 +90,16 @@ export function ProposalEditor({
   /** Gets the revision that is stored and is what the screen shows. */
   onSend: (saved: AsJson<ProposalRecord>) => void;
   onDirty: (isDirty: boolean) => void;
-  /** Leaves the editor without saving. Not for a draft, which is always open. */
-  onStop?: () => void;
+  /** Leaves the editor without saving. Not used for a draft, which is always open. */
+  onStop: () => void;
 }) {
-  const router = useRouter();
   const notify = useNotice();
   const [dialog, setDialog] = useState<'basis' | 'aware' | 'stop' | null>(null);
   const [notes, setNotes] = useState<Notes>({ messages: [] });
   const [asked, setAsked] = useState(0);
   const isSending = useRef(false);
-  const hasAgreed = useRef(isAware);
+  // The version whose link may be closed. A later one is another promise to the client.
+  const agreedVersion = useRef(isAware ? loaded.currentVersion : null);
   // After a save it takes the page a moment to load the proposal again.
   const [saved, setSaved] = useState<Proposal | null>(null);
   const proposal = saved && saved.revision > loaded.revision ? saved : loaded;
@@ -113,20 +133,23 @@ export function ProposalEditor({
     toBody: (values) => toInput(values, proposal.clientId),
     latest: {
       url,
-      read: ({ proposal: latest }: ProposalView) => ({ values: editorValues(latest), revision: latest.revision }),
+      read: ({ proposal: latest }: ProposalView) => {
+        // All of it: its status decides what the next save does to the client.
+        setSaved(latest);
+        return { values: editorValues(latest), revision: latest.revision };
+      },
     },
     onSaved: (next, sent) => {
       const stored = editorValues(next);
       const isComplete = isSame(sent, latestValues.current);
       form.accept(stored, next.revision, sent);
       setSaved(next);
-      hasAgreed.current = false;
       onSaved();
       if (isSending.current && isComplete) onSend(next);
       else notify('Draft tersimpan.');
     },
   });
-  const { values, conflict } = form;
+  const { values } = form;
   const latestValues = useRef(values);
   latestValues.current = values;
   const isDirty = !isSame(values, form.stored);
@@ -137,7 +160,7 @@ export function ProposalEditor({
 
   // Opened with a button that is gone now, and on a phone the form starts below the screen.
   useEffect(() => {
-    if (hasAgreed.current) goToField('title');
+    if (agreedVersion.current !== null) goToField('title');
   }, []);
 
   // The page read something newer, and there is nothing typed here that it could replace.
@@ -147,11 +170,6 @@ export function ProposalEditor({
     accept(editorValues(proposal), proposal.revision, latestValues.current);
   }, [proposal, revision, isDirty, form.busy, accept]);
 
-  // Someone else changed it, so its status and links on this page are old as well.
-  useEffect(() => {
-    if (conflict) router.refresh();
-  }, [conflict, router]);
-
   // From the first time that something was missing, so the list also shows when all of it is solved.
   const hasList = asked > 0 || Object.keys(refused).length > 0;
   const problems = hasList ? { ...refused, ...sendProblems(values, today) } : {};
@@ -160,7 +178,7 @@ export function ProposalEditor({
   const money = moneyOf(values);
 
   const save = async () => {
-    if (wasSent && !hasAgreed.current) return setDialog('aware');
+    if (wasSent && agreedVersion.current !== proposal.currentVersion) return setDialog('aware');
     await form.submit();
     isSending.current = false;
   };
@@ -189,12 +207,18 @@ export function ProposalEditor({
 
   return (
     <>
-      {wasSent ? <SentBanner status={status} /> : null}
+      {wasSent && !isFinal(status) ? <SentBanner status={status} /> : null}
       <RecordFormView
         form={{ ...shownForm, submit: save }}
         label="Isi proposal"
         submitLabel="Simpan draft"
-        onCancel={onStop && (() => (isDirty ? setDialog('stop') : onStop()))}
+        onCancel={wasSent ? () => (isDirty ? setDialog('stop') : onStop()) : undefined}
+        conflictReason={MEANWHILE[status]}
+        closed={
+          isFinal(status)
+            ? `${FINAL[status]} Salin isian Anda jika masih diperlukan, lalu buat proposal baru.`
+            : undefined
+        }
         note={
           <div className="cc-save-note">
             <p className="cc-save-sums">
@@ -213,7 +237,9 @@ export function ProposalEditor({
           ) : null
         }
       >
-        {hasList ? <ProblemList problems={problems} asked={asked} refused={refused} values={values} /> : null}
+        {hasList && !isFinal(status) ? (
+          <ProblemList problems={problems} asked={asked} refused={refused} values={values} />
+        ) : null}
         <div className="cc-proposal">
           <div className="cc-stack">
             <section className="cc-card cc-stack" aria-labelledby="proposal-basis">
@@ -290,13 +316,19 @@ export function ProposalEditor({
               <CheckField form={shownForm} name="monthly" />
               {values.monthly ? (
                 <div className="cc-row-fields">
-                  <TextField form={shownForm} name="monthly.startsOn" type="date" optional />
+                  <TextField
+                    form={shownForm}
+                    name="monthly.startsOn"
+                    type="date"
+                    optional
+                    hint={`Jika kosong: ${ON_APPROVAL.id.toLowerCase()}.`}
+                  />
                   <TextField
                     form={shownForm}
                     name="monthly.months"
                     optional
                     inputProps={{ inputMode: 'numeric', maxLength: 3 }}
-                    hint="Kosongkan jika lamanya belum ditentukan."
+                    hint={`Jika kosong: ${monthlyDuration(null, 'id').toLowerCase()}.`}
                   />
                   <TextField
                     form={shownForm}
@@ -340,7 +372,7 @@ export function ProposalEditor({
           setDialog(null);
         }}
         onDone={() => {
-          hasAgreed.current = true;
+          agreedVersion.current = proposal.currentVersion;
           setDialog(null);
           void save();
         }}
@@ -351,7 +383,7 @@ export function ProposalEditor({
         submitLabel="Buang perubahan"
         isDanger
         onClose={() => setDialog(null)}
-        onDone={() => onStop?.()}
+        onDone={onStop}
       >
         <p>Perubahan yang belum disimpan akan hilang. Proposal dan tautan klien tetap seperti sekarang.</p>
       </ConfirmDialog>

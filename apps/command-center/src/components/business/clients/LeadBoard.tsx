@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { canMoveLead, isClosedLeadStage, LEAD_STAGES, OPEN_LEAD_STAGES, type LeadStage } from '@colonyhub/content/business';
 import type { Person } from '@colonyhub/db';
@@ -60,7 +59,6 @@ export function LeadBoard({
   const [moving, setMoving] = useState<LeadItem | null>(null);
   const [dragged, setDragged] = useState<LeadItem | null>(null);
   const [dropRefusal, setDropRefusal] = useState<Refusal | null>(null);
-  const router = useRouter();
   const { send } = useMutation();
   const notify = useNotice();
 
@@ -102,7 +100,6 @@ export function LeadBoard({
     if (!answer) return;
     if (answer.ok) return finishMove(lead, to);
     setDropRefusal(answer);
-    if (answer.status === 409) router.refresh();
   };
 
   const column = (columnStage: LeadStage) => (

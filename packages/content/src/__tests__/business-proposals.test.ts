@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   MODEL_UNITS,
+  ON_APPROVAL,
   PROPOSAL_MESSAGES,
   UNIT_SLUGS,
   buildProposalDraft,
+  monthlyDuration,
   proposalDraftSchema,
   proposalTotals,
   randomUuid,
@@ -415,5 +417,18 @@ describe('validateProposalForSend', () => {
         place = (place as Record<string, unknown>)[key];
       }
     }
+  });
+});
+
+describe('what an empty date or duration means', () => {
+  it('starts on the day of approval, and goes on until it is stopped', () => {
+    expect(ON_APPROVAL).toEqual({ id: 'Saat disetujui', en: 'On approval' });
+    expect(monthlyDuration(null, 'id')).toBe('Berjalan sampai dihentikan');
+    expect(monthlyDuration(null, 'en')).toBe('Runs until stopped');
+  });
+
+  it('counts months in both languages', () => {
+    expect([1, 6].map((months) => monthlyDuration(months, 'id'))).toEqual(['1 bulan', '6 bulan']);
+    expect([1, 6].map((months) => monthlyDuration(months, 'en'))).toEqual(['1 month', '6 months']);
   });
 });

@@ -1,7 +1,12 @@
+import { PRODUCTION_ORIGIN } from '@colonyhub/content';
+
+
 const DEFAULT_DEV_REVALIDATE_SECRET = 'colonyhub-dev-revalidate-secret';
 
 export function getPublicWebUrl(): string {
-  return (process.env.PUBLIC_WEB_URL || 'http://localhost:3000').replace(/\/+$/, '');
+  const configured = process.env.PUBLIC_WEB_URL?.trim().replace(/\/+$/, '');
+  // Clients get links with this in it, so a forgotten setting must not lead them to localhost.
+  return configured || (process.env.VERCEL_ENV === 'production' ? PRODUCTION_ORIGIN : 'http://localhost:3000');
 }
 
 export async function revalidatePublicWeb(

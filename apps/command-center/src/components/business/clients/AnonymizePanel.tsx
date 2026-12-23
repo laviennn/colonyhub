@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { RefusalAlert, SidePanel, useMutation, type Refusal } from '../shared';
 
@@ -33,7 +32,6 @@ function AnonymizeForm({
   onClose,
   onDone,
 }: Props & { client: { id: string; name: string } }) {
-  const router = useRouter();
   const id = useId();
   const { busy, send } = useMutation();
   const [typed, setTyped] = useState('');
@@ -49,8 +47,6 @@ function AnonymizeForm({
     if (!answer) return;
     if (answer.ok) return onDone();
     setRefusal(answer);
-    // The list behind this dialog is out of date.
-    if (answer.code === 'not_inactive') router.refresh();
   };
 
   return (

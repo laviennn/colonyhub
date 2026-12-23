@@ -8,6 +8,9 @@ import { SidePanel } from './SidePanel';
 type NavigateEvent = Event & { navigationType: string; destination: { key: string } };
 type Navigation = EventTarget & { traverseTo: (key: string) => unknown };
 
+/** Marks a button that ends the page without being a link, such as the one to sign out. */
+const LEAVE_BUTTON = 'button[data-leaves-page]';
+
 /** Where a click on a link leads inside this app, or null when the browser or a new tab handles it. */
 function innerAddress(event: MouseEvent): string | null {
   const anchor = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
@@ -19,9 +22,9 @@ function innerAddress(event: MouseEvent): string | null {
 }
 
 /**
- * Asks before a page with unsaved input is left: by a link of the app and by the back button in a dialog
- * of its own, by closing or reloading the tab in the one of the browser. Browsers without the Navigation
- * API do not ask at the back button.
+ * Asks before a page with unsaved input is left: by a link of the app, by a button with
+ * `data-leaves-page` and by the back button in a dialog of its own, by closing or reloading the tab in
+ * the one of the browser. Browsers without the Navigation API do not ask at the back button.
  */
 export function LeaveGuard({ when }: { when: boolean }) {
   const router = useRouter();
@@ -35,6 +38,17 @@ export function LeaveGuard({ when }: { when: boolean }) {
       if (!isSure.current) event.preventDefault();
     };
     const onClick = (event: MouseEvent) => {
+      const button = event.target instanceof Element ? event.target.closest<HTMLElement>(LEAVE_BUTTON) : null;
+      if (button && !isSure.current) {
+        event.preventDefault();
+        event.stopPropagation();
+        const go = () => {
+          button.click();
+          // It can fail, and then the page and what was typed are still here.
+          isSure.current = false;
+        };
+        return setLeave({ go });
+      }
       const address = innerAddress(event);
       if (address === null || isSure.current) return;
       event.preventDefault();
@@ -61,7 +75,7 @@ export function LeaveGuard({ when }: { when: boolean }) {
   return (
     <SidePanel open={leave !== null} onClose={() => setLeave(null)} title="Perubahan belum disimpan" variant="dialog">
       <div className="cc-form">
-        <p>Jika Anda pindah halaman sekarang, perubahan yang belum disimpan akan hilang.</p>
+        <p>Jika Anda meninggalkan halaman ini sekarang, perubahan yang belum disimpan akan hilang.</p>
         <div className="cc-actions cc-form-actions">
           <button type="button" className="cc-btn cc-btn--navy" data-autofocus onClick={() => setLeave(null)}>
             Tetap di sini

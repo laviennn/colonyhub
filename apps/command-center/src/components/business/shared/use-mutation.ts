@@ -3,12 +3,13 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { oneAtATime } from './one-at-a-time';
-import { createSender, OPERATION_REUSED, type Answer, type Mutation } from './requests';
+import { refreshAfter, refreshPage } from './refresh';
+import { createSender, type Answer, type Mutation } from './requests';
 import { usePanel } from './SidePanel';
 
 /**
- * Sends one change at a time. After a success the page loads its data again, so lists and details
- * around the form are up to date without any work of their own.
+ * Sends one change at a time. The page loads its data again when `refreshAfter` says so, so lists and
+ * details around the form are up to date without any work of their own. Do not refresh next to it.
  */
 export function useMutation() {
   const [busy, setBusy] = useState(false);
@@ -17,6 +18,13 @@ export function useMutation() {
   useEffect(() => {
     latest.current = around;
   });
+  const isUnsure = useRef(false);
+  useEffect(
+    () => () => {
+      if (isUnsure.current) refreshPage(latest.current.router);
+    },
+    [],
+  );
 
   const [send] = useState(() => {
     const sendOnce = createSender();
@@ -26,7 +34,9 @@ export function useMutation() {
       try {
         const answer = await sendOnce(mutation);
         if (answer.ok) panel?.clean();
-        if (answer.ok || answer.code === OPERATION_REUSED) router.refresh();
+        const refresh = refreshAfter(answer);
+        isUnsure.current = refresh === 'later';
+        if (refresh === 'now') refreshPage(router);
         return answer;
       } finally {
         release?.();

@@ -10,13 +10,12 @@ import { DecisionPanel } from './DecisionPanel';
 import { moneyOfDraft } from './draft-form';
 import { ProposalStatusBadge } from './parts';
 import { ProposalContent } from './ProposalContent';
-import { EditSentDialog, ProposalEditor } from './ProposalEditor';
+import { EditSentDialog, isFinal, ProposalEditor } from './ProposalEditor';
 import { ReviewLinkDialog } from './ReviewLink';
 import type { AsJson, ClientExtras, ProposalAccess, ProposalView as View } from './types';
 
 /** One object, so that nothing refused twice in a row is no change. */
 const NONE: Record<string, string> = {};
-const FINAL = ['disetujui', 'dibatalkan'];
 
 /** One proposal: to edit, to send and to follow what the client answers. */
 export function ProposalView({
@@ -40,7 +39,7 @@ export function ProposalView({
   const access = isAnonymized ? { edit: false, publish: false, delete: false } : granted;
   const { status } = proposal;
   const isDraft = status === 'draft';
-  const canEdit = access.edit && !FINAL.includes(status);
+  const canEdit = access.edit && !isFinal(status);
   const [isEditing, setIsEditing] = useState(false);
   const [isAware, setIsAware] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
@@ -55,10 +54,13 @@ export function ProposalView({
   // An open editor stays for what was typed in it, whatever happened to the proposal meanwhile.
   const showsEditor = (canEdit && (isDraft || isEditing)) || isDirty;
   const wasDraft = useRef(isDraft);
+  const latestDirty = useRef(isDirty);
+  latestDirty.current = isDirty;
   useEffect(() => {
     // Sent or cancelled: back to reading. Saved: the draft has no link that could be closed.
     if (wasDraft.current !== isDraft) {
-      setIsEditing(false);
+      // With something typed in it, it is still open after a save until this page has caught up.
+      setIsEditing(!isDraft && latestDirty.current);
       setIsAware(false);
     }
     wasDraft.current = isDraft;
@@ -150,7 +152,7 @@ export function ProposalView({
           onSaved={() => setRefused(NONE)}
           onSend={setSending}
           onDirty={onDirty}
-          onStop={isDraft ? undefined : stopEditing}
+          onStop={stopEditing}
         />
       ) : (
         <ProposalContent draft={proposal.draftJson} validUntil={proposal.validUntil} leadTitle={leadTitle} />
@@ -171,6 +173,7 @@ export function ProposalView({
         open={dialog === 'cancel'}
         title="Batalkan proposal"
         submitLabel="Batalkan proposal"
+        cancelLabel="Kembali"
         isDanger
         mutation={{
           method: 'POST',

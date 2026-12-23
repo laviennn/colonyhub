@@ -40,6 +40,21 @@ async function sendNow(page: Page): Promise<{ dialog: Locator; address: string }
   return { dialog, address: await linkField(dialog).inputValue() };
 }
 
+/** Lets the pages of the app take their time, to act before they have loaded their data again. */
+const slowPages = (page: Page, delay: number) =>
+  page.route('**/proposals/*?_rsc=*', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, delay));
+    await route.continue();
+  });
+
+/** Opens a proposal that was sent, and its editor after the warning. */
+async function editSent(page: Page, id: string): Promise<void> {
+  await open(page, `/proposals/${id}`);
+  const warning = await openPanel(page, button(page, 'Ubah proposal'), 'Ubah proposal yang sudah dikirim');
+  await button(warning, 'Lanjut mengubah').click();
+  await expectPanelClosed(page);
+}
+
 /** Everything the browser keeps or shows outside the dialog, to look for a token in. */
 const traces = (page: Page) =>
   page.evaluate(() =>
@@ -104,10 +119,7 @@ test.describe('Making and sending', () => {
     await expect(page.getByText('Semua sudah lengkap.')).toBeVisible();
 
     // Saving leaves the focus where it is, and sending works before the page has loaded its data again.
-    await page.route('**/proposals/*?_rsc=*', async (route) => {
-      await new Promise((resolve) => setTimeout(resolve, 1_500));
-      await route.continue();
-    });
+    await slowPages(page, 1_500);
     await second.getByLabel('Nama').press('Enter');
     await expect(noticeOf(page)).toContainText('Draft tersimpan.');
     await expect(second.getByLabel('Nama')).toBeFocused();
@@ -116,7 +128,7 @@ test.describe('Making and sending', () => {
     await expect(linkField(sent.dialog)).toBeFocused();
     await expect(status(page)).toHaveText('Terkirim');
     const token = sent.address.split('/').at(-1)!;
-    const whatsapp = (await sent.dialog.getByRole('link', { name: /Buka WhatsApp/ }).getAttribute('href'))!;
+    const whatsapp = (await sent.dialog.getByRole('link', { name: /^Salin dan buka WhatsApp/ }).getAttribute('href'))!;
     expect(whatsapp).toMatch(/^https:\/\/wa\.me\/628\d+\?text=Halo/);
     expect(whatsapp).not.toContain(token);
     // Closing it before the link was copied asks first, because it is not shown again.
@@ -159,6 +171,118 @@ test.describe('Making and sending', () => {
     const { proposal, versions } = (await data.proposal(stored!.id))!;
     expect(proposal).toMatchObject({ status: 'terkirim', currentVersion: 2, title: `${title} revisi` });
     expect(versions).toHaveLength(2);
+  });
+
+  test('WhatsApp opens only with the link copied', async ({ page, context, data }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await context.route('https://wa.me/**', (route) => route.fulfill({ body: 'WhatsApp' }));
+    let opened = 0;
+    page.on('popup', () => (opened += 1));
+    const { id } = await data.addProposal();
+    await open(page, `/proposals/${id}`);
+    const { dialog, address } = await sendNow(page);
+    await expect(linkField(dialog)).toHaveAttribute('autocomplete', 'off');
+    const whatsapp = dialog.getByRole('link', { name: /^Salin dan buka WhatsApp/ });
+
+    await page.evaluate(() => {
+      document.execCommand = () => false;
+    });
+    await whatsapp.click();
+    await expect(dialog.getByRole('status')).toContainText('salin sendiri');
+    await expect(linkField(dialog)).toBeFocused();
+    expect(await page.evaluate(() => getSelection()!.toString())).toBe(address);
+    expect(opened).toBe(0);
+    // Copied by hand, so there is nothing left to wait for.
+    await page.keyboard.press('ControlOrMeta+c');
+    await Promise.all([page.waitForEvent('popup'), whatsapp.click()]);
+
+    await page.evaluate(() => {
+      delete (document as Partial<Document>).execCommand;
+      return navigator.clipboard.writeText('yang lain');
+    });
+    await page.bringToFront();
+    const [popup] = await Promise.all([page.waitForEvent('popup'), whatsapp.click()]);
+    expect(popup.url()).toMatch(/^https:\/\/wa\.me\//);
+    await page.bringToFront();
+    await expect(dialog.getByRole('status')).toHaveText('Tautan disalin. Tempel di pesan WhatsApp.');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
+    await button(dialog, 'Tutup').click();
+    await expectPanelClosed(page);
+  });
+
+  test('without a connection the dialog stays, and gets its link afterwards', async ({ page, context, data }) => {
+    const { id } = await data.addProposal();
+    await open(page, `/proposals/${id}`);
+    const dialog = await openPanel(page, button(page, 'Kirim…'), 'Kirim proposal');
+    await context.setOffline(true);
+    await button(dialog, 'Kirim dan buat tautan').click();
+    await expect(dialog.getByRole('alert')).toContainText('Jawaban server tidak sampai.');
+    // Long enough for a page that would load itself again.
+    await page.waitForTimeout(1_000);
+    await context.setOffline(false);
+    await button(dialog, 'Buat tautan baru').click();
+    await expect(linkField(dialog)).toHaveValue(LINK);
+    expect((await data.proposal(id))!.proposal).toMatchObject({ status: 'terkirim', currentVersion: 1 });
+  });
+
+  test('closing after a lost answer shows how things are now', async ({ page, data }) => {
+    const { id } = await data.addProposal();
+    await open(page, `/proposals/${id}`);
+    await loseNextAnswer(page, `**${PROPOSALS}/${id}/send`);
+    const dialog = await openPanel(page, button(page, 'Kirim…'), 'Kirim proposal');
+    await button(dialog, 'Kirim dan buat tautan').click();
+    await expect(dialog.getByRole('alert')).toContainText('mungkin sudah terkirim');
+    await dialog.locator('.cc-form-actions').getByRole('button', { name: 'Tutup' }).click();
+    await expectPanelClosed(page);
+    await expect(status(page)).toHaveText('Terkirim');
+  });
+
+  test('a draft that someone else changed is read again before it is sent', async ({ page, data }) => {
+    const { id } = await data.addProposal();
+    await open(page, `/proposals/${id}`);
+    const dialog = await openPanel(page, button(page, 'Kirim…'), 'Kirim proposal');
+    await data.changeProposal(id, { summary: 'Ringkasan rekan' });
+    await button(dialog, 'Kirim dan buat tautan').click();
+    await expect(dialog).toContainText('Tutup, periksa isinya, lalu kirim lagi.');
+    await expect(button(dialog, 'Kirim dan buat tautan')).toHaveCount(0);
+    await expect(dialog.locator('.cc-form-actions').getByRole('button', { name: 'Tutup' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expectPanelClosed(page);
+    await expect(page.getByLabel(/^Ringkasan untuk klien/)).toHaveValue('Ringkasan rekan');
+    await sendNow(page);
+  });
+
+  test('a slow page does not make the same proposal twice', async ({ page, data }) => {
+    const { clientId, clientName } = await data.addLead();
+    const title = uniqueName('Sekali saja');
+    await open(page, `/proposals/new?klien=${clientId}`);
+    await expect(page.getByText(clientName)).toBeVisible();
+    await slowPages(page, 2_000);
+    await page.getByLabel('Judul proposal').fill(title);
+    await button(page, 'Buat draft').click();
+    const opening = button(page, 'Membuka proposal…');
+    await expect(opening).toHaveAttribute('aria-disabled', 'true');
+    await opening.click({ force: true });
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+    expect(await data.proposalsNamed(title)).toHaveLength(1);
+  });
+
+  test('the lead it was started from goes with its client', async ({ page, data }) => {
+    const lead = await data.addLead();
+    const other = await data.addLead();
+    await open(page, `/proposals/new?klien=${lead.clientId}&prospek=${lead.id}`);
+    const choice = page.getByLabel(/^Prospek/);
+    await expect(choice.locator('option', { hasText: lead.title })).toHaveCount(1);
+    await page.getByRole('button', { name: 'Ganti' }).click();
+    await page.route(`**/api/business/clients/${other.clientId}`, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1_500));
+      await route.continue();
+    });
+    await page.getByLabel('Klien', { exact: true }).fill(other.clientName);
+    await button(page, other.clientName).click();
+    await expect(choice).toBeVisible();
+    expect(await choice.locator('option').allTextContents()).not.toContain(lead.title);
+    await expect(choice.locator('option', { hasText: other.title })).toHaveCount(1);
   });
 
   test('after a lost answer the proposal is sent once and gets a link that works', async ({ page, data }) => {
@@ -234,6 +358,153 @@ test.describe('The editor', () => {
     await expect(noticeOf(page)).toContainText('Draft tersimpan.');
     const { draftJson } = (await data.proposal(id))!.proposal;
     expect(draftJson).toMatchObject({ summary: 'Ringkasan rekan', lines: [{ description: 'Uraian saya' }] });
+  });
+
+  test('a proposal that a colleague sent meanwhile keeps its link until I agree', async ({ page, data }) => {
+    const { id } = await data.addProposal();
+    await open(page, `/proposals/${id}`);
+    await page.getByLabel(/^Ringkasan untuk klien/).fill('Ringkasan saya');
+    await data.sendProposal((await data.proposal(id))!.proposal);
+    await slowPages(page, 4_000);
+    await button(page, 'Simpan draft').click();
+    await expect(page.locator('main').getByRole('alert')).toContainText('baru saja diubah orang lain');
+    await button(page, 'Simpan draft').click();
+    const warning = page.getByRole('dialog', { name: 'Ubah proposal yang sudah dikirim' });
+    await expect(warning).toBeVisible();
+    expect((await data.proposal(id))!.links).toMatchObject([{ state: 'aktif' }]);
+    await warning.locator('.cc-form-actions').getByRole('button').first().click();
+    await expect(noticeOf(page)).toContainText('Draft tersimpan.');
+    await expect(status(page)).toHaveText('Draft');
+    await expect(page.getByLabel(/^Ringkasan untuk klien/)).toHaveValue('Ringkasan saya');
+    expect((await data.proposal(id))!.proposal.draftJson.summary).toBe('Ringkasan saya');
+  });
+
+  test('the client approves while the editor is open: nothing can be saved, the text stays', async ({ page, data }) => {
+    const proposal = await data.addProposal();
+    const { rawToken } = await data.sendProposal(proposal);
+    await editSent(page, proposal.id);
+    const summary = page.getByLabel(/^Ringkasan untuk klien/);
+    await summary.fill('Ringkasan saya');
+    await data.answer(rawToken, 'setuju');
+    await button(page, 'Simpan draft').click();
+    const main = page.locator('main');
+    await expect(main.getByRole('alert')).toHaveText(
+      'Klien sudah menyetujui proposal ini, jadi isinya tidak bisa diubah lagi. Salin isian Anda jika masih diperlukan, lalu buat proposal baru.',
+    );
+    await expect(status(page)).toHaveText('Disetujui');
+    await expect(main.getByText(/berhenti berfungsi|menjadi draft lagi|diubah orang lain/)).toHaveCount(0);
+    await expect(main.getByRole('button', { name: /^(Simpan draft|Kirim…)$/ })).toHaveCount(0);
+    await expect(summary).toHaveValue('Ringkasan saya');
+    await button(page, 'Batal').click();
+    await button(page.getByRole('dialog', { name: 'Buang perubahan' }), 'Buang perubahan').click();
+    await expectPanelClosed(page);
+    await expect(summary).toHaveCount(0);
+    const stored = (await data.proposal(proposal.id))!.proposal;
+    expect(stored.status).toBe('disetujui');
+    expect(stored.draftJson.summary).not.toBe('Ringkasan saya');
+  });
+
+  for (const [decision, told] of [
+    ['revisi', 'Klien baru saja meminta revisi dan isian Anda belum tersimpan.'],
+    ['tolak', 'Klien baru saja menolak proposal ini dan isian Anda belum tersimpan.'],
+  ] as const) {
+    test(`the client answers "${decision}" while the editor is open: saving again makes a draft`, async ({ page, data }) => {
+      const proposal = await data.addProposal();
+      const { rawToken } = await data.sendProposal(proposal);
+      await editSent(page, proposal.id);
+      const summary = page.getByLabel(/^Ringkasan untuk klien/);
+      await summary.fill('Ringkasan saya');
+      await data.answer(rawToken, decision, 'Catatan contoh');
+      await button(page, 'Simpan draft').click();
+      const notice = page.locator('main').getByRole('alert');
+      await expect(notice).toContainText(told);
+      await expect(notice).toContainText('Isian Anda tetap ada di formulir.');
+      await expect(page.locator('main')).not.toContainText('diubah orang lain');
+      await expect(page.locator('main')).toContainText('Catatan contoh');
+      await button(page, 'Simpan draft').click();
+      await expect(noticeOf(page)).toContainText('Draft tersimpan.');
+      await expect(status(page)).toHaveText('Draft');
+      await expect(summary).toHaveValue('Ringkasan saya');
+      expect((await data.proposal(proposal.id))!.proposal).toMatchObject({
+        status: 'draft',
+        draftJson: { summary: 'Ringkasan saya' },
+      });
+    });
+  }
+
+  test('a session that ended does not cost the typed text', async ({ page, context, data }) => {
+    const proposal = await data.addProposal();
+    await data.sendProposal(proposal);
+    const draft = await data.addProposal();
+    const cookies = await context.cookies();
+    const summary = page.getByLabel(/^Ringkasan untuk klien/);
+    const tryIn = async (opener: string, title: string, submit: string, close: string) => {
+      const dialog = await openPanel(page, button(page, opener), title);
+      await context.clearCookies();
+      await button(dialog, submit).click();
+      await expect(dialog.getByRole('alert')).toContainText('Masuk lagi di tab baru');
+      await page.waitForTimeout(1_000);
+      await button(dialog.locator('.cc-form-actions'), close).click();
+      await expectPanelClosed(page);
+      await expect(summary).toHaveValue('Ringkasan saya');
+      await context.addCookies(cookies);
+    };
+
+    await open(page, `/proposals/${draft.id}`);
+    await summary.fill('Ringkasan saya');
+    await tryIn('Batalkan proposal', 'Batalkan proposal', 'Batalkan proposal', 'Kembali');
+    await button(page, 'Simpan draft').click();
+    await expect(noticeOf(page)).toContainText('Draft tersimpan.');
+
+    await editSent(page, proposal.id);
+    await summary.fill('Ringkasan saya');
+    await tryIn('Buat tautan baru', 'Buat tautan baru', 'Buat tautan baru', 'Batal');
+    await button(page, 'Simpan draft').click();
+    await expect(noticeOf(page)).toContainText('Draft tersimpan.');
+  });
+
+  test('a save without a connection leads to its message, not to what is missing for sending', async ({
+    page,
+    context,
+    data,
+  }) => {
+    const { id } = await data.addProposal();
+    await open(page, `/proposals/${id}`);
+    const description = page.getByRole('group', { name: 'Harga 1', exact: true }).getByLabel('Uraian');
+    await description.fill('');
+    await button(page, 'Kirim…').click();
+    await expect(description).toHaveAttribute('aria-invalid', 'true');
+    await context.setOffline(true);
+    await button(page, 'Simpan draft').click();
+    await expect(page.locator('.cc-form-messages')).toBeFocused();
+    await expect(page.locator('.cc-form-messages').getByRole('alert')).toBeVisible();
+    await context.setOffline(false);
+    await button(page, 'Simpan draft').click();
+    await expect(noticeOf(page)).toContainText('Draft tersimpan.');
+  });
+
+  test('signing out with unsaved changes asks first', async ({ page, data }) => {
+    const { id } = await data.addProposal();
+    await open(page, `/proposals/${id}`);
+    const title = page.getByLabel('Judul proposal');
+    await title.fill('Belum disimpan');
+    // The session is shared by all tests, so it has to live on.
+    let isOut = false;
+    await page.route('**/api/auth/logout', async (route) => {
+      isOut = true;
+      await page.context().clearCookies();
+      await route.fulfill({ json: { ok: true } });
+    });
+    const dialog = page.getByRole('dialog', { name: 'Perubahan belum disimpan' });
+    await button(page, 'Sign out').click();
+    await button(dialog, 'Tetap di sini').click();
+    await expectPanelClosed(page);
+    await expect(title).toHaveValue('Belum disimpan');
+    expect(isOut).toBe(false);
+    await button(page, 'Sign out').click();
+    await button(dialog, 'Buang perubahan').click();
+    await expect(page).toHaveURL(/\/login$/);
+    expect(isOut).toBe(true);
   });
 
   test('leaving with unsaved changes asks first', async ({ page, data }) => {
@@ -403,7 +674,7 @@ test.describe('Permissions', () => {
       await open(page, `/proposals/${draft.id}`);
       await expect(button(page, 'Simpan draft')).toHaveCount(0);
       const { dialog } = await sendNow(page);
-      const whatsapp = dialog.getByRole('link', { name: /Buka WhatsApp/ });
+      const whatsapp = dialog.getByRole('link', { name: /^Salin dan buka WhatsApp/ });
       await expect(whatsapp).toHaveAttribute('href', /^https:\/\/wa\.me\/\?text=/);
       await expect(status(page)).toHaveText('Terkirim');
     });

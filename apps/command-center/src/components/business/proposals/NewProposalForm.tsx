@@ -100,10 +100,14 @@ export function NewProposalForm({
     onSaved: ({ id }) => {
       setIsSaved(true);
       router.push(`/proposals/${id}`);
+      // Busy until the other page is there: another click would store a second draft.
+      return new Promise<void>(() => {});
     },
   });
   const { values } = form;
-  const leads = details.data?.leads.map(({ id, title }) => [id, title] as const) ?? (lead ? [[lead.id, lead.title] as const] : []);
+  // Until the leads of the client are there, the one it was started from, when it is of this client.
+  const known = lead && client?.id === initialClient?.id ? [lead] : [];
+  const leads = (details.data?.leads ?? known).map(({ id, title }) => [id, title] as const);
   const clientLocale = details.data?.client.locale;
 
   return (
@@ -117,7 +121,12 @@ export function NewProposalForm({
         </div>
       </div>
       <div className="cc-card cc-page-form">
-        <RecordFormView form={form} label="Buat proposal" submitLabel="Buat draft">
+        <RecordFormView
+          form={form}
+          label="Buat proposal"
+          submitLabel="Buat draft"
+          busyLabel={isSaved ? 'Membuka proposal…' : undefined}
+        >
           <ClientPicker
             value={client}
             error={form.issues.clientId}

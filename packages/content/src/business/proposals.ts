@@ -35,9 +35,22 @@ export type ProposalDraft = {
   milestones: { id: string; title: string; dueOn: IsoDate | null }[];
   /** Billed with its milestone or on its own date; with neither, on approval. */
   installments: { id: string; label: string; amount: number; milestoneId: string | null; dueOn: IsoDate | null }[];
+  /** Without `startsOn` it starts on the day of approval, without `months` it goes on until it is stopped. */
   monthly: { startsOn: IsoDate | null; months: number | null; issueDay: number } | null;
   assumptions: string;
 };
+
+/* --------------------------------------------- what an empty term means */
+
+/** For an installment with neither a milestone nor a date, and for monthly billing without a start. */
+export const ON_APPROVAL: Record<ProposalDraft['locale'], string> = { id: 'Saat disetujui', en: 'On approval' };
+
+/** How long the monthly billing goes on, as the client and the team read it. */
+export function monthlyDuration(months: number | null, locale: ProposalDraft['locale']): string {
+  if (months === null) return locale === 'id' ? 'Berjalan sampai dihentikan' : 'Runs until stopped';
+  if (locale === 'id') return `${months} bulan`;
+  return months === 1 ? '1 month' : `${months} months`;
+}
 
 /* ---------------------------------------------------------------- saving */
 

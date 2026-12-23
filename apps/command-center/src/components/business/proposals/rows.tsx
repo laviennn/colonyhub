@@ -2,6 +2,7 @@
 
 import { type ReactNode } from 'react';
 import {
+  ON_APPROVAL,
   parseRupiah,
   randomUuid,
   UNIT_SLUGS,
@@ -405,7 +406,7 @@ export function InstallmentRows(props: RowsProps) {
   const { values, issues } = props;
   const list = useRows(props, 'installments');
   const moments: Options = [
-    ['', 'Saat disetujui'],
+    ['', ON_APPROVAL.id],
     ...rowsOf('milestones', values.milestones).map(({ id, title }, index) => [id, title || `Milestone ${index + 1}`] as const),
     [ON_DATE, 'Tanggal tertentu'],
   ];

@@ -1,11 +1,11 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { ClientLocale } from '@colonyhub/content/business';
 import {
   isUnsettled,
   RefusalAlert,
+  refreshAfter,
   SidePanel,
   useMutation,
   usePanel,
@@ -80,7 +80,6 @@ function LinkSteps({
   onDone,
   onRefused,
 }: Omit<Parameters<typeof ReviewLinkDialog>[0], 'target' | 'title'> & { target: LinkTarget }) {
-  const router = useRouter();
   const panel = usePanel();
   const { send } = useMutation();
   const [make] = useState(() => createLinkMaker(send, target));
@@ -89,6 +88,12 @@ function LinkSteps({
   const [isLost, setIsLost] = useState(false);
   const [link, setLink] = useState<NewLink | null>(null);
   const isSending = 'proposalId' in target;
+  // This dialog is about something that changed since, so asking again would bring the same answer.
+  const isOver = refusal !== null && !isUnsettled(refusal) && refreshAfter(refusal) === 'now';
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (isOver) closeButton.current?.focus();
+  }, [isOver]);
 
   const submit = async () => {
     if (isBusy) return;
@@ -104,8 +109,6 @@ function LinkSteps({
     if (onRefused?.(answer)) return;
     setRefusal(answer);
     if (isUnsettled(answer)) setIsLost(true);
-    // The page behind may be out of date: something was stored after all, or changed by someone else.
-    router.refresh();
   };
 
   if (link) {
@@ -120,7 +123,9 @@ function LinkSteps({
             {isSending
               ? 'Proposal ini mungkin sudah terkirim, tetapi tautannya belum sempat ditampilkan.'
               : 'Tautan baru mungkin sudah dibuat, dan tautan lama mungkin sudah tidak berlaku.'}{' '}
-            Pilih Buat tautan baru untuk mendapatkannya.{isSending ? ' Proposal tidak akan terkirim dua kali.' : ''}
+            {isOver
+              ? null
+              : `Pilih Buat tautan baru untuk mendapatkannya.${isSending ? ' Proposal tidak akan terkirim dua kali.' : ''}`}
           </p>
           {isUnsettled(refusal) ? null : <p>{refusal.message}</p>}
         </div>
@@ -129,17 +134,21 @@ function LinkSteps({
       ) : (
         children
       )}
+      {isOver ? <p>{isSending ? 'Tutup, periksa isinya, lalu kirim lagi.' : 'Tutup, lalu periksa tautannya.'}</p> : null}
       <div className="cc-actions cc-form-actions">
-        <button type="button" className="cc-btn cc-btn--navy" aria-disabled={isBusy} onClick={submit}>
-          {isBusy ? 'Sebentar…' : isLost ? 'Buat tautan baru' : submitLabel}
-        </button>
+        {isOver ? null : (
+          <button type="button" className="cc-btn cc-btn--navy" aria-disabled={isBusy} onClick={submit}>
+            {isBusy ? 'Sebentar…' : isLost ? 'Buat tautan baru' : submitLabel}
+          </button>
+        )}
         <button
+          ref={closeButton}
           type="button"
           className="cc-btn cc-btn--ghost"
           aria-disabled={isBusy}
           onClick={() => (isBusy ? undefined : onClose())}
         >
-          {isLost ? 'Tutup' : 'Batal'}
+          {isLost || isOver ? 'Tutup' : 'Batal'}
         </button>
       </div>
     </div>
@@ -150,22 +159,46 @@ function LinkShown({ url, text, digits }: { url: string; text: string; digits: s
   const id = useId();
   const panel = usePanel();
   const input = useRef<HTMLInputElement>(null);
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState<{ isOk: boolean; text: string } | null>(null);
+  const hasCopied = useRef(false);
 
   // The button that was used is gone.
   useEffect(() => {
     input.current?.focus();
   }, []);
 
+  const onCopied = () => {
+    hasCopied.current = true;
+    panel?.clean();
+  };
+  const select = () => {
+    input.current?.focus();
+    input.current?.select();
+  };
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(url);
-      panel?.clean();
-      setStatus('Tautan disalin.');
+      onCopied();
+      setStatus({ isOk: true, text: 'Tautan disalin.' });
     } catch {
-      input.current?.focus();
-      input.current?.select();
-      setStatus('Browser tidak mengizinkan penyalinan. Tautannya sudah dipilih, salin sendiri.');
+      select();
+      setStatus({ isOk: false, text: 'Browser tidak mengizinkan penyalinan. Tautannya sudah dipilih, salin sendiri.' });
+    }
+  };
+  /** The old way to copy, because it answers at once: a new tab that has to wait is blocked by some browsers. */
+  const copyAndOpen = (event: MouseEvent<HTMLAnchorElement>) => {
+    const link = event.currentTarget;
+    select();
+    if (document.execCommand('copy')) {
+      onCopied();
+      link.focus();
+      setStatus({ isOk: true, text: 'Tautan disalin. Tempel di pesan WhatsApp.' });
+    } else if (!hasCopied.current) {
+      event.preventDefault();
+      setStatus({
+        isOk: false,
+        text: 'Browser tidak mengizinkan penyalinan. Tautannya sudah dipilih: salin sendiri, lalu buka WhatsApp lagi dari sini.',
+      });
     }
   };
 
@@ -178,10 +211,11 @@ function LinkShown({ url, text, digits }: { url: string; text: string; digits: s
           id={id}
           className="cc-input"
           readOnly
+          autoComplete="off"
           value={url}
           aria-describedby={`${id}-hint`}
           onFocus={(event) => event.target.select()}
-          onCopy={() => panel?.clean()}
+          onCopy={onCopied}
         />
         <p id={`${id}-hint`} className="cc-ss-muted">
           Tautan hanya ditampilkan sekarang. Jika hilang, buat tautan baru; tautan lama akan berhenti berlaku.
@@ -191,16 +225,22 @@ function LinkShown({ url, text, digits }: { url: string; text: string; digits: s
         <button type="button" className="cc-btn cc-btn--navy" onClick={copy}>
           Salin tautan
         </button>
-        <a className="cc-btn cc-btn--ghost" href={whatsappTextHref(digits, text)} target="_blank" rel="noreferrer">
-          Buka WhatsApp<span className="cc-sr"> (tab baru)</span>
+        <a
+          className="cc-btn cc-btn--ghost"
+          href={whatsappTextHref(digits, text)}
+          target="_blank"
+          rel="noreferrer"
+          onClick={copyAndOpen}
+        >
+          Salin dan buka WhatsApp<span className="cc-sr"> (tab baru)</span>
         </a>
       </div>
-      <p role="status" className={status ? 'cc-alert cc-alert--ok' : 'cc-sr'}>
-        {status}
+      <p role="status" className={status ? `cc-alert ${status.isOk ? 'cc-alert--ok' : 'cc-alert--error'}` : 'cc-sr'}>
+        {status?.text}
       </p>
       <p className="cc-ss-muted">
-        Salin dulu, lalu tempel tautannya di WhatsApp.{digits ? '' : ' Pilih penerimanya di sana.'} colonyhub tidak
-        mengirim apa pun sendiri.
+        Tautannya tidak ikut di pesan WhatsApp, jadi tempel sendiri.{digits ? '' : ' Pilih penerimanya di sana.'}{' '}
+        colonyhub tidak mengirim apa pun sendiri.
       </p>
     </div>
   );
