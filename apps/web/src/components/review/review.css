@@ -178,6 +178,26 @@
 .rv-quote blockquote { margin: 0; white-space: pre-line; }
 .rv-link { font-weight: 500; text-underline-offset: 4px; }
 
+/* Planned content: one item after the other, each with its answer */
+.rv-main--single .rv-body { gap: 24px; }
+.rv-intro { margin-top: 20px; max-width: 68ch; }
+.rv-notices { display: grid; gap: 10px; }
+.rv-notices:focus { outline: none; }
+.rv-notices:empty { display: none; }
+.rv-progress { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; font-weight: 500; }
+.rv-item { display: grid; gap: 20px; padding: clamp(16px, 3vw, 24px); border: var(--rv-line); border-radius: 20px; }
+.rv-item-text { display: grid; gap: 8px; align-content: start; justify-items: start; min-width: 0; }
+.rv-item-text h2 { font-size: 1.25rem; line-height: 1.25; }
+.rv-item-text .rv-quote { margin: 4px 0; }
+.rv-item-answer { display: grid; gap: 10px; align-content: start; min-width: 0; margin: 0; padding: 0; border: 0; }
+.rv-item-answer legend { margin-bottom: 8px; padding: 0; font-weight: 600; }
+.rv-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; }
+.rv-choices .rv-choice { align-items: center; min-height: 48px; padding: 10px 14px; }
+.rv-choices .rv-choice input { margin: 0; }
+.rv-send { display: grid; gap: 20px; }
+.rv-send h2 { margin-bottom: 0; }
+.rv-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
 /* When there is nothing to show */
 .rv-notice { align-content: center; display: grid; gap: 28px; padding-block: 56px; }
 .rv-notice h1, .rv-notice h2 { font-size: clamp(1.375rem, 3vw, 1.75rem); line-height: 1.2; margin-bottom: 8px; }
@@ -196,6 +216,9 @@
   .rv-head { grid-column: 1 / -1; }
   .rv-side { grid-column: 2; position: sticky; top: 24px; }
   .rv-body { grid-column: 1; grid-row: 2; }
+  .rv-main--single { grid-template-columns: minmax(0, 1fr); }
+  .rv-main--single .rv-body { grid-row: auto; }
+  .rv-item { grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 24px 40px; }
   .rv-confirm dl > div { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 16px; }
 }
 

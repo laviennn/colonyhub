@@ -32,10 +32,14 @@ const MESSAGES: Record<Subject, Record<ClientLocale, string>> = {
     id: 'Halo, ada hasil kerja dari colonyhub untuk Anda tinjau. Silakan dibuka lewat tautan berikut:\n',
     en: 'Hello, colonyhub has a result for you to review. You can open it with this link:\n',
   },
+  content: {
+    id: 'Halo, ada rencana konten dari colonyhub untuk Anda setujui. Silakan dibuka lewat tautan berikut:\n',
+    en: 'Hello, colonyhub has planned content for you to approve. You can open it with this link:\n',
+  },
 };
 
-type Subject = 'proposal' | 'deliverable';
-const SUBJECTS: Record<Subject, string> = { proposal: 'Proposal', deliverable: 'Hasil' };
+type Subject = 'proposal' | 'deliverable' | 'content';
+const SUBJECTS: Record<Subject, string> = { proposal: 'Proposal', deliverable: 'Hasil', content: 'Konten' };
 
 /**
  * Makes a link for the client and shows it, once. The link is only in the state of this dialog: not in
@@ -56,6 +60,8 @@ export function ReviewLinkDialog({
   subject?: Subject;
   title: string;
   submitLabel: string;
+  /** False while there is nothing to send yet; `children` say why. */
+  canSubmit?: boolean;
   /** What will happen, before it does. */
   children: ReactNode;
   webUrl: string;
@@ -82,6 +88,7 @@ function LinkSteps({
   target,
   subject = 'proposal',
   submitLabel,
+  canSubmit = true,
   children,
   webUrl,
   locale,
@@ -107,7 +114,7 @@ function LinkSteps({
   }, [isOver]);
 
   const submit = async () => {
-    if (isBusy) return;
+    if (isBusy || !canSubmit) return;
     setIsBusy(true);
     const answer = await make();
     setIsBusy(false);
@@ -148,7 +155,7 @@ function LinkSteps({
       {isOver ? <p>{isSending ? 'Tutup, periksa isinya, lalu kirim lagi.' : 'Tutup, lalu periksa tautannya.'}</p> : null}
       <div className="cc-actions cc-form-actions">
         {isOver ? null : (
-          <button type="button" className="cc-btn cc-btn--navy" aria-disabled={isBusy} onClick={submit}>
+          <button type="button" className="cc-btn cc-btn--navy" aria-disabled={isBusy || !canSubmit} onClick={submit}>
             {isBusy ? 'Sebentar…' : isLost ? 'Buat tautan baru' : submitLabel}
           </button>
         )}

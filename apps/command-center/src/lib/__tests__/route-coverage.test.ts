@@ -14,7 +14,7 @@ const CORE_API = ['account', 'articles', 'auth', 'cron', 'roles', 'settings', 's
 /** Reads whose permission depends on the record, so they may use `allow` instead of a menu and action. */
 const RECORD_ROUTES = ['api/business/files/[id]/route.ts'];
 /** Lookups by POST that may skip the limit on changes, because their question holds personal data. */
-const READ_ONLY_ROUTES = ['api/business/clients/duplicates/route.ts'];
+const READ_ONLY_ROUTES = ['api/business/clients/duplicates/route.ts', 'api/business/kols/duplicates/route.ts'];
 /** Routes whose amounts are for everyone who may use them: whoever writes a proposal needs its prices. */
 const OPEN_AMOUNT_ROUTES = [
   'api/business/proposals/[id]/cancel/route.ts',

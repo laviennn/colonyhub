@@ -439,7 +439,9 @@ html[data-theme='dark'] .cc-panel :focus-visible {
 }
 
 .cc-choice-list .cc-choice {
+  padding-block: 8px;
   border-radius: var(--cc-r-sm);
+  line-height: 1.4;
 }
 
 .cc-choice:hover {
@@ -1206,6 +1208,209 @@ html:has(.cc-biz .cc-form-actions) {
   font-size: 1.5rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Content calendar ---------- */
+.cc-month-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cc-month-nav h2 {
+  min-width: 10.5ch;
+  font-size: 1.0625rem;
+  text-align: center;
+}
+
+/* Relative, or the texts for screen readers inside would widen the page instead of this. */
+.cc-month-scroll {
+  position: relative;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--cc-border);
+  border-radius: var(--cc-r-md);
+  background: var(--cc-surface);
+}
+
+.cc-month {
+  width: 100%;
+  min-width: 840px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.cc-month th {
+  padding: 10px 8px;
+  color: var(--cc-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-align: left;
+}
+
+.cc-month td {
+  height: 108px;
+  padding: 6px;
+  border-top: 1px solid var(--cc-border);
+  vertical-align: top;
+}
+
+.cc-month td + td {
+  border-left: 1px solid var(--cc-border);
+}
+
+.cc-month td.is-outside {
+  background: var(--cc-surface-subtle);
+  color: var(--cc-text-muted);
+}
+
+.cc-month ul {
+  display: grid;
+  gap: 6px;
+}
+
+.cc-month-day {
+  padding: 2px 4px 6px;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-month-day.is-today {
+  color: var(--cc-accent-link);
+  font-weight: 600;
+}
+
+.cc-month-item {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid var(--cc-border);
+  border-radius: 10px;
+  background: var(--cc-surface);
+  color: var(--cc-text);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.cc-month-item:hover {
+  border-color: var(--cc-accent-link);
+}
+
+.cc-month-item strong {
+  font-weight: 600;
+}
+
+.cc-month-item span {
+  color: var(--cc-text-muted);
+  font-size: 0.75rem;
+}
+
+.cc-month-item .cc-month-status {
+  color: var(--cc-text);
+}
+
+.cc-month-item .cc-month-resend {
+  color: var(--cc-danger-text);
+  font-weight: 600;
+}
+
+.cc-month-resend::before {
+  content: '! ' / '';
+}
+
+.cc-month-status--menunggu_klien::before {
+  content: '… ' / '';
+}
+
+.cc-month-status:is(.cc-month-status--disetujui, .cc-month-status--dijadwalkan, .cc-month-status--tayang)::before {
+  content: '✓ ' / '';
+}
+
+.cc-month-more {
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--cc-accent-link);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.cc-row-button {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.cc-only-narrow {
+  display: none;
+}
+
+.cc-stack:has(.cc-month-scroll) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (max-width: 768px) {
+  .cc-only-wide {
+    display: none;
+  }
+
+  .cc-only-narrow {
+    display: block;
+  }
+
+  .cc-month-nav,
+  .cc-views {
+    flex: 1 1 100%;
+  }
+
+  .cc-month-nav {
+    justify-content: space-between;
+  }
+}
+
+/* ---------- Creators ---------- */
+.cc-capital {
+  display: inline-block;
+}
+
+.cc-capital::first-letter {
+  text-transform: uppercase;
+}
+
+.cc-facts dd li + li {
+  margin-top: 8px;
+}
+
+.cc-facts.cc-money-facts {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+}
+
+.cc-money-facts dd {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-results {
+  display: grid;
+  gap: 6px;
+  padding-left: 12px;
+  border-left: 1.5px solid var(--periwinkle);
+  font-size: 0.875rem;
+}
+
+.cc-results li {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+
+.cc-results span {
+  color: var(--cc-text-muted);
 }
 
 /* ---------- Phones ---------- */

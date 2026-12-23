@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { BothLanguages } from '@/components/review/BothLanguages';
 import { CLOSED_COPY } from '@/components/review/copy';
+import { ContentReview } from '@/components/review/ContentReview';
 import { DeliverableReview } from '@/components/review/DeliverableReview';
 import { ProposalReview } from '@/components/review/ProposalReview';
 import { readReview } from '@/lib/review';
@@ -17,9 +18,9 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
   }
   const { document, locale, answers, isFirstVisit } = review;
   const shared = { locale, answers, isFirstVisit };
-  return document.kind === 'proposal' ? (
-    <ProposalReview snapshot={document.snapshot} {...shared} />
-  ) : (
-    <DeliverableReview snapshot={document.snapshot} until={document.until} {...shared} />
-  );
+  if (document.kind === 'proposal') return <ProposalReview snapshot={document.snapshot} {...shared} />;
+  if (document.kind === 'deliverable') {
+    return <DeliverableReview snapshot={document.snapshot} until={document.until} {...shared} />;
+  }
+  return <ContentReview snapshot={document.snapshot} until={document.until} openRefs={document.openRefs} {...shared} />;
 }

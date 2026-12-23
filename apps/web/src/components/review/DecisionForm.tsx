@@ -5,12 +5,9 @@ import { flushSync } from 'react-dom';
 import { fill, type ReviewDecision } from '@colonyhub/content/business';
 import type { RecordedAnswer } from '@/lib/review';
 import type { FormCopy } from './copy';
-import { reviewEndpoint } from './OpenedMark';
+import { deliverAnswers, MAX_NAME, MAX_NOTE, type Delivery } from './deliver-answers';
 
 const DECISIONS: ReviewDecision[] = ['setuju', 'revisi', 'tolak'];
-const MAX_NAME = 120;
-const MAX_NOTE = 2000;
-const ANSWER_LIMIT_MS = 20_000;
 
 type Notice = 'sent' | 'repeated' | 'other';
 type Recorded = { answer: RecordedAnswer; notice?: Notice; unsent?: string | null };
@@ -364,7 +361,7 @@ export function DecisionForm({
   );
 }
 
-function Quote({ title, children }: { title: string; children: string }) {
+export function Quote({ title, children }: { title: string; children: string }) {
   return (
     <figure className="rv-quote">
       <figcaption>{title}</figcaption>
@@ -385,39 +382,13 @@ function read(form: HTMLFormElement) {
 
 const grouped = (value: number) => value.toLocaleString(document.documentElement.lang);
 
-type Outcome =
-  | { kind: 'recorded'; answer: RecordedAnswer; notice: Notice }
-  | { kind: 'invalid'; fields: string[] }
-  | { kind: 'limited'; seconds: number }
-  | { kind: 'closed' | 'refused' | 'unknown' };
+type Outcome = { kind: 'recorded'; answer: RecordedAnswer; notice: Notice } | Exclude<Delivery, { kind: 'recorded' }>;
 
-/** `unknown` is every case in which the answer may have been stored. Sending the same again is safe. */
 async function submit(itemRef: string, { decision, name, note }: Draft): Promise<Outcome> {
-  // By hand, because AbortSignal.timeout is missing on phones that are a few years old.
-  const waiting = new AbortController();
-  const timer = setTimeout(() => waiting.abort(), ANSWER_LIMIT_MS);
-  try {
-    const response = await fetch(reviewEndpoint(), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, decisions: [{ itemRef, decision, note: note || null }] }),
-      signal: waiting.signal,
-    });
-    if (response.status >= 500) return { kind: 'unknown' };
-    const body = await response.json();
-    if (response.ok) {
-      const answer = (body.recorded as RecordedAnswer[]).find((item) => item.itemRef === itemRef);
-      const status = (body.results as { itemRef: string; status: string }[]).find((item) => item.itemRef === itemRef)?.status;
-      if (!answer) return { kind: 'unknown' };
-      return { kind: 'recorded', answer, notice: status === 'tersimpan' ? 'sent' : status === 'diulang' ? 'repeated' : 'other' };
-    }
-    if (response.status === 404) return { kind: 'closed' };
-    if (response.status === 429) return { kind: 'limited', seconds: Number(body.retryAfterSeconds) || 60 };
-    if (response.status === 400) return { kind: 'invalid', fields: body.fields ?? [] };
-    return { kind: 'refused' };
-  } catch {
-    return { kind: 'unknown' };
-  } finally {
-    clearTimeout(timer);
-  }
+  const delivery = await deliverAnswers(name, [{ itemRef, decision, note: note || null }]);
+  if (delivery.kind !== 'recorded') return delivery;
+  const answer = delivery.recorded.find((item) => item.itemRef === itemRef);
+  const status = delivery.results.find((item) => item.itemRef === itemRef)?.status;
+  if (!answer) return { kind: 'unknown' };
+  return { kind: 'recorded', answer, notice: status === 'tersimpan' ? 'sent' : status === 'diulang' ? 'repeated' : 'other' };
 }

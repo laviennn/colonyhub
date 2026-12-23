@@ -110,14 +110,14 @@ const MAX_NAMES = 20;
  * For choosing a client in another module, by people who may not open the clients themselves. So it
  * searches in the names only, and gives nothing else. Without anonymized clients.
  */
-export async function listClientNames({ q }: { q?: string } = {}): Promise<LimitedList<ClientName>> {
+export async function listClientNames({ q, limit = MAX_NAMES }: { q?: string; limit?: number } = {}): Promise<LimitedList<ClientName>> {
   const rows = await getBusinessDb()
     .select({ id: clients.id, name: clients.name })
     .from(clients)
     .where(and(isNull(clients.anonymizedAt), matchesText(q, clients.name)))
     .orderBy(sql`lower(${clients.name})`, asc(clients.id))
-    .limit(MAX_NAMES + 1);
-  return { items: rows.slice(0, MAX_NAMES), limitReached: rows.length > MAX_NAMES };
+    .limit(limit + 1);
+  return { items: rows.slice(0, limit), limitReached: rows.length > limit };
 }
 
 /** Null for an anonymized client too, because nothing new can be made for it. */

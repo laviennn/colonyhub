@@ -9,10 +9,15 @@ export const reviewUrl = (webUrl: string, rawToken: string) => `${webUrl}/review
 export type LinkTarget =
   | { proposalId: string; revision: number }
   | { deliverableId: string; revision: number; reviewPointId: string | null }
+  /** Content is chosen in the dialog itself, so it is asked for at the moment of sending. */
+  | { chosenContent: () => { clientId: string; itemIds: string[] } }
   | { linkId: string };
 
-const requestFor = (target: Exclude<LinkTarget, { linkId: string }>): Mutation =>
-  'proposalId' in target
+function requestFor(target: Exclude<LinkTarget, { linkId: string }>): Mutation {
+  if ('chosenContent' in target) {
+    return { method: 'POST', url: '/api/business/content-items/request-review', body: { input: target.chosenContent() } };
+  }
+  return 'proposalId' in target
     ? {
         method: 'POST',
         url: `/api/business/proposals/${target.proposalId}/send`,
@@ -23,9 +28,10 @@ const requestFor = (target: Exclude<LinkTarget, { linkId: string }>): Mutation =
         url: `/api/business/deliverables/${target.deliverableId}/request-review`,
         body: { expectedRevision: target.revision, reviewPointId: target.reviewPointId },
       };
+}
 
 /**
- * Sends a proposal or a deliverable, or replaces the link of one that was sent, until there is a link to
+ * Sends a proposal, a deliverable or content, or replaces the link of one that was sent, until there is a link to
  * show. Call what it returns again after a refusal.
  *
  * The server gives a token once. When that answer gets lost, asking again only brings the id of the
