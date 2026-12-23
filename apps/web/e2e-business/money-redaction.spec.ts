@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { todayJakarta } from '@colonyhub/content/business';
 import { accountOf } from './roles';
 import { SESSION_COOKIE } from './api';
 import { expect, expectPanelClosed, open, openPanel, test } from './fixtures';
@@ -33,10 +34,12 @@ function recordAnswers(page: Page): Promise<string>[] {
 test('no page or answer holds an amount, and saving without seeing it keeps it', async ({ page, api, data }) => {
   const member = await data.addMember({ defaultRate: SECRET, rateUnit: 'proyek' });
   const project = await data.addProject({ leadMemberId: member.id });
-  await data.addDeliverable(project.id, { assigneeId: member.id, status: 'dikerjakan' });
+  const work = { assigneeId: member.id, status: 'dikerjakan' as const, dueOn: todayJakarta() };
+  const deliverable = await data.addDeliverable(project.id, work);
   const milestone = await data.addMilestone(project.id, { amount: SECRET });
 
   for (const [path, shown] of [
+    ['/', deliverable.title],
     ['/projects', project.name],
     [`/projects/${project.id}`, milestone.title],
     ['/team', member.name],

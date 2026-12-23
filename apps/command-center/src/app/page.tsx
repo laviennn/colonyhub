@@ -1,16 +1,21 @@
 import Link from 'next/link';
 import {
   getTrackingSettings,
+  hasDatabaseUrl,
   hasMenuPermission,
+  isBusinessSuiteEnabled,
   listAllCmsArticles,
 } from '@colonyhub/db';
 import { AppShell } from '@/components/AppShell';
+import { TodayPage } from '@/components/business/overview/TodayPage';
 import { requireUser } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
 
 export default async function OverviewPage() {
   const user = await requireUser();
+  // The business records only live in Postgres.
+  if (isBusinessSuiteEnabled() && hasDatabaseUrl()) return <TodayPage user={user} />;
   const canViewInsights = hasMenuPermission(user, 'insights', 'view');
   const canCreateInsights = hasMenuPermission(user, 'insights', 'create');
   const canViewTracking = hasMenuPermission(user, 'tracking', 'view');

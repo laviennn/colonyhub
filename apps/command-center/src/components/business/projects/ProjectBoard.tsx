@@ -131,7 +131,7 @@ export function ProjectBoard({
           value={filters.q}
           onChange={(value) => setFilter('q', value)}
         />
-        <div className="cc-toolbar-filters">
+        <div className="cc-toolbar-filters cc-toolbar-filters--long">
           <FilterSelect
             label="Unit"
             all="Semua unit"

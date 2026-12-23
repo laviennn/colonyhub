@@ -1099,6 +1099,10 @@ html:has(.cc-biz .cc-form-actions) {
 }
 
 @media (max-width: 1100px) {
+  .cc-biz .cc-today--pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .cc-proposal {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1163,6 +1167,70 @@ html:has(.cc-biz .cc-form-actions) {
   }
 }
 
+/* ---------- Overview: what needs someone today ---------- */
+.cc-today {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.cc-today--pair {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+
+.cc-today-client {
+  color: var(--cc-text-muted);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.cc-today-row .cc-due {
+  flex: none;
+  font-size: 0.875rem;
+}
+
+.cc-today-stages {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cc-today-stages dt {
+  color: var(--cc-text-muted);
+  font-size: 0.8125rem;
+}
+
+.cc-today-stages dd {
+  font-family: var(--f-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cc-today-figure {
+  position: relative;
+  align-content: start;
+  color: var(--cc-text-muted);
+  font-size: 0.8125rem;
+}
+
+.cc-today-figure .cc-kpi-value {
+  font-size: clamp(1.05rem, 1.7vw, 1.6rem);
+  overflow-wrap: anywhere;
+}
+
+.cc-today-figure--main {
+  border: 2px solid var(--cc-accent-link);
+}
+
+/* The whole card opens Finance. */
+.cc-today-figure a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
 /* ---------- Phones ---------- */
 @media (max-width: 768px) {
   .cc-notice {
@@ -1200,6 +1268,11 @@ html:has(.cc-biz .cc-form-actions) {
   .cc-toolbar-select {
     flex: 1 1 0;
     min-width: 0;
+  }
+
+  /* These choices are too long to stand next to each other. */
+  .cc-toolbar-filters--long .cc-toolbar-select {
+    flex-basis: 100%;
   }
 
   .cc-panel--panel .cc-panel-box {

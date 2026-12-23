@@ -22,6 +22,8 @@ export const ROLES = {
     projects: { view: true, create: true, edit: true, publish: true, delete: true },
     team: { view: true, create: true, edit: true, delete: true },
   },
+  /** Writes articles and has no business menu. */
+  insightsEditor: { insights: { view: true, create: true, edit: true } },
   /** Everything in Settings that a custom role can get. */
   settingsAll: { settings: { view: true, create: true, edit: true, delete: true } },
 } as const satisfies Record<string, Grants | 'superadmin'>;
