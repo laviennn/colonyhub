@@ -36,13 +36,21 @@ function phoneDigits(q: string): string | null {
   return digits.length >= 4 ? digits : null;
 }
 
+/** What someone typed to search. Postgres refuses the character 0 in any text. */
+const searchText = (q: string | undefined) => q?.replaceAll('\0', '').trim() || undefined;
+
+/** Finds the text in these columns only. Pass none that the readers of the list may not see. */
+export function matchesText(q: string | undefined, ...columns: PgColumn[]): SQL | undefined {
+  const text = searchText(q);
+  return text === undefined ? undefined : or(...columns.map((column) => ilike(column, containing(text))));
+}
+
 /**
  * Finds the text in the name of the client, in the name or email of one of its contacts, or in the
- * `also` columns. A number is looked up in WhatsApp too.
+ * `also` columns. A number is looked up in WhatsApp too. Only for lists that need `clients:view`.
  */
 export function matchesClient(q: string | undefined, ...also: PgColumn[]): SQL | undefined {
-  // Postgres refuses the character 0 in any text.
-  const text = q?.replaceAll('\0', '').trim();
+  const text = searchText(q);
   if (!text) return undefined;
   const digits = phoneDigits(text);
   const contact = getBusinessDb()
@@ -58,5 +66,5 @@ export function matchesClient(q: string | undefined, ...also: PgColumn[]): SQL |
         ),
       ),
     );
-  return or(...[clients.name, ...also].map((column) => ilike(column, containing(text))), exists(contact));
+  return or(matchesText(text, clients.name, ...also), exists(contact));
 }

@@ -37,7 +37,7 @@ const year = today.slice(0, 4);
 const until = shiftDate(today, { days: 30 });
 
 describe.skipIf(!databaseUrl)('proposals', () => {
-  const { state, addClient, addLead, addDraft, addSent, addReportLink, edit, proposalNow, overlap } = useProposalDatabase();
+  const { state, addClient, addContact, addLead, addDraft, addSent, addReportLink, edit, proposalNow, overlap } = useProposalDatabase();
   const db = () => getPostgresDb();
   const input = (clientId: string, overrides: Record<string, unknown> = {}) => ({
     clientId,
@@ -135,7 +135,7 @@ describe.skipIf(!databaseUrl)('proposals', () => {
 
     it('closes for good a link that was revoked by hand, so an old version never opens again', async () => {
       const { proposal, linkId } = await addSent();
-      expect(await revokeReviewLink(linkId, 'manual', state.actor)).toBe(true);
+      await revokeReviewLink(linkId, 'manual', state.actor);
       const draft = await done(edit(proposal));
       const again = await done(send(draft.id, draft.revision));
       expect(await reissueReviewLink(linkId, state.actor, op())).toEqual(refused('link_replaced'));
@@ -292,6 +292,19 @@ describe.skipIf(!databaseUrl)('proposals', () => {
       for (const table of [proposalVersions, reviewLinks, documentCounters]) expect(await db().$count(table)).toBe(0);
     });
 
+    it('names what is wrong with a stored draft that the rules of today refuse', async () => {
+      const { proposal } = await addDraft();
+      const old = { ...proposal.draftJson, title: '', discount: 5, monthly: { startsOn: null, months: 0, issueDay: 1 } };
+      await db().update(proposals).set({ draftJson: old }).where(eq(proposals.id, proposal.id));
+      const result = await send(proposal.id, 1);
+      expect(result).toEqual(refused('proposal_incomplete'));
+      const { issues } = result as { issues: Record<string, string> };
+      expect(Object.keys(issues).sort()).toEqual(['discount', 'monthly.months', 'title']);
+      for (const message of Object.values(issues)) expect(message.length).toBeGreaterThan(10);
+      expect((await proposalNow(proposal.id)).status).toBe('draft');
+      expect(await db().$count(proposalVersions)).toBe(0);
+    });
+
     it('can be sent on the last day it is valid, in Jakarta', async () => {
       vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-31T16:59:59.999Z') });
       const { proposal } = await addDraft({ validUntil: '2027-01-31' });
@@ -411,6 +424,27 @@ describe.skipIf(!databaseUrl)('proposals', () => {
       expect((await proposalNow(fine.proposal.id)).status).toBe('kedaluwarsa');
     });
 
+    it('skips a client that someone else holds, with all its proposals, and takes the others', async () => {
+      const held = await addSent({ validUntil: today });
+      const alsoHeld = await addSent({ lead: held.lead, validUntil: today });
+      const free = await addSent({ validUntil: today });
+      const tomorrow = shiftDate(today, { days: 1 });
+      const holder = await state.sql.reserve();
+      try {
+        await holder`BEGIN`;
+        await holder`SELECT 1 FROM clients WHERE id = ${held.lead.clientId} FOR UPDATE`;
+        const startedAt = Date.now();
+        expect(await expireProposals(tomorrow)).toBe(1);
+        expect(Date.now() - startedAt).toBeLessThan(2_000);
+      } finally {
+        await holder`ROLLBACK`;
+        holder.release();
+      }
+      expect((await proposalNow(free.proposal.id)).status).toBe('kedaluwarsa');
+      for (const { proposal } of [held, alsoHeld]) expect((await proposalNow(proposal.id)).status).toBe('terkirim');
+      expect(await expireProposals(tomorrow)).toBe(2);
+    });
+
     it('loses cleanly against an edit and an approval at the same moment', async () => {
       const tomorrow = shiftDate(today, { days: 1 });
       const one = await addSent({ validUntil: today });
@@ -468,6 +502,17 @@ describe.skipIf(!databaseUrl)('proposals', () => {
       expect(await ids({ q: 'kampanye' })).toEqual([other.proposal.id]);
       expect(await ids({ q: proposal.number!.toLowerCase() })).toEqual([proposal.id]);
       expect(await ids({ clientId: 'x' })).toEqual([]);
+    });
+
+    it('never tells through the search what the contact of a client is', async () => {
+      const { proposal, lead } = await addSent();
+      await addContact(lead.clientId, { name: 'Sari Rahasia', email: 'sari@rahasia.test', whatsappDigits: '6281398765432' });
+      for (const q of ['Sari', 'sari@rahasia.test', 'rahasia', '6281398765432', '0813', '62812', '3456']) {
+        expect((await listProposals({ q })).items, q).toEqual([]);
+        // Where contacts are shown, they are still found.
+        if (!['3456'].includes(q)) expect((await listClients({ q })).items, q).toHaveLength(1);
+      }
+      for (const q of ['contoh satu', 'website', proposal.number!]) expect((await listProposals({ q })).items, q).toHaveLength(1);
     });
 
     it('gives versions and links with their answers, and never a hash of a token', async () => {
@@ -543,6 +588,10 @@ describe.skipIf(!databaseUrl)('proposals', () => {
         expect(await getReviewByToken(token)).toMatchObject({ state: 'dicabut', link: { snapshot: null }, decisions: [] });
       }
       expect(await decide(rawToken, 'setuju')).toEqual(CLOSED);
+      // Not even when only the link is opened again.
+      await db().update(reviewLinks).set({ revokedAt: null, revokeReason: null }).where(eq(reviewLinks.id, linkId));
+      expect(await decide(rawToken, 'setuju')).toEqual(CLOSED);
+      await db().update(reviewLinks).set({ revokedAt: new Date(), revokeReason: 'manual' }).where(eq(reviewLinks.id, linkId));
       expect((await linksOf(proposal.id))[0]).toMatchObject({
         snapshotJson: snapshot!.snapshotJson,
         snapshotHash: snapshot!.snapshotHash,

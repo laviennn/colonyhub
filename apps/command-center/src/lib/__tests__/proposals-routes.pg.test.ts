@@ -11,6 +11,8 @@ import {
   createReviewLink,
   getPostgresDb,
   getReviewByToken,
+  saveClient,
+  saveContact,
   submitReviewDecisions,
   type Actor,
   type LeadRecord,
@@ -193,7 +195,9 @@ describe.skipIf(!databaseUrl)('proposal and client link routes', () => {
     const name = 'Budi Contoh';
     const decisions = [{ itemRef: 'utama', decision: 'setuju' as const, note: null, payload: null }];
     expect((await submitReviewDecisions({ rawToken: again.body.value.rawToken, name, decisions })).ok).toBe(true);
-    expect(await call(reissue.POST, { id: linkId, body: {} })).toMatchObject({ status: 422, body: { code: 'link_decided' } });
+    for (const route of [revoke, reissue]) {
+      expect(await call(route.POST, { id: linkId, body: {} })).toMatchObject({ status: 422, body: { code: 'link_decided' } });
+    }
     for (const route of [revoke, reissue]) {
       expect((await call(route.POST, { id: crypto.randomUUID(), body: {} })).status).toBe(404);
       expect((await call(route.POST, { id: 'x', body: {} })).status).toBe(404);
@@ -226,6 +230,45 @@ describe.skipIf(!databaseUrl)('proposal and client link routes', () => {
       session.token = superadmin;
       expect((await call(proposal.GET, { id })).body.value.proposal).toMatchObject({ status: 'draft', revision: 1 });
       expect((await getReviewByToken(sent.rawToken))!.state).toBe('aktif');
+    });
+
+    it('gives a role that may only view proposals no way to a contact or to private data of the client', async () => {
+      const sent = await makeSent();
+      const secrets = ['sari', 'rahasia', '81398765432', '81234567890', 'jalan', '01.234'];
+      const contact = await saveContact(
+        { clientId: lead.clientId, name: 'Sari Rahasia', email: 'sari@rahasia.test', whatsappDigits: '6281398765432' },
+        actor,
+        crypto.randomUUID(),
+      );
+      const client = await saveClient(
+        {
+          id: lead.clientId,
+          expectedRevision: 1,
+          name: 'PT Contoh Satu',
+          kind: 'perusahaan',
+          firstSource: 'instagram',
+          billingAddress: 'Jalan Rahasia 1',
+          taxId: '01.234.567.8',
+          website: 'https://rahasia.test',
+          notes: 'Rahasia',
+        },
+        actor,
+        crypto.randomUUID(),
+      );
+      expect([contact.ok, client.ok]).toEqual([true, true]);
+
+      await as({ proposals: { view: true } });
+      const search = async (q: string) => (await call(list.GET, { search: encodeURIComponent(q) })).body.value.items;
+      expect(await search('contoh satu')).toHaveLength(1);
+      for (const q of ['Sari', 'sari@rahasia.test', 'rahasia', '6281398765432', '62812', '0812-3456', 'Jalan', '01.234']) {
+        expect(await search(q), q).toEqual([]);
+      }
+      const answers = [await call(list.GET), await call(proposal.GET, { id: sent.id })];
+      for (const { status, body } of answers) {
+        expect(status).toBe(200);
+        const text = JSON.stringify(body).toLowerCase();
+        for (const secret of secrets) expect(text, secret).not.toContain(secret);
+      }
     });
 
     it('lets a role that may only publish proposals handle a proposal link, not a report link', async () => {

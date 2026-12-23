@@ -113,8 +113,11 @@ describe.skipIf(!databaseUrl)('cron routes', () => {
     expect(await runs()).toHaveLength(3);
   });
 
-  it('does the work once when triggers arrive at the same moment', async () => {
+  it('does the work once when triggers arrive at the same moment', { timeout: 20_000 }, async () => {
     await addOldRows(12);
+    // Opening a connection can take seconds now and then, and a run that waits 3 seconds is not recorded.
+    // So all five of the pool are open before the triggers arrive.
+    await Promise.all(Array.from({ length: 5 }, () => getPostgresDb().execute('SELECT pg_sleep(0.05)')));
     const remove = vi.spyOn(files, 'rm');
     const responses = await Promise.all(Array.from({ length: 6 }, () => call(daily)));
     expect(responses.map((response) => response.status)).toEqual(Array(6).fill(200));

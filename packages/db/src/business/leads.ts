@@ -267,9 +267,10 @@ function stageColumns(lead: LeadRecord, stage: LeadStage): Pick<LeadRecord, 'sta
 }
 
 /**
- * Moves the lead on because its proposal was sent or approved. A lead that someone has closed stays
- * closed, with its reason: only a person opens it again. False when the lead did not move. The caller
- * holds the client.
+ * Moves the lead on because its proposal was sent or approved. An approval also wins a lead that someone
+ * had marked as lost, by opening it again on the way: the client did say yes, and the numbers per source
+ * must show it. Sending leaves a closed lead alone. False when the lead did not move. The caller holds
+ * the client.
  */
 export async function advanceLead(
   tx: BusinessTx,
@@ -279,12 +280,26 @@ export async function advanceLead(
   actor: Actor,
 ): Promise<boolean> {
   const [lead] = await tx.select().from(leads).where(eq(leads.id, leadId)).for('no key update');
-  if (!lead || !canMoveLead(lead.stage, to)) return false;
+  if (!lead) return false;
+  const isLostButWon = lead.stage === 'kalah' && to === 'menang';
+  let moved = lead;
+  for (const stage of isLostButWon ? (['dihubungi', 'menang'] as const) : [to]) {
+    if (!canMoveLead(moved.stage, stage)) return false;
+    moved = { ...moved, ...stageColumns(moved, stage), lostReason: null };
+  }
+  const { stage, reachedStage, closedAt, lostReason } = moved;
+  const values = { stage, reachedStage, closedAt, lostReason };
   await tx
     .update(leads)
-    .set({ ...stageColumns(lead, to), revision: lead.revision + 1, updatedAt: new Date() })
+    .set({ ...values, revision: lead.revision + 1, updatedAt: new Date() })
     .where(eq(leads.id, lead.id));
-  await writeAudit(tx, { actor, action: 'lead.update', entityType: 'lead', entityId: lead.id, fields: ['stage'] });
+  await writeAudit(tx, {
+    actor,
+    action: 'lead.update',
+    entityType: 'lead',
+    entityId: lead.id,
+    fields: changedFields(lead, { stage, lostReason }),
+  });
   await followLeadStage(tx, client, { from: lead.stage, to }, actor);
   return true;
 }

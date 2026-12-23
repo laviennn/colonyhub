@@ -19,8 +19,5 @@ export const POST = businessRoute({
   },
   // The screens send an operation id with every change. This one can be repeated without it.
   schema: z.object({ operationId: operationIdSchema }).strict(),
-  handler: async ({ params, actor }) =>
-    (await revokeReviewLink(params.id!, 'manual', actor))
-      ? { ok: true, value: { linkId: params.id!.toLowerCase() } }
-      : { ok: false, reason: 'not_found' },
+  handler: async ({ params, actor }) => revokeReviewLink(params.id!, 'manual', actor),
 });

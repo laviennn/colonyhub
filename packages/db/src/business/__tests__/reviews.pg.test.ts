@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { todayJakarta } from '@colonyhub/content/business';
 import {
   addLeadActivity,
   businessAudit,
@@ -12,11 +13,13 @@ import {
   getPostgresDb,
   getReviewByToken,
   getReviewLinkKind,
+  leadSourceFunnel,
   markReviewOpened,
   reissueReviewLink,
   reviewDecisions,
   reviewLinks,
   revokeReviewLink,
+  sendProposal,
   submitReviewDecisions,
   updateLead,
 } from '../../index';
@@ -217,18 +220,58 @@ describe.skipIf(!databaseUrl)('client links', () => {
       expect(await proposalNow(proposal.id)).toEqual(proposal);
     });
 
-    it('leaves a closed lead as it is, and still makes the client a client', async () => {
-      const lost = await addSent();
-      await done(updateLead(lost.lead.id, { stage: 'kalah', lostReason: 'Anggaran' }, 2, state.actor, op()));
-      const won = await addSent();
-      await done(updateLead(won.lead.id, { stage: 'menang' }, 2, state.actor, op()));
-      for (const { rawToken, lead, proposal } of [lost, won]) {
+    it('wins a lead that someone had marked as lost, because the client did say yes', async () => {
+      const { rawToken, lead, proposal } = await addSent();
+      const lost = await done(updateLead(lead.id, { stage: 'kalah', lostReason: 'Anggaran' }, 2, state.actor, op()));
+      expect(await decide(rawToken, 'setuju')).toEqual(stored());
+      expect((await proposalNow(proposal.id)).status).toBe('disetujui');
+      const won = (await getLead(lead.id))!;
+      expect(won).toMatchObject({ stage: 'menang', lostReason: null, reachedStage: 'proposal', revision: lost.revision + 1 });
+      expect(won.closedAt!.getTime()).toBeGreaterThan(lost.closedAt!.getTime());
+      expect((await getClient(lead.clientId))!.client.stage).toBe('klien');
+      const [entry] = await db()
+        .select()
+        .from(businessAudit)
+        .where(and(eq(businessAudit.entityId, lead.id), eq(businessAudit.actorLabel, 'klien')));
+      expect(entry).toMatchObject({ action: 'lead.update', actorId: null, fields: ['stage', 'lostReason'] });
+      const month = todayJakarta().slice(0, 7);
+      expect((await leadSourceFunnel({ from: month, to: month }))[0]).toMatchObject({ masuk: 1, menang: 1 });
+    });
+
+    it('leaves a lost lead lost when the client asks for a revision or says no', async () => {
+      for (const decision of ['revisi', 'tolak'] as const) {
+        const { rawToken, lead } = await addSent();
+        await done(updateLead(lead.id, { stage: 'kalah', lostReason: 'Anggaran' }, 2, state.actor, op()));
         const before = await getLead(lead.id);
-        expect(await decide(rawToken, 'setuju')).toEqual(stored());
-        expect((await proposalNow(proposal.id)).status).toBe('disetujui');
+        expect(await decide(rawToken, decision)).toEqual(stored());
         expect(await getLead(lead.id)).toEqual(before);
-        expect((await getClient(lead.clientId))!.client.stage).toBe('klien');
       }
+    });
+
+    it('leaves a lead that is already won as it is, and makes an archived client a client again', async () => {
+      const { rawToken, lead } = await addSent();
+      await done(updateLead(lead.id, { stage: 'menang' }, 2, state.actor, op()));
+      await db().update(clients).set({ stage: 'arsip' });
+      const before = await getLead(lead.id);
+      expect(await decide(rawToken, 'setuju')).toEqual(stored());
+      expect(await getLead(lead.id)).toEqual(before);
+      expect((await getClient(lead.clientId))!.client.stage).toBe('klien');
+    });
+
+    it('never takes the token of version 1 for version 2', async () => {
+      const first = await addSent();
+      const draft = await done(edit(first.proposal));
+      const second = await done(sendProposal(draft.id, draft.revision, state.actor, op()));
+      const refusedForBoth = async () => {
+        expect(await decide(first.rawToken, 'setuju')).toEqual(CLOSED);
+        expect(await proposalNow(draft.id)).toMatchObject({ status: 'terkirim', currentVersion: 2 });
+        expect(await decisionRows()).toEqual([]);
+      };
+      await refusedForBoth();
+      // The version alone is enough, even if the old link were open.
+      await db().update(reviewLinks).set({ revokedAt: null, revokeReason: null }).where(eq(reviewLinks.id, first.linkId));
+      await refusedForBoth();
+      expect(await decide(second.rawToken!, 'setuju')).toEqual(stored());
     });
 
     it('undoes the answer when its consequences cannot be stored', async () => {
@@ -305,8 +348,6 @@ describe.skipIf(!databaseUrl)('client links', () => {
       const decided = await addSent();
       await decide(decided.rawToken, 'tolak');
       expect(await reissue(decided.linkId)).toEqual(refused('link_decided'));
-      await revokeReviewLink(decided.linkId, 'manual', state.actor);
-      expect(await reissue(decided.linkId)).toEqual(refused('link_decided'));
 
       const replaced = await addSent();
       await done(edit(replaced.proposal));
@@ -342,15 +383,36 @@ describe.skipIf(!databaseUrl)('client links', () => {
   describe('revokeReviewLink', () => {
     it('closes the link and leaves the proposal as it is', async () => {
       const { linkId, rawToken, proposal } = await addSent();
-      expect(await revokeReviewLink(linkId, 'manual', state.actor)).toBe(true);
+      expect(await revokeReviewLink(linkId, 'manual', state.actor)).toEqual({ ok: true, value: { linkId } });
       const first = await linkRow(linkId);
       expect(first).toMatchObject({ revokeReason: 'manual', revokedAt: expect.any(Date) });
       expect(await decide(rawToken, 'setuju')).toEqual(CLOSED);
       expect(await proposalNow(proposal.id)).toEqual(proposal);
-      expect(await revokeReviewLink(linkId, 'manual', state.other)).toBe(true);
+      expect(await revokeReviewLink(linkId, 'manual', state.other)).toEqual({ ok: true, value: { linkId } });
       expect(await linkRow(linkId)).toEqual(first);
       const entries = await db().select().from(businessAudit).where(eq(businessAudit.action, 'review_link.revoke'));
       expect(entries).toMatchObject([{ entityId: linkId, actorId: state.actor.userId }]);
+    });
+
+    it('refuses a link that was answered, so the client keeps what it agreed to', async () => {
+      for (const decision of ['setuju', 'revisi', 'tolak'] as const) {
+        const { linkId, rawToken } = await addSent();
+        await decide(rawToken, decision);
+        const before = await linkRow(linkId);
+        expect(await revokeReviewLink(linkId, 'manual', state.actor)).toEqual(refused('link_decided'));
+        expect(await linkRow(linkId)).toEqual(before);
+        expect(await stateOf(rawToken)).toBe('diputuskan');
+      }
+    });
+
+    it('waits for an answer that is on its way, then refuses', async () => {
+      const { linkId, rawToken, lead } = await addSent();
+      const results = await overlap(
+        lead.clientId,
+        () => decide(rawToken, 'setuju'),
+        () => revokeReviewLink(linkId, 'manual', state.actor),
+      );
+      expect(results).toEqual([stored(), refused('link_decided')]);
     });
 
     it('never makes a replaced link one that can be opened again', async () => {
@@ -365,10 +427,10 @@ describe.skipIf(!databaseUrl)('client links', () => {
       const client = await addClient();
       const report = await addReportLink(client.id);
       expect(await getReviewLinkKind(report.linkId)).toBe('report');
-      expect(await revokeReviewLink(report.linkId, 'manual', state.actor)).toBe(true);
+      expect(await revokeReviewLink(report.linkId, 'manual', state.actor)).toMatchObject({ ok: true });
       expect(await stateOf(report.rawToken)).toBe('dicabut');
       for (const id of [crypto.randomUUID(), 'x']) {
-        expect(await revokeReviewLink(id, 'manual', state.actor)).toBe(false);
+        expect(await revokeReviewLink(id, 'manual', state.actor)).toEqual(NOT_FOUND);
         expect(await getReviewLinkKind(id)).toBeNull();
       }
     });

@@ -28,6 +28,7 @@ import {
   writeAudit,
   type Actor,
   type BusinessTx,
+  type MutationFailure,
   type MutationResult,
 } from './runtime';
 import { reviewDecisions, reviewLinks } from './schema';
@@ -223,25 +224,36 @@ export async function getReviewLinkKind(id: string): Promise<ReviewKind | null> 
 }
 
 /**
- * Closes a link of any kind. True when the link is closed now, also when it already was; false when
- * there is no such link. So it can be repeated without an operation id. The first moment stands, and a
- * link that was replaced stays replaced.
+ * Closes a link of any kind. It succeeds when the link is closed already, so it can be repeated without
+ * an operation id. The first moment stands, and a link that was replaced stays replaced.
+ *
+ * A link whose every item was answered is refused with `link_decided`: it could never be opened again,
+ * and the client would lose the document it agreed to.
  */
-export async function revokeReviewLink(id: string, reason: ReviewRevokeReason, actor: Actor): Promise<boolean> {
+export async function revokeReviewLink(
+  id: string,
+  reason: ReviewRevokeReason,
+  actor: Actor,
+): Promise<{ ok: true; value: { linkId: string } } | MutationFailure> {
   const found = await findLink(getBusinessDb(), id);
-  if (!found) return false;
-  return getBusinessDb().transaction(async (tx) => {
+  if (!found) return NOT_FOUND;
+  const closed = { ok: true, value: { linkId: found.id } } as const;
+  return getBusinessDb().transaction(async (tx): Promise<typeof closed | MutationFailure> => {
     const client = await lockClient(tx, found.clientId);
     await KIND_RULES[found.kind]?.lock(tx, { link: found, client: client!, actor });
     const link = await lockLink(tx, found.id);
-    if (link.revokeReason === 'diganti' || link.revokeReason === reason) return true;
+    if (link.revokeReason === 'diganti' || link.revokeReason === reason) return closed;
     const now = new Date();
+    const itemRefs = KIND_RULES[link.kind]?.itemRefs(link);
+    if (reviewState({ ...link, revokedAt: null }, await decisionsOf(tx, link.id), now, itemRefs) === 'diputuskan') {
+      return invalid('link_decided', 'Klien sudah menjawab lewat tautan ini, jadi tautannya tetap bisa dibuka oleh klien.');
+    }
     await tx
       .update(reviewLinks)
       .set({ revokedAt: link.revokedAt ?? now, revokeReason: reason, updatedAt: now })
       .where(eq(reviewLinks.id, link.id));
     await writeAudit(tx, { actor, action: 'review_link.revoke', entityType: 'review_link', entityId: link.id });
-    return true;
+    return closed;
   });
 }
 

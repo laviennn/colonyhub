@@ -8,6 +8,7 @@ import {
   proposalTotals,
   todayJakarta,
   validateProposalForSend,
+  z,
   type IsoDate,
   type ProposalInput,
   type ProposalSnapshot,
@@ -30,7 +31,7 @@ import {
   type ClientRecord,
 } from './client-lock';
 import { advanceLead, setClientStage } from './leads';
-import { isUsableFilter, LIST_LIMIT, limitedList, matchesClient, type LimitedList } from './lists';
+import { isUsableFilter, LIST_LIMIT, limitedList, matchesText, type LimitedList } from './lists';
 import { nextDocumentNumber } from './profile';
 import { createReviewLink, hasExpired, replaceReviewLinks, reviewState, type ReviewKindRules } from './review-links';
 import {
@@ -43,6 +44,7 @@ import {
   type MutationResult,
 } from './runtime';
 import { clients, leads, proposals, proposalVersions, reviewDecisions, reviewLinks } from './schema';
+import { errorName } from './worker-runs';
 
 export type ProposalRecord = typeof proposals.$inferSelect;
 
@@ -106,7 +108,8 @@ export async function listProposals(
         isNull(clients.anonymizedAt),
         status ? eq(proposals.status, status) : undefined,
         clientId ? eq(proposals.clientId, clientId) : undefined,
-        matchesClient(q, proposals.title, proposals.number),
+        // Never the contacts: who may see proposals may not see those.
+        matchesText(q, clients.name, proposals.title, proposals.number),
       ),
     )
     .orderBy(desc(proposals.updatedAt), asc(proposals.id))
@@ -273,6 +276,17 @@ export async function saveProposal(
   });
 }
 
+const INCOMPLETE = 'Proposal ini belum bisa dikirim. Lengkapi bagian yang ditandai.';
+
+/** For a draft that was saved before the schema became stricter. The editor can still repair it. */
+function outdatedDraft(error: z.ZodError): MutationFailure {
+  const fields = error.issues.flatMap((issue) =>
+    issue.code === 'unrecognized_keys' ? issue.keys.map((key) => [...issue.path, key]) : [issue.path],
+  );
+  const message = 'Isian ini tidak sesuai aturan sekarang. Periksa lagi, lalu simpan.';
+  return invalid('proposal_incomplete', INCOMPLETE, Object.fromEntries(fields.map((path) => [path.join('.') || '_', message])));
+}
+
 /**
  * Stores the draft as a version that can never change, and makes the link for the client. `rawToken` is
  * in this answer only: it is stored nowhere, so a retry gets null and has to make the link again with
@@ -302,7 +316,9 @@ export async function sendProposal(
       if (proposal.status !== 'draft') {
         return invalid('not_a_draft', 'Hanya draft yang bisa dikirim. Muat ulang halaman untuk melihat status terakhirnya.');
       }
-      const draft = proposalDraftSchema.parse(proposal.draftJson);
+      const parsed = proposalDraftSchema.safeParse(proposal.draftJson);
+      if (!parsed.success) return outdatedDraft(parsed.error);
+      const draft = parsed.data;
       const now = new Date();
       const today = todayJakarta(now);
       const { validUntil } = proposal;
@@ -310,7 +326,7 @@ export async function sendProposal(
       if (problems.length > 0 || validUntil === null) {
         return invalid(
           'proposal_incomplete',
-          'Proposal ini belum bisa dikirim. Lengkapi bagian yang ditandai.',
+          INCOMPLETE,
           Object.fromEntries(problems.map(({ code, path }) => [path, PROPOSAL_MESSAGES[code]])),
         );
       }
@@ -412,16 +428,19 @@ export async function cancelProposal(
 const MAX_EXPIRED_PER_RUN = 100;
 /** No proposal is started after this, because a job that is given up after 8 seconds is not stopped. */
 const EXPIRE_FOR_MS = 5_000;
-/** One proposal that is held by someone else must not use up the time of the others. */
+/** Long enough for someone who is just saving. Whoever holds a client longer keeps it until the next run. */
+const EXPIRE_LOCK_MS = 500;
 const EXPIRE_STATEMENT_MS = 2_500;
+const LOCK_TIMEOUT = 'SQLSTATE 55P03';
 
 /**
  * Marks proposals that were valid until a day before `today`, the oldest first, and gives how many. Only
  * for the lists: an answer after the last day is refused because the link has expired, whether this has
  * run or not. It also takes the proposals of anonymized clients, or they would come back every day.
  *
- * Running it twice at once marks and counts each proposal once. One that fails does not stop the others;
- * the first error is thrown at the end. What does not fit in one run is left for the next.
+ * Running it twice at once marks and counts each proposal once. A client that someone else holds is
+ * skipped with all its proposals, and what does not fit in one run is left for the next. One that fails
+ * does not stop the others; the first error is thrown at the end.
  */
 export async function expireProposals(
   today: IsoDate,
@@ -440,11 +459,16 @@ export async function expireProposals(
 
   let expired = 0;
   const errors: unknown[] = [];
+  const heldClients = new Set<string>();
   for (const { id, clientId } of due) {
     if (Date.now() >= stopAt) break;
+    if (heldClients.has(clientId)) continue;
     try {
       expired += await db.transaction(async (tx) => {
-        await tx.execute(sql.raw(`SET LOCAL statement_timeout = ${EXPIRE_STATEMENT_MS}`));
+        await tx.execute(
+          sql`SELECT set_config('lock_timeout', ${String(EXPIRE_LOCK_MS)}, true),
+            set_config('statement_timeout', ${String(EXPIRE_STATEMENT_MS)}, true)`,
+        );
         await lockClient(tx, clientId);
         // The WHERE is checked again on the newest row, after waiting for whoever held the client.
         const marked = await tx
@@ -457,7 +481,8 @@ export async function expireProposals(
         return 1;
       });
     } catch (error) {
-      errors.push(error);
+      if (errorName(error) === LOCK_TIMEOUT) heldClients.add(clientId);
+      else errors.push(error);
     }
   }
   if (errors.length > 0) throw errors[0];
@@ -473,10 +498,9 @@ const ANSWERS = {
 } as const satisfies Record<ReviewDecision, { status: ProposalStatus; action: string }>;
 
 /**
- * An approval wins the lead and makes the client a client. A lead that is already won or lost stays as
- * it is, because only a person opens a closed lead again. The client becomes a client all the same, also
- * without a lead: `provenClient` counts approved proposals. After a revision or a rejection the lead
- * stays open.
+ * An approval wins the lead, also one that someone had marked as lost, and makes the client a client.
+ * Without a lead the client becomes one all the same: `provenClient` counts approved proposals. After a
+ * revision or a rejection the lead stays as it is.
  */
 export const proposalReview: ReviewKindRules = {
   itemRefs: () => [MAIN_ITEM],

@@ -2,7 +2,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { eq } from 'drizzle-orm';
 import postgres from 'postgres';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { shiftDate, todayJakarta } from '@colonyhub/content/business';
+import { shiftDate, todayJakarta, type ProposalSnapshot } from '@colonyhub/content/business';
 import {
   anonymizeClient,
   cancelProposal,
@@ -10,11 +10,14 @@ import {
   proposals,
   proposalVersions,
   reissueReviewLink,
+  reviewDecisions,
+  reviewLinks,
   revokeReviewLink,
   sendProposal,
   updateLead,
 } from '../../index';
 import * as schema from '../../schema';
+import { contentHash } from '../canonical-json';
 import { databaseUrl, done, op } from './client-fixtures';
 import { CLOSED, decide, stored, useProposalDatabase, type SentProposal } from './proposal-fixtures';
 
@@ -58,18 +61,28 @@ describe.skipIf(!databaseUrl)('client answers next to everything else', () => {
     return sent;
   }
 
-  /** What was approved is what was sent, whatever else happened. */
+  /**
+   * Every approved proposal has one approval, and the link it came through showed exactly the content of
+   * the current version. No other proposal has an approval.
+   */
   async function expectApprovedIsSent() {
-    const rows = await db()
-      .select({ proposal: proposals, version: proposalVersions })
-      .from(proposals)
-      .innerJoin(proposalVersions, eq(proposalVersions.proposalId, proposals.id))
-      .where(eq(proposals.status, 'disetujui'));
-    for (const { proposal, version } of rows) {
-      expect(proposal.currentVersion).toBe(version.versionNo);
-      expect(proposal.draftJson).toEqual(version.contentJson);
+    const approvals = await db()
+      .select({ link: reviewLinks })
+      .from(reviewDecisions)
+      .innerJoin(reviewLinks, eq(reviewLinks.id, reviewDecisions.linkId))
+      .where(eq(reviewDecisions.decision, 'setuju'));
+    const approved = await db().select().from(proposals).where(eq(proposals.status, 'disetujui'));
+    expect(approvals.map(({ link }) => link.targetId).sort()).toEqual(approved.map(({ id }) => id).sort());
+    const versions = await db().select().from(proposalVersions);
+    for (const { link } of approvals) {
+      const proposal = approved.find(({ id }) => id === link.targetId)!;
+      const { versionNo, content } = link.snapshotJson as ProposalSnapshot;
+      expect(versionNo).toBe(proposal.currentVersion);
+      const version = versions.find((row) => row.proposalId === proposal.id && row.versionNo === versionNo)!;
+      expect(contentHash(content)).toBe(version.contentHash);
+      expect(contentHash(proposal.draftJson)).toBe(version.contentHash);
     }
-    return rows.length;
+    return approved.length;
   }
 
   it('50 answers and 50 edits at once: one of each pair wins, and nothing deadlocks', { timeout: 60_000 }, async () => {
