@@ -17,6 +17,24 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG_ENTRIES: readonly ChangelogEntry[] = [
   {
+    version: 'v1.0',
+    date: '2026-12-23',
+    dateLabel: '23 Dec 2026',
+    title: 'Business modules',
+    scope: 'command-center',
+    scopeLabel: 'Command Center',
+    summary:
+      'Leads, clients, proposals, projects, team, finance, content, creators, reports, and portfolio now live in Command Center.',
+    changes: [
+      'Added leads and clients, with proposals that a client can approve through a private link.',
+      'Added project boards with milestones and cycles, and a list of team members and freelancers.',
+      'Added Finance: invoices, payments, expenses, retainers, and separate cards for income, expenses, and net income.',
+      'Added the content calendar, creators with their fees, monthly client reports, portfolio, and testimonials.',
+      'Added an overview of what needs attention and an optional morning email, switched on per person in Account.',
+      'Fixed public pages that kept showing an old WhatsApp number after it was changed in Site Settings.',
+    ],
+  },
+  {
     version: 'v0.9',
     date: '2026-11-22',
     dateLabel: '22 Nov 2026',
