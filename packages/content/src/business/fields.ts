@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { UNIT_SLUGS } from './common';
 
-/* The text fields the business schemas are made of. */
+/* The fields the business schemas are made of. */
 
 export const emailSchema = z.string().trim().toLowerCase().max(254).email();
 
@@ -42,3 +43,7 @@ export function clearable<T extends z.ZodType<string, z.ZodTypeDef, string>>(sch
     .pipe(schema.nullable())
     .optional();
 }
+
+export const unitsSchema = z
+  .array(z.enum(UNIT_SLUGS))
+  .refine((units) => new Set(units).size === units.length, 'Unit tidak boleh berulang.');

@@ -1,3 +1,4 @@
+import { randomUuid } from '@colonyhub/content/business';
 import { SEARCH_HEADER } from '@/lib/search-header';
 
 export type Refusal = {
@@ -37,16 +38,6 @@ export const refusal = (code: string, message: string, more: Partial<Refusal> = 
 
 /** True when the server may have stored the request all the same: no answer, a server error, or nonsense. */
 export const isUnsettled = ({ status, code }: Refusal) => status === 0 || status >= 500 || code === 'unreadable';
-
-/** `crypto.randomUUID` only exists on https and localhost, not on a phone that opens a computer by its address. */
-export function newOperationId(): string {
-  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  bytes[6] = (bytes[6]! & 0x0f) | 0x40;
-  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-  return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
-}
 
 /** One request to a business API. It never throws: whatever goes wrong comes back as a refusal. */
 export async function askBusiness<T>(
@@ -120,7 +111,7 @@ export function createSender(): <T>(mutation: Mutation) => Promise<Answer<T>> {
     const target = `${method} ${url}`;
     const key = JSON.stringify([target, body]);
     const isRepeat = open?.key === key || (method === 'POST' && open?.target === target);
-    const operationId = open && isRepeat ? open.operationId : newOperationId();
+    const operationId = open && isRepeat ? open.operationId : randomUuid();
     if (!isRepeat) open = null;
     const answer = await askBusiness<T>(
       url,

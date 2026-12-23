@@ -1,8 +1,9 @@
 'use client';
 
 import { useId, useRef, useState } from 'react';
+import { randomUuid } from '@colonyhub/content/business';
 import { resizeImage, UnreadableImageError } from '@/lib/resize-image';
-import { askBusiness, isUnsettled, newOperationId } from './shared/requests';
+import { askBusiness, isUnsettled } from './shared/requests';
 import {
   IMAGE_TYPES,
   MAX_UPLOAD_BYTES,
@@ -96,7 +97,7 @@ export function FileUpload({
       const message = `Berkas ini ${formatSize(file.size)}. Ukuran paling besar 4 MB.`;
       return setState({ step: 'error', message });
     }
-    await send({ file, operationId: newOperationId() });
+    await send({ file, operationId: randomUuid() });
   };
 
   return (

@@ -25,6 +25,8 @@ import type {
   LeadStage,
   Model,
   OpenLeadStage,
+  ProposalDraft,
+  ProposalStatus,
   RenewalKind,
   RenewalPayer,
   RenewalStatus,
@@ -302,11 +304,8 @@ export const proposals = pgTable(
     title: text('title').notNull(),
     model: text('model').$type<Model>().notNull(),
     locale: text('locale').$type<ClientLocale>().notNull(),
-    status: text('status')
-      .$type<'draft' | 'terkirim' | 'disetujui' | 'ditolak' | 'revisi' | 'kedaluwarsa' | 'dibatalkan'>()
-      .notNull()
-      .default('draft'),
-    draftJson: jsonb('draft_json').notNull(),
+    status: text('status').$type<ProposalStatus>().notNull().default('draft'),
+    draftJson: jsonb('draft_json').$type<ProposalDraft>().notNull(),
     /** The `versionNo` that was sent last, 0 before the first time. */
     currentVersion: integer('current_version').notNull().default(0),
     validUntil: date('valid_until'),
@@ -332,7 +331,7 @@ export const proposalVersions = pgTable(
       .notNull()
       .references(() => proposals.id, { onDelete: 'restrict' }),
     versionNo: integer('version_no').notNull(),
-    contentJson: jsonb('content_json').notNull(),
+    contentJson: jsonb('content_json').$type<ProposalDraft>().notNull(),
     contentHash: text('content_hash').notNull(),
     onceTotal: bigint('once_total', { mode: 'number' }).notNull(),
     monthlyTotal: bigint('monthly_total', { mode: 'number' }).notNull(),

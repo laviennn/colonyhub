@@ -2,14 +2,13 @@ import { z } from 'zod';
 import { normalizeWhatsappNumber } from '../whatsapp';
 import {
   LEAD_SOURCES,
-  UNIT_SLUGS,
   httpsUrlSchema,
   isoDateSchema,
   type IsoDate,
   type LeadSource,
   type UnitSlug,
 } from './common';
-import { clearable, emailSchema, line, paragraph, requiredLine, requiredParagraph } from './fields';
+import { clearable, emailSchema, line, paragraph, requiredLine, requiredParagraph, unitsSchema } from './fields';
 import { rupiahSchema } from './money';
 
 export const CLIENT_KINDS = ['perusahaan', 'perorangan'] as const;
@@ -116,10 +115,6 @@ function parsedWith(parse: (input: string) => string | null, message: string) {
 }
 
 const idSchema = z.string().uuid('Data yang dipilih tidak valid.');
-
-const unitsSchema = z
-  .array(z.enum(UNIT_SLUGS))
-  .refine((units) => new Set(units).size === units.length, 'Unit tidak boleh berulang.');
 
 const NEED_MAX = 200;
 

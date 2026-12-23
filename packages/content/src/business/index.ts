@@ -4,4 +4,7 @@ export * from './clients';
 export * from './common';
 export * from './money';
 export * from './profile';
+export * from './proposal-draft';
+export * from './proposals';
+export * from './uuid';
 export { formatWhatsappDisplay } from '../whatsapp';
