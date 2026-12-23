@@ -51,7 +51,7 @@ const NOT_FOUND = { ok: false, reason: 'not_found' };
 const conflictAt = (currentRevision: number) => ({ ok: false, reason: 'conflict', currentRevision });
 
 describe.skipIf(!databaseUrl)('projects', () => {
-  const { state, addClient, addLead, addSent, proposalNow, overlap } = useProposalDatabase();
+  const { state, addClient, addContact, addLead, addSent, proposalNow, overlap } = useProposalDatabase();
   const db = () => getPostgresDb();
 
   afterEach(() => {
@@ -308,6 +308,31 @@ describe.skipIf(!databaseUrl)('projects', () => {
       await done(update(project, { startOn: '2027-03-01', dueOn: '2027-03-01' }));
     });
 
+    it('keeps every unit that a deliverable uses, whatever its status', async () => {
+      const project = await addProject({ units: ['creative', 'growth', 'social'] });
+      const item = await done(deliverable(project.id, { status: 'selesai' }));
+      expect(await update(project, { units: ['growth', 'social'] })).toEqual(refused('unit_in_use'));
+      expect(await update(project, { units: ['social', 'creative'] })).toMatchObject({ ok: true, value: { units: ['social', 'creative'] } });
+      await done(deliverable(project.id, { id: item.id, expectedRevision: 1, unit: 'social' }));
+      const now = await projectNow(project.id);
+      expect(await update(now, { units: ['creative'] })).toEqual(refused('unit_in_use'));
+      expect(await update(now, { units: ['social'] })).toMatchObject({ ok: true });
+    });
+
+    it('never loses a unit while a deliverable of it is being added, in either order', async () => {
+      for (const isAddedFirst of [true, false]) {
+        const project = await addProject({ units: ['creative', 'growth'] });
+        const add = () => deliverable(project.id);
+        const drop = () => update(project, { units: ['growth'] });
+        const [first, second] = isAddedFirst ? [add, drop] : [drop, add];
+        const results = await overlap<unknown[]>(project.clientId, first!, second!);
+        expect(results).toEqual([
+          expect.objectContaining({ ok: true }),
+          refused(isAddedFirst ? 'unit_in_use' : 'unit_not_in_project'),
+        ]);
+      }
+    });
+
     it('takes active people only, but keeps the one who is there', async () => {
       const memberId = await addMember();
       const project = await addProject({ leadMemberId: memberId });
@@ -561,10 +586,7 @@ describe.skipIf(!databaseUrl)('projects', () => {
       const project = await addProject({ units: ['creative', 'growth'] });
       expect(await deliverable(project.id, { unit: 'social' })).toEqual(refused('unit_not_in_project'));
       const item = await done(deliverable(project.id, { unit: 'growth' }));
-      await done(update(project, { units: ['creative'] }));
-      // It can still be worked on, only not be given to another unit outside the project.
-      await done(deliverable(project.id, { id: item.id, expectedRevision: 1, unit: 'growth', status: 'dikerjakan' }));
-      expect(await deliverable(project.id, { id: item.id, expectedRevision: 2, unit: 'social' })).toEqual(refused('unit_not_in_project'));
+      expect(await deliverable(project.id, { id: item.id, expectedRevision: 1, unit: 'social' })).toEqual(refused('unit_not_in_project'));
     });
 
     it('come last unless a place is given, and keep what is left out', async () => {
@@ -775,6 +797,20 @@ describe.skipIf(!databaseUrl)('projects', () => {
       expect(await names({ unit: 'growth' })).toEqual(['Tanpa tenggat']);
       expect(await names({ leadMemberId: memberId })).toEqual(['Tanpa tenggat']);
       expect(await names({ leadMemberId: 'x' })).toEqual([]);
+    });
+
+    it('finds text in the names of the project and the client, and nowhere else', async () => {
+      const { id: clientId } = await addClient({ name: 'CV Contoh Dua', notes: 'Rahasia' });
+      await addContact(clientId, { name: 'Sari Rahasia', email: 'sari@rahasia.test', whatsappDigits: '6281398765432' });
+      await addProject({ clientId, name: 'Kampanye 50%', notes: 'Rahasia' });
+      await addProject({ name: 'Website baru' });
+      const found = async (q: string) => (await listProjectBoard({ q })).items.map(({ name }) => name);
+      expect(await found('kampanye')).toEqual(['Kampanye 50%']);
+      expect(await found(' contoh dua ')).toEqual(['Kampanye 50%']);
+      expect(await found('contoh')).toHaveLength(2);
+      expect(await found('')).toHaveLength(2);
+      expect(await found('50%')).toEqual(['Kampanye 50%']);
+      for (const q of ['rahasia', 'sari@rahasia.test', '0813', '6281398765432', '_ebsite']) expect(await found(q), q).toEqual([]);
     });
 
     it('reads any number of projects with one query, up to its limit', async () => {

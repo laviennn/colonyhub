@@ -15,6 +15,13 @@ const CORE_API = ['account', 'articles', 'auth', 'cron', 'roles', 'settings', 's
 const RECORD_ROUTES = ['api/business/files/[id]/route.ts'];
 /** Lookups by POST that may skip the limit on changes, because their question holds personal data. */
 const READ_ONLY_ROUTES = ['api/business/clients/duplicates/route.ts'];
+/** Routes whose amounts are for everyone who may use them: whoever writes a proposal needs its prices. */
+const OPEN_AMOUNT_ROUTES = [
+  'api/business/proposals/[id]/cancel/route.ts',
+  'api/business/proposals/[id]/route.ts',
+  'api/business/proposals/[id]/send/route.ts',
+  'api/business/proposals/route.ts',
+];
 const CORE_PAGES = ['', 'account', 'articles', 'changelog', 'login', 'settings', 'site-settings', 'tracking'];
 
 const APP_DIR = fileURLToPath(new URL('../../app', import.meta.url));
@@ -146,6 +153,7 @@ function checkFile(file: string, source: string): Problem[] {
     if (!options) return false;
     if (options.has('also') && !isKnownList(options.get('also')!)) return false;
     if (options.has('readOnly') && !(name === 'POST' && READ_ONLY_ROUTES.includes(file))) return false;
+    if (options.has('openAmounts') && !OPEN_AMOUNT_ROUTES.includes(file)) return false;
     if (options.has('allow')) {
       const isOnlyGuard = !['authorize', 'menu', 'action'].some((option) => options.has(option));
       return name === 'GET' && RECORD_ROUTES.includes(file) && isOnlyGuard;
@@ -159,7 +167,7 @@ function checkFile(file: string, source: string): Problem[] {
     if (isRoute ? !HTTP_METHODS.has(name) : name !== 'default' && name !== 'generateMetadata') return;
     exported += 1;
     if (!isGuarded(name, expression)) {
-      report(`${name} must be exported as ${guard}(...), with every permission written out in this file, and readOnly only where it is listed`);
+      report(`${name} must be exported as ${guard}(...), with every permission written out in this file, and readOnly and openAmounts only where they are listed`);
     }
   };
   for (const statement of tree.statements) {
@@ -299,6 +307,12 @@ describe('the check itself', () => {
     expect(checkFile(listed, source('PATCH'))).toHaveLength(1);
     expect(checkFile('api/business/contoh/route.ts', source('POST'))).toHaveLength(1);
     expect(checkFile('api/business/contoh/route.ts', source('POST', 'isLookup'))).toHaveLength(1);
+  });
+
+  it('accepts openAmounts only in the routes listed for it', () => {
+    const source = `${ROUTE}export const GET = businessRoute({ menu: 'projects', action: 'view', openAmounts: true, handler });`;
+    expect(checkFile('api/business/proposals/route.ts', source)).toEqual([]);
+    expect(checkFile('api/business/projects/route.ts', source)).toHaveLength(1);
   });
 
   it.each([

@@ -5,6 +5,7 @@ import { businessRoute, revisionBody } from '@/lib/business-route';
 export const POST = businessRoute({
   menu: 'proposals',
   action: 'publish',
+  openAmounts: true,
   schema: revisionBody,
   handler: async ({ params, input, actor }) =>
     sendProposal(params.id!, input.expectedRevision, actor, input.operationId),

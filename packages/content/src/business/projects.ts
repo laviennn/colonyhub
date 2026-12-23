@@ -240,6 +240,7 @@ export const PROJECT_MESSAGES = {
   member_inactive: 'Anggota tim ini nonaktif. Pilih yang masih aktif.',
   review_needs_request: 'Status Review terisi sendiri saat hasilnya dikirim ke klien untuk disetujui.',
   unit_not_in_project: 'Unit ini tidak ada di proyek ini. Pilih yang lain, atau tambahkan dulu ke proyeknya.',
+  unit_in_use: 'Unit ini masih dipakai deliverable di proyek ini. Pindahkan deliverable-nya ke unit lain atau hapus dulu.',
   milestone_completed: 'Milestone ini sudah selesai.',
   milestone_open: 'Milestone ini belum selesai.',
   milestone_locked: 'Milestone yang sudah selesai tidak bisa diubah atau dihapus. Buka lagi dulu.',

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { NextResponse } from 'next/server';
-import { operationIdSchema, z } from '@colonyhub/content/business';
+import { operationIdSchema, PROJECT_MESSAGES, z } from '@colonyhub/content/business';
 import {
   BusinessStoreUnavailableError,
   consumeRateLimit,
@@ -9,6 +9,8 @@ import {
   hasMenuPermission,
   isBusinessSuiteEnabled,
   isUuid,
+  moneyFieldsIn,
+  moneyView,
   writeAudit,
   type Actor,
   type MenuAction,
@@ -25,6 +27,7 @@ import { requireApiUser } from '@/lib/session';
 const DEFAULT_MAX_BYTES = 64 * 1024;
 const MUTATIONS_PER_MINUTE = 60;
 const AUDITED_DENIALS_PER_MINUTE = 5;
+const FINANCE_REQUIRED = 'finance_required';
 
 export type Access = { menu: MenuKey; action: MenuAction };
 
@@ -75,6 +78,12 @@ type BusinessRouteOptions<S extends z.ZodTypeAny> = (
   superadminOnly?: true;
   /** Without a schema the handler gets the raw body in `request`, for example an uploaded file. */
   schema?: S;
+  /**
+   * Without this, someone who lacks `finance:view` gets no field with money in any answer and cannot
+   * send one either: see money-access.ts. Only for amounts that everyone who may use the route needs.
+   * route-coverage.test.ts lists the routes that may say so.
+   */
+  openAmounts?: true;
   /** For a POST that only looks something up. It does not count as one of the changes per minute. */
   readOnly?: boolean;
   /** The body is never read any further than this, whatever its Content-Length says. */
@@ -123,7 +132,8 @@ export const revisionBody = z
 
 /**
  * The only way to build a business API route; route-coverage.test.ts fails on any other export. It
- * refuses in a fixed order, and the handler only runs when every check passed.
+ * refuses in a fixed order, and the handler only runs when every check passed. Amounts are taken out of
+ * the answer for whoever may not see them, so a handler returns what is stored.
  */
 export function businessRoute<S extends z.ZodTypeAny = z.ZodUndefined>(
   options: BusinessRouteOptions<S>,
@@ -208,6 +218,12 @@ async function guardAndHandle<S extends z.ZodTypeAny>(
   if (received instanceof Response) return received;
 
   if (!hasDatabaseUrl()) throw new BusinessStoreUnavailableError();
+  const canSeeMoney = Boolean(options.openAmounts) || hasMenuPermission(user, 'finance', 'view');
+  // Whatever is stored, so a refusal does not tell whether there is an amount.
+  if (isMutation && !canSeeMoney && moneyFieldsIn(received.input).length > 0) {
+    return refuse(403, FINANCE_REQUIRED, PROJECT_MESSAGES.finance_required);
+  }
+
   const result = await options.handler({
     ...received,
     params,
@@ -215,7 +231,7 @@ async function guardAndHandle<S extends z.ZodTypeAny>(
     actor,
     can: (menu, action) => hasMenuPermission(user, menu, action),
   });
-  return toResponse(result);
+  return toResponse(result, canSeeMoney);
 }
 
 async function readInput<S extends z.ZodTypeAny>(
@@ -298,11 +314,12 @@ function issuesByField(error: z.ZodError): Record<string, string> {
   return Object.fromEntries(issues);
 }
 
-function toResponse(result: BusinessResult): Response {
+/** The one place where an answer leaves, so the one that takes the money out. */
+function toResponse(result: BusinessResult, canSeeMoney: boolean): Response {
   if (result instanceof Response) return result;
   if (result.ok) {
     const { value, replayed, status = 200 } = result;
-    return answer(status, { ok: true, value, ...(replayed === undefined ? {} : { replayed }) });
+    return answer(status, { ok: true, value: moneyView(value, canSeeMoney), ...(replayed === undefined ? {} : { replayed }) });
   }
   switch (result.reason) {
     case 'conflict':
@@ -312,7 +329,7 @@ function toResponse(result: BusinessResult): Response {
     case 'not_found':
       return refuse(404, 'not_found', 'Data tidak ditemukan.');
     case 'invalid':
-      return refuse(422, result.code, result.message, {
+      return refuse(result.code === FINANCE_REQUIRED ? 403 : 422, result.code, result.message, {
         ...(result.issues && { issues: result.issues }),
         ...(result.openItems && { openItems: result.openItems }),
       });
