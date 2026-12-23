@@ -1,7 +1,7 @@
 import { cache } from 'react';
 import type { Locale } from '@colonyhub/content';
-import type { PublicWorkDetail, PublicWorkItem } from '@colonyhub/content/business';
-import { errorName, getPublishedWork, hasDatabaseUrl, hasPublishedWork, isBusinessSuiteEnabled, listPublishedWork } from '@colonyhub/db';
+import type { PublicTestimonial, PublicWorkDetail, PublicWorkItem, UnitSlug } from '@colonyhub/content/business';
+import { errorName, getPublishedWork, hasDatabaseUrl, hasPublishedWork, isBusinessSuiteEnabled, listPublishedTestimonials, listPublishedWork } from '@colonyhub/db';
 
 /*
  * Work that the client permitted. With the business switch off, or without a database, there is none, and
@@ -46,3 +46,18 @@ export const listWork = cache((locale: Locale): Promise<PublicWorkItem[]> => rea
 export const getWork = cache(
   (locale: Locale, slug: string): Promise<PublicWorkDetail | null> => read(() => getPublishedWork(locale, slug), null),
 );
+
+/** Quotes are an addition to a page, which goes on without them when they cannot be read. */
+export async function listQuotes(filter: {
+  locale: Locale;
+  unit?: UnitSlug;
+  workSlug?: string;
+}): Promise<PublicTestimonial[]> {
+  if (!isOn()) return [];
+  try {
+    return await listPublishedTestimonials(filter);
+  } catch (error) {
+    logFailure(error);
+    return [];
+  }
+}

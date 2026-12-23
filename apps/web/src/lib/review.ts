@@ -1,5 +1,5 @@
 import { cache } from 'react';
-import { clientMoment, type ClientLocale, type DeliverableSnapshot, type PortfolioReviewSnapshot, type ProposalSnapshot, type ReportSnapshot, type ReviewDecision } from '@colonyhub/content/business';
+import { clientMoment, type ClientLocale, type DeliverableSnapshot, type PortfolioReviewSnapshot, type ProposalSnapshot, type ReportSnapshot, type ReviewDecision, type TestimonialSnapshot } from '@colonyhub/content/business';
 import { errorName, getReviewByToken, isBusinessSuiteEnabled, type ReviewDecisionRecord, type ReviewLinkRecord } from '@colonyhub/db';
 
 /** An answer as the page shows it, with nothing that is only for colonyhub. */
@@ -33,7 +33,8 @@ export type OpenReview = {
         until: string;
       }
     | { kind: 'report'; snapshot: ReportSnapshot; until: string }
-    | { kind: 'portfolio'; snapshot: PortfolioReviewSnapshot; until: string };
+    | { kind: 'portfolio'; snapshot: PortfolioReviewSnapshot; until: string }
+    | { kind: 'testimonial'; snapshot: TestimonialSnapshot; until: string };
 };
 
 /** Null when there is nothing to show, also for a kind that has no page yet. */
@@ -46,6 +47,9 @@ function documentOf(link: ReviewLinkRecord): OpenReview['document'] | null {
     return { kind: link.kind, snapshot: link.snapshot, until: clientMoment(link.expiresAt, link.locale) };
   }
   if (link.kind === 'portfolio' && link.snapshot) {
+    return { kind: link.kind, snapshot: link.snapshot, until: clientMoment(link.expiresAt, link.locale) };
+  }
+  if (link.kind === 'testimonial' && link.snapshot) {
     return { kind: link.kind, snapshot: link.snapshot, until: clientMoment(link.expiresAt, link.locale) };
   }
   return null;

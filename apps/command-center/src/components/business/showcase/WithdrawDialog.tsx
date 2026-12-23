@@ -7,27 +7,29 @@ import { RefusalAlert, SidePanel, useMutation, type Refusal } from '../shared';
 export function WithdrawDialog({
   open,
   url,
+  title = 'Tarik dari situs',
   onClose,
   onDone,
   children,
 }: {
   open: boolean;
   url: string;
+  title?: string;
   onClose: () => void;
   onDone: () => void;
   /** What happens. */
   children: ReactNode;
 }) {
   return (
-    <SidePanel open={open} onClose={onClose} title="Tarik dari situs" variant="dialog">
-      <WithdrawForm url={url} onClose={onClose} onDone={onDone}>
+    <SidePanel open={open} onClose={onClose} title={title} variant="dialog">
+      <WithdrawForm title={title} url={url} onClose={onClose} onDone={onDone}>
         {children}
       </WithdrawForm>
     </SidePanel>
   );
 }
 
-function WithdrawForm({ url, onClose, onDone, children }: Omit<Parameters<typeof WithdrawDialog>[0], 'open'>) {
+function WithdrawForm({ title, url, onClose, onDone, children }: Omit<Parameters<typeof WithdrawDialog>[0], 'open'>) {
   const id = useId();
   const { busy, send } = useMutation();
   const [reason, setReason] = useState('');
@@ -43,7 +45,7 @@ function WithdrawForm({ url, onClose, onDone, children }: Omit<Parameters<typeof
     setRefusal(answer);
   };
   return (
-    <form className="cc-form" aria-label="Tarik dari situs" noValidate onSubmit={submit}>
+    <form className="cc-form" aria-label={title} noValidate onSubmit={submit}>
       <p>{children}</p>
       {refusal ? <RefusalAlert refusal={refusal} /> : null}
       <div className="cc-field">
@@ -68,7 +70,7 @@ function WithdrawForm({ url, onClose, onDone, children }: Omit<Parameters<typeof
       </div>
       <div className="cc-actions cc-form-actions">
         <button type="submit" className="cc-btn cc-btn--danger" aria-disabled={busy}>
-          {busy ? 'Menarik…' : 'Tarik dari situs'}
+          {busy ? 'Menarik…' : title}
         </button>
         <button type="button" className="cc-btn cc-btn--ghost" aria-disabled={busy} onClick={() => (busy ? undefined : onClose())}>
           Batal

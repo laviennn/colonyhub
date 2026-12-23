@@ -1,3 +1,4 @@
+import type { TestimonialRequest } from '@colonyhub/content/business';
 import { refusal, type Answer, type Mutation } from '../shared/requests';
 
 type Link = { linkId: string; rawToken: string | null };
@@ -11,6 +12,7 @@ export type LinkTarget =
   | { deliverableId: string; revision: number; reviewPointId: string | null }
   | { reportId: string; revision: number }
   | { portfolioId: string; revision: number }
+  | { testimonial: TestimonialRequest }
   | { linkId: string };
 
 const requestFor = (target: Exclude<LinkTarget, { linkId: string }>): Mutation =>
@@ -26,6 +28,8 @@ const requestFor = (target: Exclude<LinkTarget, { linkId: string }>): Mutation =
           url: `/api/business/portfolio/${target.portfolioId}/request-permission`,
           body: { expectedRevision: target.revision },
         }
+    : 'testimonial' in target
+    ? { method: 'POST', url: '/api/business/testimonials/request', body: { input: target.testimonial } }
     : 'proposalId' in target
     ? {
         method: 'POST',

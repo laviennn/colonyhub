@@ -17,6 +17,7 @@ import { WORK_TEXT, type PublicImage } from '@colonyhub/content/business';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
+import { TestimonialBlock } from '@/components/TestimonialBlock';
 import { getWork } from '@/lib/work';
 import '@colonyhub/ui/styles/work.css';
 
@@ -148,6 +149,8 @@ export async function WorkDetailPageView({ locale, slug }: { locale: Locale; slu
             </div>
           </section>
         ) : null}
+
+        <TestimonialBlock locale={locale} workSlug={slug} />
 
         <section className="band" aria-labelledby="work-services">
           <div className="wrap band-grid">

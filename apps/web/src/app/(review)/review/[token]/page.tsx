@@ -5,6 +5,8 @@ import { DeliverableReview } from '@/components/review/DeliverableReview';
 import { PortfolioReview } from '@/components/review/PortfolioReview';
 import { ProposalReview } from '@/components/review/ProposalReview';
 import { ReportView } from '@/components/review/ReportView';
+import { TestimonialForm } from '@/components/review/TestimonialForm';
+import { getPublicSettings } from '@/lib/public-settings';
 import { readReview } from '@/lib/review';
 
 export default async function ReviewPage({ params }: { params: Promise<{ token: string }> }) {
@@ -26,6 +28,15 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
       return <DeliverableReview snapshot={document.snapshot} until={document.until} {...shared} />;
     case 'portfolio':
       return <PortfolioReview snapshot={document.snapshot} until={document.until} {...shared} />;
+    case 'testimonial':
+      return (
+        <TestimonialForm
+          snapshot={document.snapshot}
+          until={document.until}
+          email={(await getPublicSettings()).contact.email}
+          {...shared}
+        />
+      );
     case 'report':
       return (
         <ReportView snapshot={document.snapshot} until={document.until} locale={locale} isFirstVisit={isFirstVisit} />

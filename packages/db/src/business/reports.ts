@@ -6,6 +6,7 @@ import {
   SHOWCASE_MESSAGES,
   shiftDate,
   todayJakarta,
+  type ClientLocale,
   type Period,
   type ProjectStatus,
   type ReportContent,
@@ -148,6 +149,8 @@ export async function getReport(id: string): Promise<ReportDetail | null> {
 }
 
 export type ShowcaseProject = {
+  /** The language of the client. */
+  locale: ClientLocale;
   id: string;
   clientId: string;
   clientName: string;
@@ -165,6 +168,7 @@ export async function listShowcaseProjects(): Promise<ShowcaseProject[]> {
       id: clientProjects.id,
       clientId: clientProjects.clientId,
       clientName: clients.name,
+      locale: clients.locale,
       name: clientProjects.name,
       units: clientProjects.units,
       status: clientProjects.status,

@@ -17,6 +17,12 @@ export const ROLES = {
   proposalsCreate: { proposals: { view: true, create: true, edit: true } },
   proposalsSend: { proposals: { view: true, publish: true } },
   proposalsDelete: { proposals: { view: true, delete: true } },
+  reportsView: { reports: { view: true } },
+  reportsEdit: { reports: { view: true, create: true, edit: true } },
+  portfolioView: { portfolio: { view: true } },
+  portfolioEdit: { portfolio: { view: true, create: true, edit: true } },
+  portfolioPublish: { portfolio: { view: true, publish: true } },
+  portfolioDelete: { portfolio: { view: true, delete: true } },
   /** Everything in Settings that a custom role can get. */
   settingsAll: { settings: { view: true, create: true, edit: true, delete: true } },
 } as const satisfies Record<string, Grants | 'superadmin'>;

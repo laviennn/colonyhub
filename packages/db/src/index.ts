@@ -59,3 +59,16 @@ export {
   type PortfolioListItem,
   type PortfolioRecord,
 } from './business/showcase';
+export {
+  getPublicContentOfClient,
+  getTestimonial,
+  listPublishedTestimonials,
+  listTestimonials,
+  publishTestimonial,
+  requestTestimonial,
+  withdrawTestimonial,
+  type PublicContentOfClient,
+  type TestimonialDetail,
+  type TestimonialListItem,
+  type TestimonialRecord,
+} from './business/testimonials';

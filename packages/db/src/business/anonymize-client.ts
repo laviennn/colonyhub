@@ -5,6 +5,7 @@ import { clearInputHashes, inactiveProspect, invalid, lockClient, NOT_FOUND } fr
 import { openAmount } from './finance-shared';
 import { runMutation, writeAudit, type Actor, type BusinessTx, type MutationResult } from './runtime';
 import { clearPortfolio } from './showcase';
+import { clearTestimonials } from './testimonials';
 import {
   clientAccessRecords,
   clientContacts,
@@ -97,6 +98,7 @@ const ANONYMIZE_STEPS: readonly AnonymizeStep[] = [
   clearInvoices,
   removeReports,
   clearPortfolio,
+  clearTestimonials,
   clearReviewLinks,
   clearAccessRecords,
   clearRenewals,

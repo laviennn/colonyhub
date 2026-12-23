@@ -1,5 +1,5 @@
 import { operationIdSchema, z } from '@colonyhub/content/business';
-import { anonymizeClient } from '@colonyhub/db';
+import { anonymizeClient, getPublicContentOfClient } from '@colonyhub/db';
 import { businessRoute } from '@/lib/business-route';
 import { afterShowcaseChange } from '@/lib/public-showcase';
 import { inactiveSchema, inactiveSince } from '@/lib/periods';
@@ -14,4 +14,11 @@ export const POST = businessRoute({
     if (result.ok) await afterShowcaseChange();
     return result;
   },
+});
+
+/** What will disappear along with the data, to read before confirming it. */
+export const GET = businessRoute({
+  menu: 'clients',
+  action: 'delete',
+  handler: async ({ params }) => ({ ok: true, value: await getPublicContentOfClient(params.id!) }),
 });

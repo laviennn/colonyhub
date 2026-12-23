@@ -15,10 +15,12 @@ import {
   type Locale,
   servicePageKey,
 } from '@colonyhub/content';
+import type { UnitSlug } from '@colonyhub/content/business';
 import { TrackPageEvent } from '@/components/AnalyticsBridge';
 import { Breadcrumbs } from '@/components/Breadcrumbs';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteHeader } from '@/components/SiteHeader';
+import { TestimonialBlock } from '@/components/TestimonialBlock';
 import { getPublicSettings } from '@/lib/public-settings';
 
 export async function buildServiceDetailMetadata(locale: Locale, slug: string): Promise<Metadata> {
@@ -235,6 +237,8 @@ export async function ServiceDetailPageView({ locale, slug }: { locale: Locale; 
             </div>
           </div>
         </section>
+
+        <TestimonialBlock locale={locale} unit={unit.slug as UnitSlug} />
 
         <section className="band" aria-labelledby="unit-related-h2">
           <div className="wrap band-grid">

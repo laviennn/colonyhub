@@ -12,6 +12,8 @@ import type {
 import { MAIN_ITEM, shiftDate, todayJakarta } from '@colonyhub/content/business';
 import {
   businessProfile,
+  cancelProject,
+  createProject,
   createQuickLead,
   getBusinessProfile,
   getClient,
@@ -116,6 +118,16 @@ export const data = {
         newOperation(),
       ),
     ),
+
+  /** A running project of a new client. */
+  async addProject(clientId?: string) {
+    const client = clientId ? { id: clientId, name: '' } : await data.addClient();
+    const input = { clientId: client.id, name: uniqueName('Website'), model: 'seed' as const, units: ['creative' as const], startOn: todayJakarta() };
+    const project = await done(createProject(input, actorOf('superadmin'), newOperation()));
+    return { ...project, clientName: client.name };
+  },
+  cancelProject: ({ id, revision }: { id: string; revision: number }) =>
+    done(cancelProject(id, { reason: 'Uji', confirmOpenItems: { deliverables: 0, milestones: 0 } }, revision, actorOf('superadmin'), newOperation())),
 
   /** Complete, so it can be sent as it is. */
   proposalDraft: (overrides: Partial<ProposalDraft> = {}): ProposalDraft => ({

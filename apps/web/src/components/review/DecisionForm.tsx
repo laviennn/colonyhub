@@ -81,6 +81,7 @@ export function DecisionForm({
   subject,
   decisions = DECISIONS,
   extras = [],
+  nameKey,
   hasApprovalNote = true,
 }: {
   itemRef: string;
@@ -90,6 +91,8 @@ export function DecisionForm({
   /** The answers this kind of document can get. */
   decisions?: ReviewDecision[];
   extras?: ExtraField[];
+  /** When the payload has the name too: the key for it, so that nobody types their name twice. */
+  nameKey?: string;
   /** Whether an approval can come with a message. */
   hasApprovalNote?: boolean;
 }) {
@@ -180,7 +183,7 @@ export function DecisionForm({
     isBusy.current = true;
     setIsSending(true);
     setFailure(null);
-    const outcome = await submit(itemRef, draft, draft.decision === 'setuju' ? extras : []);
+    const outcome = await submit(itemRef, draft, draft.decision === 'setuju' && extras.length > 0 ? payloadOf(extras, draft, nameKey) : null);
     isBusy.current = false;
     setIsSending(false);
     if (outcome.kind === 'recorded') {
@@ -498,13 +501,15 @@ function shownExtra(field: ExtraField, value: string): string {
   return field.kind === 'consent' ? field.label : value;
 }
 
-const payloadOf = (extras: ExtraField[], typed: Record<string, string>) =>
-  Object.fromEntries(
+const payloadOf = (extras: ExtraField[], draft: Draft, nameKey: string | undefined) => ({
+  ...(nameKey && { [nameKey]: draft.name }),
+  ...Object.fromEntries(
     extras.map(({ kind, name }) => {
-      const value = typed[name] ?? '';
+      const value = draft.extras[name] ?? '';
       return [name, kind === 'text' ? value || null : value === 'true'];
     }),
-  );
+  ),
+});
 
 function readText(form: HTMLFormElement, name: string): string {
   return String(new FormData(form).get(name) ?? '').trim().replace(/\r\n?/g, '\n');
@@ -528,16 +533,15 @@ type Outcome =
   | { kind: 'closed' | 'refused' | 'unknown' };
 
 /** `unknown` is every case in which the answer may have been stored. Sending the same again is safe. */
-async function submit(itemRef: string, { decision, name, note, extras: typed }: Draft, extras: ExtraField[]): Promise<Outcome> {
+async function submit(itemRef: string, { decision, name, note }: Draft, payload: object | null): Promise<Outcome> {
   // By hand, because AbortSignal.timeout is missing on phones that are a few years old.
   const waiting = new AbortController();
   const timer = setTimeout(() => waiting.abort(), ANSWER_LIMIT_MS);
-  const payload = extras.length > 0 ? { payload: payloadOf(extras, typed) } : {};
   try {
     const response = await fetch(reviewEndpoint(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, decisions: [{ itemRef, decision, note: note || null, ...payload }] }),
+      body: JSON.stringify({ name, decisions: [{ itemRef, decision, note: note || null, ...(payload && { payload }) }] }),
       signal: waiting.signal,
     });
     if (response.status >= 500) return { kind: 'unknown' };
