@@ -3,6 +3,10 @@ import type {
   AccessRecordInput,
   BusinessProfileInput,
   ClientInput,
+  DeliverableInput,
+  MilestoneInput,
+  ProjectInput,
+  TeamMemberInput,
   ProposalDraft,
   ProposalInput,
   QuickLeadInput,
@@ -12,11 +16,13 @@ import type {
 import { MAIN_ITEM, shiftDate, todayJakarta } from '@colonyhub/content/business';
 import {
   businessProfile,
+  createProject,
   createQuickLead,
   getBusinessProfile,
   getClient,
   getLead,
   getPostgresDb,
+  getProject,
   getProposal,
   getRenewal,
   listClients,
@@ -28,10 +34,14 @@ import {
   saveAccessRecord,
   saveBusinessProfile,
   saveClient,
+  saveDeliverable,
+  saveMilestone,
   saveProposal,
   saveRenewal,
+  saveTeamMember,
   sendProposal,
   submitReviewDecisions,
+  teamLoad,
   updateLead,
   type Actor,
   type LeadRecord,
@@ -205,6 +215,32 @@ export const data = {
     return async () => void (await sql.unsafe(`DROP FUNCTION IF EXISTS ${trigger}() CASCADE`));
   },
   projectsNamed: async (name: string) => (await listProjectBoard()).items.filter((project) => project.name === name),
+
+  /** Made by hand, for a new client unless `clientId` is given. */
+  addProject: async (overrides: Partial<ProjectInput> = {}) => {
+    const clientId = overrides.clientId ?? (await data.addClient()).id;
+    const input = { name: uniqueName('Proyek'), model: 'seed' as const, units: ['creative' as const], startOn: todayJakarta() };
+    return done(createProject({ ...input, ...overrides, clientId }, actorOf('superadmin'), newOperation()));
+  },
+  addDeliverable: (projectId: string, overrides: Partial<DeliverableInput> = {}) =>
+    done(
+      saveDeliverable({ projectId, unit: 'creative', title: uniqueName('Logo'), ...overrides }, actorOf('superadmin'), newOperation()),
+    ),
+  addMilestone: (projectId: string, overrides: Partial<MilestoneInput> = {}) =>
+    done(
+      saveMilestone(
+        { projectId, title: uniqueName('Termin'), ...overrides },
+        { canSeeMoney: true },
+        actorOf('superadmin'),
+        newOperation(),
+      ),
+    ),
+  addMember: (overrides: Partial<TeamMemberInput> = {}) =>
+    done(
+      saveTeamMember({ name: uniqueName('Rina'), kind: 'tim', units: ['creative'], ...overrides }, actorOf('superadmin'), newOperation()),
+    ),
+  project: getProject,
+  member: async (id: string) => (await teamLoad(todayJakarta(), { memberId: id })).items[0]!.member,
 
   /** Changes a proposal the way a colleague would while a test has it open. */
   async changeProposal(id: string, change: Partial<ProposalDraft>) {
