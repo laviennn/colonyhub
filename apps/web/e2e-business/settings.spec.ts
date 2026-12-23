@@ -59,6 +59,10 @@ test.describe('Business profile', () => {
     const { revision } = await data.fillProfile({ bankAccounts: [first, second] });
     await open(page, '/settings');
 
+    const confirmations: unknown[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'PATCH') confirmations.push(request.postDataJSON().confirmBankChange);
+    });
     let panel = await openForm(page);
     await panel.getByLabel('Telepon').fill('021 555 0199');
     await save(panel);
@@ -90,6 +94,15 @@ test.describe('Business profile', () => {
       bankAccounts: [first, { ...second, number: '9876543211' }],
       revision: revision + 3,
     });
+    expect(confirmations).toEqual([undefined, true, true]);
+  });
+
+  test('the API refuses another bank account without the confirmation', async ({ data, api }) => {
+    const { revision, ...input } = await data.fillProfile();
+    const bankAccounts = [{ ...input.bankAccounts[0]!, number: '1234567899' }];
+    const answer = await api.change(PROFILE, revision, { ...input, bankAccounts });
+    expect([answer.status, answer.body.code]).toEqual([422, 'bank_change_unconfirmed']);
+    expect(await data.profile()).toEqual({ ...input, revision });
   });
 
   test('closing the panel asks about a removed account', async ({ page, data }) => {

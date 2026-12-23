@@ -1,4 +1,4 @@
-import { businessProfileInputSchema } from '@colonyhub/content/business';
+import { businessProfileInputSchema, z } from '@colonyhub/content/business';
 import { getBusinessProfile, saveBusinessProfile } from '@colonyhub/db';
 import { businessRoute, changeBody } from '@/lib/business-route';
 
@@ -14,7 +14,9 @@ export const PATCH = businessRoute({
   menu: 'settings',
   action: 'edit',
   superadminOnly: true,
-  schema: changeBody(businessProfileInputSchema, { from: 0 }),
+  schema: changeBody(businessProfileInputSchema, { from: 0 }).extend({ confirmBankChange: z.boolean().optional() }),
   handler: async ({ input, actor }) =>
-    saveBusinessProfile(input.patch, input.expectedRevision, actor, input.operationId),
+    saveBusinessProfile(input.patch, input.expectedRevision, actor, input.operationId, {
+      confirmBankChange: input.confirmBankChange,
+    }),
 });

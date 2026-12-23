@@ -118,6 +118,38 @@ export const proposalDraftSchema: z.ZodType<ProposalDraft> = z
     });
   });
 
+/* ---------------------------------------------------------------- exclusions */
+
+/** What the service pages call a unit when they say that it does the work. */
+const HANDLING_NAMES: Record<UnitSlug, string> = {
+  strategy: 'Strategy Unit',
+  creative: 'Creative Unit',
+  'web-development': 'Build Unit',
+  growth: 'Growth Unit',
+  social: 'Social Unit',
+  'data-analytics': 'Data Unit',
+};
+
+/** The unit an exclusion leaves the work to, as in `… (ditangani Build Unit)`. Null when it names none. */
+export function unitHandling(exclusion: string): UnitSlug | null {
+  const name = /\((?:ditangani|handled by) ([^()]+)\)$/i.exec(exclusion.trim())?.[1];
+  return UNIT_SLUGS.find((unit) => HANDLING_NAMES[unit] === name) ?? null;
+}
+
+/**
+ * Drops what the proposal would exclude and include at once: work that is left to a unit which is part
+ * of it. Apply it again when the units of a draft change.
+ */
+export function withoutHandledExclusions<T extends { text: string }>(
+  exclusions: readonly T[],
+  units: readonly UnitSlug[],
+): T[] {
+  return exclusions.filter(({ text }) => {
+    const unit = unitHandling(text);
+    return unit === null || !units.includes(unit);
+  });
+}
+
 /* ---------------------------------------------------------------- totals */
 
 function exactSum(amounts: number[]): number {
@@ -145,7 +177,7 @@ export function proposalTotals({ lines }: ProposalDraft): { once: number; monthl
 /** What to tell the person who wants to send, for every code. */
 export const PROPOSAL_MESSAGES = {
   text_required: 'Teks ini belum diisi. Isi, atau hapus barisnya.',
-  amount_required: 'Nominal masih Rp0. Isi, atau hapus barisnya.',
+  amount_required: 'Semua harga masih Rp0. Isi nominal paling sedikit satu baris.',
   scope_empty: 'Isi paling sedikit satu cakupan.',
   lines_empty: 'Isi paling sedikit satu baris harga.',
   unit_required: 'Pilih unit untuk baris jasa ini.',
@@ -173,9 +205,6 @@ export function validateProposalForSend(
   const needText = (text: string, path: string) => {
     if (text.trim() === '') report('text_required', path);
   };
-  const needAmount = (amount: number, path: string) => {
-    if (amount === 0) report('amount_required', path);
-  };
   const needSelected = (unit: UnitSlug, path: string) => {
     if (!draft.units.includes(unit)) report('unit_not_selected', path);
   };
@@ -189,12 +218,13 @@ export function validateProposalForSend(
   });
   draft.exclusions.forEach(({ text }, index) => needText(text, `exclusions.${index}.text`));
 
+  // One line may be free, such as a consultation, but a proposal without any price is unfinished.
   if (draft.lines.length === 0) report('lines_empty', 'lines');
-  draft.lines.forEach(({ unit, kind, description, amount }, index) => {
+  else if (draft.lines.every(({ amount }) => amount === 0)) report('amount_required', 'lines');
+  draft.lines.forEach(({ unit, kind, description }, index) => {
     if (unit) needSelected(unit, `lines.${index}.unit`);
     else if (kind === 'jasa') report('unit_required', `lines.${index}.unit`);
     needText(description, `lines.${index}.description`);
-    needAmount(amount, `lines.${index}.amount`);
   });
 
   draft.milestones.forEach(({ title }, index) => needText(title, `milestones.${index}.title`));
@@ -204,10 +234,9 @@ export function validateProposalForSend(
   }
   const milestones = new Set(draft.milestones.map(({ id }) => id));
   const billed = new Set<string>();
-  draft.installments.forEach(({ label, amount, milestoneId, dueOn }, index) => {
+  draft.installments.forEach(({ label, milestoneId, dueOn }, index) => {
     const path = `installments.${index}`;
     needText(label, `${path}.label`);
-    needAmount(amount, `${path}.amount`);
     if (milestoneId === null) return;
     if (!milestones.has(milestoneId)) report('milestone_unknown', `${path}.milestoneId`);
     else if (billed.has(milestoneId)) report('milestone_reused', `${path}.milestoneId`);

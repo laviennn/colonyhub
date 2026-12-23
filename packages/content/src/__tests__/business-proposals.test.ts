@@ -8,9 +8,13 @@ import {
   proposalTotals,
   randomUuid,
   validateProposalForSend,
+  unitHandling,
+  withoutHandledExclusions,
   type ProposalDraft,
+  type UnitSlug,
 } from '../business';
 import { SERVICE_DETAILS } from '../service-details';
+import { COLONY_UNITS } from '../services';
 
 const TODAY = '2027-01-08';
 const UNTIL = '2027-01-31';
@@ -75,15 +79,54 @@ describe('buildProposalDraft', () => {
     expect(scope).toHaveLength(12);
   });
 
-  it('names every published exclusion once', () => {
-    for (const model of ['seed', 'grow', 'scale'] as const) {
-      for (const locale of ['id', 'en'] as const) {
-        const texts = build(model, locale).exclusions.map(({ text }) => text);
-        const published = MODEL_UNITS[model].flatMap((unit) => detailsOf(unit).exclusions[locale]);
-        expect(new Set(texts)).toEqual(new Set(published));
+  it('names the published exclusions once, except work that an included unit does', () => {
+    for (const locale of ['id', 'en'] as const) {
+      const textsOf = (units: UnitSlug[]) => build('scale', locale, units).exclusions.map(({ text }) => text);
+      const published = (units: readonly UnitSlug[]) => units.flatMap((unit) => detailsOf(unit).exclusions[locale]);
+      const handled = (texts: string[]) => texts.map(unitHandling).filter(Boolean);
+
+      expect(handled(textsOf(['strategy'])), locale).toEqual(['creative', 'web-development']);
+      expect(textsOf(['creative'])).toEqual(published(['creative']));
+      expect(handled(textsOf(['creative']))).toEqual(['web-development', 'growth', 'social']);
+      // Seed: the logo and the CMS are part of it; ads and moderation are not.
+      expect(new Set(handled(textsOf([...MODEL_UNITS.seed])))).toEqual(new Set(['growth', 'social']));
+      expect(handled(textsOf([...UNIT_SLUGS]))).toEqual([]);
+
+      for (const units of [MODEL_UNITS.seed, MODEL_UNITS.grow, MODEL_UNITS.scale]) {
+        const texts = textsOf([...units]);
         expect(texts).toHaveLength(new Set(texts).size);
+        // Nothing else is dropped.
+        const rest = published(units).filter((text) => !texts.includes(text));
+        expect(rest.every((text) => units.includes(unitHandling(text)!))).toBe(true);
       }
     }
+  });
+
+  it('knows every unit that the published exclusions name', () => {
+    for (const locale of ['id', 'en'] as const) {
+      const named = SERVICE_DETAILS.flatMap(({ exclusions }) => exclusions[locale]).filter((text) =>
+        /\bunit\b|ditangani|handled by/i.test(text),
+      );
+      // A new wording or a new name must be added to the code, or the contradiction comes back unseen.
+      for (const text of named) expect(unitHandling(text), text).not.toBeNull();
+      expect(named).toHaveLength(6);
+    }
+    for (const slug of UNIT_SLUGS) {
+      const { officialName } = COLONY_UNITS.find((unit) => unit.slug === slug)!;
+      expect(unitHandling(`Pekerjaan lain (ditangani ${officialName})`)).toBe(slug);
+      expect(unitHandling(`Other work (handled by ${officialName})`)).toBe(slug);
+    }
+    for (const text of ['Foto (ditangani Video Unit)', 'Social Unit', 'Anggaran iklan', '']) {
+      expect(unitHandling(text), text).toBeNull();
+    }
+  });
+
+  it('can be filtered again when the units of a draft change', () => {
+    const { exclusions } = build('seed', 'id', ['creative']);
+    const own = { id: randomUuid(), text: 'Foto produk' };
+    const kept = withoutHandledExclusions([...exclusions, own], ['creative', 'web-development', 'growth']);
+    expect(kept).toEqual([exclusions.find(({ text }) => unitHandling(text) === 'social'), own]);
+    expect(exclusions).toHaveLength(3);
   });
 
   it('uses the units it is given, each once and in the order of the site', () => {
@@ -320,11 +363,18 @@ describe('validateProposalForSend', () => {
       'text_required scope.0.text',
       'text_required exclusions.0.text',
       'text_required lines.0.description',
-      'amount_required lines.1.amount',
       'text_required milestones.0.title',
       'text_required installments.0.label',
-      'amount_required installments.1.amount',
     ]);
+  });
+
+  it('sends a free line, but not a proposal that is free altogether', () => {
+    const free = line(0, { description: 'Konsultasi awal' });
+    expect(problems({ lines: [line(10_000_000), free] })).toEqual([]);
+    const lines = [line(5, { billing: 'bulanan' }), free];
+    expect(problems({ lines, monthly, installments: [] })).toEqual([]);
+    expect(problems({ lines: [free, line(0)], installments: [] })).toEqual(['amount_required lines']);
+    expect(problems({ lines: [], installments: [] })).toEqual(['lines_empty lines']);
   });
 
   it('gives every problem at once, each with a message and a path in the draft', () => {

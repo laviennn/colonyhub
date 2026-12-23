@@ -1,7 +1,7 @@
 import type { Locale } from '../locales';
 import { SERVICE_DETAILS } from '../service-details';
 import { UNIT_SLUGS, type Model, type UnitSlug } from './common';
-import type { ProposalDraft } from './proposals';
+import { withoutHandledExclusions, type ProposalDraft } from './proposals';
 import { randomUuid } from './uuid';
 
 /*
@@ -27,6 +27,7 @@ export function buildProposalDraft({
     if (!service) throw new Error(`The site has no service page for ${unit}.`);
     return { unit, deliverables: service.deliverables[locale], exclusions: service.exclusions[locale] };
   });
+  const exclusions = [...new Set(services.flatMap((service) => service.exclusions))];
   return {
     title,
     model,
@@ -34,7 +35,10 @@ export function buildProposalDraft({
     units: chosen,
     summary: '',
     scope: services.flatMap(({ unit, deliverables }) => deliverables.map((text) => ({ id: randomUuid(), unit, text }))),
-    exclusions: [...new Set(services.flatMap(({ exclusions }) => exclusions))].map((text) => ({ id: randomUuid(), text })),
+    exclusions: withoutHandledExclusions(
+      exclusions.map((text) => ({ id: randomUuid(), text })),
+      chosen,
+    ),
     lines: [],
     milestones: [],
     installments: [],

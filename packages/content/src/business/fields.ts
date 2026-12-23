@@ -8,26 +8,33 @@ export const emailSchema = z.string().trim().toLowerCase().max(254).email();
 /** Control characters, and halves of an emoji, which Postgres refuses inside jsonb. */
 const UNSTORABLE = /[\u0000-\u0009\u000b-\u001f\u007f]|\p{Surrogate}/u;
 
-function storable(max: number) {
+/**
+ * What nobody sees: control characters, signs that turn the direction of the text around, and
+ * characters without a width. With them two different names can look the same.
+ */
+const UNSEEN =
+  /[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]|\p{Surrogate}/u;
+
+function textWithout(refused: RegExp, max: number) {
   return z
     .string()
     .max(max, `Paling panjang ${max.toLocaleString('id-ID')} karakter.`)
-    .refine((text) => !UNSTORABLE.test(text), 'Teks memuat karakter yang tidak bisa disimpan.');
+    .refine((text) => !refused.test(text), 'Teks memuat karakter yang tidak terlihat atau rusak. Ketik ulang teksnya.');
 }
 
-/** One line of text: line breaks and repeated spaces become one space. */
+/** A name or another line of text: line breaks and repeated spaces become one space. */
 export function line(max: number) {
   return z
     .string()
     .transform((text) => text.replace(/\s+/g, ' ').trim())
-    .pipe(storable(max));
+    .pipe(textWithout(UNSEEN, max));
 }
 
 export function paragraph(max: number) {
   return z
     .string()
     .transform((text) => text.replace(/\r\n?/g, '\n').replaceAll('\t', ' ').trim())
-    .pipe(storable(max));
+    .pipe(textWithout(UNSTORABLE, max));
 }
 
 const REQUIRED = 'Wajib diisi.';

@@ -31,7 +31,9 @@ const input = (overrides: Partial<BusinessProfileInput> = {}): BusinessProfileIn
 describe.skipIf(!databaseUrl)('business profile', () => {
   const { state } = useClientDatabase();
   const save = (overrides: Partial<BusinessProfileInput>, expectedRevision: number, actor = state.actor) =>
-    saveBusinessProfile(input(overrides), expectedRevision, actor, op());
+    saveBusinessProfile(input(overrides), expectedRevision, actor, op(), { confirmBankChange: true });
+  const saveUnconfirmed = (overrides: Partial<BusinessProfileInput>, expectedRevision: number) =>
+    saveBusinessProfile(input(overrides), expectedRevision, state.actor, op());
   const auditRows = () =>
     getPostgresDb()
       .select()
@@ -46,7 +48,7 @@ describe.skipIf(!databaseUrl)('business profile', () => {
     expect(await getBusinessProfile()).toEqual(saved);
     expect(isUuid(BUSINESS_PROFILE_ENTITY_ID)).toBe(true);
     expect(await auditRows()).toMatchObject([
-      { action: 'business_profile.create', entityId: BUSINESS_PROFILE_ENTITY_ID, actorId: state.actor.userId, fields: [] },
+      { action: 'business_profile.create', entityId: BUSINESS_PROFILE_ENTITY_ID, actorId: state.actor.userId },
     ]);
   });
 
@@ -78,13 +80,48 @@ describe.skipIf(!databaseUrl)('business profile', () => {
 
   it('answers a repeated save with the first result', async () => {
     const operationId = op();
-    const send = () => saveBusinessProfile(input(), 0, state.actor, operationId);
+    const confirmed = { confirmBankChange: true };
+    const send = () => saveBusinessProfile(input(), 0, state.actor, operationId, confirmed);
     const [first, second] = await Promise.all([send(), send()]);
     expect([first, second].map((result) => result.ok && result.replayed).sort()).toEqual([false, true]);
     expect(await getBusinessProfile()).toMatchObject({ revision: 1 });
-    expect(await saveBusinessProfile(input({ phone: '021 9999' }), 0, state.actor, operationId)).toEqual(
+    expect(await saveBusinessProfile(input({ phone: '021 9999' }), 0, state.actor, operationId, confirmed)).toEqual(
       refused('operation_reused'),
     );
+    // Without the confirmation it is another request.
+    expect(await saveBusinessProfile(input(), 0, state.actor, operationId)).toEqual(refused('operation_reused'));
+  });
+
+  it('changes a bank account only when that is confirmed', async () => {
+    const unconfirmed = refused('bank_change_unconfirmed');
+    expect(await saveUnconfirmed({}, 0)).toEqual(unconfirmed);
+    expect(await getBusinessProfile()).toBeNull();
+    expect(await auditRows()).toEqual([]);
+
+    await done(save({ bankAccounts: [FIRST, SECOND] }, 0));
+    const typo = { ...SECOND, number: '9876543211' };
+    for (const bankAccounts of [[FIRST, typo], [FIRST], [], [FIRST, SECOND, { ...FIRST, bank: 'Bank Baru' }]]) {
+      expect(await saveUnconfirmed({ bankAccounts }, 1)).toEqual(unconfirmed);
+    }
+    expect(await getBusinessProfile()).toMatchObject({ bankAccounts: [FIRST, SECOND], revision: 1 });
+    expect(await auditRows()).toHaveLength(1);
+    // Someone who saw an older profile is told that first.
+    expect(await saveUnconfirmed({ bankAccounts: [typo] }, 0)).toMatchObject({ reason: 'conflict', currentRevision: 1 });
+    await done(save({ bankAccounts: [FIRST, typo] }, 1));
+    expect(await getBusinessProfile()).toMatchObject({ bankAccounts: [FIRST, typo], revision: 2 });
+  });
+
+  it('needs no confirmation when the accounts stay the same, in any order', async () => {
+    await done(saveUnconfirmed({ bankAccounts: [] }, 0));
+    await done(save({ bankAccounts: [FIRST, SECOND] }, 1));
+    await done(saveUnconfirmed({ bankAccounts: [FIRST, SECOND], phone: '021 555 0101' }, 2));
+    await done(saveUnconfirmed({ bankAccounts: [SECOND, FIRST] }, 3));
+    expect(await getBusinessProfile()).toMatchObject({ bankAccounts: [SECOND, FIRST], revision: 4 });
+  });
+
+  it('names no field in the audit that the first save left empty', async () => {
+    await done(saveUnconfirmed({ bankAccounts: [], documentFooter: { id: '', en: '' } }, 0));
+    expect((await auditRows())[0]!.fields).toEqual(['legalName', 'address', 'email', 'phone']);
   });
 
   it('audits the names of the changed fields only', async () => {
@@ -94,7 +131,7 @@ describe.skipIf(!databaseUrl)('business profile', () => {
     await done(save({ bankAccounts: [FIRST, SECOND], phone: '021 555 0101', documentFooter: { id: '', en: '' } }, 3));
     const rows = await auditRows();
     expect(rows.map(({ action, fields }) => [action, fields])).toEqual([
-      ['business_profile.create', []],
+      ['business_profile.create', ['legalName', 'address', 'email', 'phone', 'bankAccounts', 'documentFooter']],
       // Nothing changed, also when Postgres gives the keys back in another order.
       ['business_profile.update', []],
       ['business_profile.update', ['phone', 'bankAccounts']],

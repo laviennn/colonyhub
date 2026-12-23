@@ -23,6 +23,8 @@ export type SubmitOptions<V extends FormValues, T> = {
   send: (mutation: Mutation) => Promise<Answer<T> | null>;
   url: string;
   toBody: (values: V) => unknown;
+  /** What a change says next to its `patch`, such as a confirmation. */
+  extra?: Record<string, unknown>;
   /** Where to read the record again, and how to find it in the answer. Null when it is gone. */
   latest?: { url: string; read: (value: never) => Stored<V> | null };
   /** Gets what was sent too, because the fields may have changed since. The form waits for it. */
@@ -51,12 +53,12 @@ export function createRecordForm<V extends FormValues>({
   const { getState, update } = store;
   const fail = (reason: Refusal) => update({ refusal: reason, failures: getState().failures + 1 });
 
-  const save = async <T>({ send, url, toBody, latest, onSaved }: SubmitOptions<V, T>) => {
+  const save = async <T>({ send, url, toBody, extra, latest, onSaved }: SubmitOptions<V, T>) => {
     const { values: sent, revision: expectedRevision } = getState();
     const answer = await send(
       expectedRevision === undefined
         ? { method: 'POST', url, body: { input: toBody(sent) } }
-        : { method: 'PATCH', url, body: { expectedRevision, patch: toBody(sent) } },
+        : { method: 'PATCH', url, body: { ...extra, expectedRevision, patch: toBody(sent) } },
     );
     if (!answer) return;
     if (answer.ok) {

@@ -1,8 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import type { BankAccount } from '@colonyhub/content/business';
-import type { BankAccountChange } from './bank-accounts';
+import type { BankAccount, BankAccountChange } from '@colonyhub/content/business';
 
 const titleOf = ({ from, to }: BankAccountChange) => (from && to ? 'Diubah' : to ? 'Ditambah' : 'Dihapus');
 

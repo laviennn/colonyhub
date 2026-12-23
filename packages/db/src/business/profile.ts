@@ -1,6 +1,11 @@
 import { eq, sql } from 'drizzle-orm';
-import type { BusinessProfile, BusinessProfileInput } from '@colonyhub/content/business';
-import { changedFields, conflict } from './client-lock';
+import {
+  bankAccountChanges,
+  type BankAccount,
+  type BusinessProfile,
+  type BusinessProfileInput,
+} from '@colonyhub/content/business';
+import { changedFields, conflict, invalid } from './client-lock';
 import { getBusinessDb, runMutation, writeAudit, type Actor, type BusinessTx, type MutationResult } from './runtime';
 import { businessProfile, documentCounters } from './schema';
 
@@ -8,6 +13,22 @@ import { businessProfile, documentCounters } from './schema';
 export const BUSINESS_PROFILE_ENTITY_ID = '00000000-0000-4000-8000-000000000001';
 
 const theProfile = eq(businessProfile.id, 1);
+
+/** What the first save is compared with. */
+const EMPTY: BusinessProfileInput = {
+  legalName: '',
+  address: '',
+  email: '',
+  phone: '',
+  taxId: null,
+  bankAccounts: [],
+  documentFooter: { id: '', en: '' },
+};
+
+const UNCONFIRMED = invalid(
+  'bank_change_unconfirmed',
+  'Rekening berubah dan belum dikonfirmasi. Periksa perubahannya, lalu simpan lagi.',
+);
 
 /** Postgres gives the keys inside jsonb in an order of its own, so they are put in ours to compare. */
 function toProfile(row: typeof businessProfile.$inferSelect): BusinessProfile {
@@ -40,12 +61,16 @@ export async function getBusinessProfile(): Promise<BusinessProfile | null> {
 /**
  * Replaces the whole profile. The first save expects revision 0; when two people make it at the same
  * moment, one gets a conflict instead of losing what the other entered.
+ *
+ * Clients pay to these bank accounts, so other accounts than the stored ones are refused with
+ * `bank_change_unconfirmed` until someone has confirmed the change.
  */
 export async function saveBusinessProfile(
   input: BusinessProfileInput,
   expectedRevision: number,
   actor: Actor,
   operationId: string,
+  { confirmBankChange = false }: { confirmBankChange?: boolean } = {},
 ): Promise<MutationResult<BusinessProfile>> {
   const values: BusinessProfileInput = {
     legalName: input.legalName,
@@ -61,15 +86,18 @@ export async function saveBusinessProfile(
     const [row] = await tx.select().from(businessProfile).where(theProfile).for('update');
     return row ? toProfile(row) : null;
   };
+  const mayStoreAccounts = (current: readonly BankAccount[]) =>
+    confirmBankChange || bankAccountChanges(current, values.bankAccounts).length === 0;
   return runMutation({
     actor,
     operationId,
     kind: 'business_profile.save',
-    input: { values, expectedRevision },
+    input: { values, expectedRevision, confirmBankChange },
     run: async (tx) => {
       let stored = await lockProfile(tx);
       if (!stored) {
         if (expectedRevision !== 0) return conflict(0);
+        if (!mayStoreAccounts([])) return UNCONFIRMED;
         // Waits for another first save, and makes nothing when that one has committed.
         const [created] = await tx
           .insert(businessProfile)
@@ -77,12 +105,13 @@ export async function saveBusinessProfile(
           .onConflictDoNothing({ target: businessProfile.id })
           .returning({ id: businessProfile.id });
         if (created) {
-          await writeAudit(tx, { ...audit, action: 'business_profile.create' });
+          await writeAudit(tx, { ...audit, action: 'business_profile.create', fields: changedFields(EMPTY, values) });
           return { entityId: BUSINESS_PROFILE_ENTITY_ID };
         }
         stored = (await lockProfile(tx))!;
       }
       if (stored.revision !== expectedRevision) return conflict(stored.revision);
+      if (!mayStoreAccounts(stored.bankAccounts)) return UNCONFIRMED;
       await tx
         .update(businessProfile)
         .set({ ...values, revision: stored.revision + 1, updatedAt: new Date() })

@@ -114,7 +114,7 @@ export const data = {
       ...overrides,
     };
     const revision = (await getBusinessProfile())?.revision ?? 0;
-    return done(saveBusinessProfile(input, revision, actorOf('superadmin'), newOperation()));
+    return done(saveBusinessProfile(input, revision, actorOf('superadmin'), newOperation(), { confirmBankChange: true }));
   },
 
   /** Changes a lead the way a colleague would while a test has it open. */

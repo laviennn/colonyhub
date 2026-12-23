@@ -166,3 +166,10 @@ it('forgets the messages of a list as soon as something in the list changes', as
   form.set('rows', ['b']);
   expect(form.getState().refusal!.issues).toEqual({ name: 'Wajib diisi.', rowsNote: 'Lain.' });
 });
+
+it('sends what belongs to the request next to the patch', async () => {
+  const form = changeForm();
+  fetchMock.mockImplementation(async () => json(200, { ok: true, value: stored() }));
+  await form.submit({ ...options, extra: { confirmBankChange: true } });
+  expect(sent(0)).toEqual({ operationId: expect.any(String), expectedRevision: 1, patch: { name: 'Contoh', note: '' }, confirmBankChange: true });
+});

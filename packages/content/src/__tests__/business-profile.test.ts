@@ -72,4 +72,28 @@ describe('businessProfileInputSchema', () => {
       expect(issuesOf({ ...profile, phone }), phone).toEqual(['phone']);
     }
   });
+
+  it('refuses characters nobody can see in names and short texts', () => {
+    const unseen = ['\u0000', '\u001b', '\u0085', '\u00ad', '\u061c', '\u200b', '\u200c', '\u200d', '\u200e', '\u200f'];
+    unseen.push('\u202a', '\u202e', '\u2060', '\u2066', '\u2069');
+    for (const character of unseen) {
+      const code = character.codePointAt(0)!.toString(16);
+      const text = `PT Contoh${character} Satu`;
+      expect(issuesOf({ ...profile, legalName: text }), code).toEqual(['legalName']);
+      expect(issuesOf(accounts({ ...account, holder: text })), code).toEqual(['bankAccounts.0.holder']);
+      expect(issuesOf(accounts({ ...account, bank: character })), code).toEqual(['bankAccounts.0.bank']);
+    }
+    // These count as spaces, so they become one that can be seen.
+    expect(businessProfileInputSchema.parse({ ...profile, legalName: '\ufeffPT\u00a0Contoh\u2028Satu\t' }).legalName).toBe(
+      'PT Contoh Satu',
+    );
+  });
+
+  it('takes names from everywhere as they are written', () => {
+    const names = ["Siti Nur'aini", 'Muhammad Ma’ruf', 'I Gusti Ngurah-Rai, S.T.', 'André Müller-Lüdenscheidt', 'Nguyễn Thị Ánh'];
+    names.push('Zoe\u0308 Contoh', 'محمد بن سلمان', '山田 太郎', 'Дмитрий Ёлкин', 'प्रिया शर्मा', 'PT Contoh & Rekan (Persero) Tbk.', 'Kopi ☕️ Contoh 🐜');
+    for (const legalName of names) {
+      expect(businessProfileInputSchema.parse({ ...profile, legalName }).legalName).toBe(legalName);
+    }
+  });
 });

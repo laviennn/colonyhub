@@ -63,9 +63,10 @@ CREATE TABLE "proposals" (
   "revision" integer NOT NULL DEFAULT 1,
   "created_at" timestamptz NOT NULL DEFAULT now(),
   "updated_at" timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT "proposals_sent_check" CHECK (
-    "status" IN ('draft', 'dibatalkan') OR ("number" IS NOT NULL AND "current_version" >= 1)
-  )
+  -- The number comes with the first version and stays, also when the proposal is a draft again.
+  CONSTRAINT "proposals_number_check" CHECK (("number" IS NULL) = ("current_version" = 0)),
+  CONSTRAINT "proposals_sent_check" CHECK ("status" IN ('draft', 'dibatalkan') OR "current_version" >= 1),
+  CONSTRAINT "proposals_approved_check" CHECK ("status" <> 'disetujui' OR "decided_at" IS NOT NULL)
 );
 
 CREATE UNIQUE INDEX "proposals_number_uidx" ON "proposals" ("number");

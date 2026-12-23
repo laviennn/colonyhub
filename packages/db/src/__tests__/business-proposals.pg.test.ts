@@ -152,14 +152,25 @@ describe.skipIf(!databaseUrl)('migration 0007', () => {
 
   it('gives every proposal that was sent a number and a version', async () => {
     for (const status of ['terkirim', 'disetujui', 'ditolak', 'revisi', 'kedaluwarsa']) {
-      await expect(proposal({ status }), status).rejects.toThrow(/proposals_sent_check/);
+      await expect(proposal({ status, decided_at: new Date() }), status).rejects.toThrow(/proposals_sent_check/);
       const number = `PRO-2027-${status}`;
-      await expect(proposal({ status, number }), status).rejects.toThrow(/proposals_sent_check/);
-      await proposal({ status, number, current_version: 1 });
+      await expect(proposal({ status, number, decided_at: new Date() }), status).rejects.toThrow(/proposals_number_check/);
+      await proposal({ status, number, current_version: 1, decided_at: new Date() });
+    }
+    // Editing one that was sent makes it a draft again, with the number it has.
+    for (const status of ['draft', 'dibatalkan']) {
+      await expect(proposal({ status, current_version: 1 })).rejects.toThrow(/proposals_number_check/);
+      await expect(proposal({ status, number: 'PRO-2027-0002' })).rejects.toThrow(/proposals_number_check/);
     }
     await proposal({ status: 'dibatalkan' });
     await proposal({ number: 'PRO-2027-0001', current_version: 1 });
     await expect(proposal({ number: 'PRO-2027-0001', current_version: 1 })).rejects.toThrow(/proposals_number_uidx/);
+  });
+
+  it('knows when an approved proposal was approved', async () => {
+    const approved = { status: 'disetujui', number: 'PRO-2027-0001', current_version: 1 };
+    await expect(proposal(approved)).rejects.toThrow(/proposals_approved_check/);
+    await proposal({ ...approved, decided_at: new Date() });
   });
 
   it('never changes or deletes a version that was sent', async () => {

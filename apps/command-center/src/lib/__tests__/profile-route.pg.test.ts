@@ -46,7 +46,8 @@ async function call(body?: unknown) {
   );
   return { status: response.status, body: await response.json() };
 }
-const save = (expectedRevision: number, patch: unknown = profile()) => call({ operationId: op(), expectedRevision, patch });
+const save = (expectedRevision: number, patch: unknown = profile(), more: Record<string, unknown> = { confirmBankChange: true }) =>
+  call({ operationId: op(), expectedRevision, patch, ...more });
 const page = async () => renderToStaticMarkup(await SettingsPage());
 
 const EVERY_FLAG: MenuPermissionFlags = { view: true, create: true, edit: true, publish: true, delete: true };
@@ -67,7 +68,9 @@ describe.skipIf(!databaseUrl)('business profile in Settings', () => {
 
   const fill = async () => {
     const { user } = await signInWith('superadmin');
-    await saveBusinessProfile(profile(), 0, { userId: user.id, label: user.email, correlationId: 'tes' }, op());
+    await saveBusinessProfile(profile(), 0, { userId: user.id, label: user.email, correlationId: 'tes' }, op(), {
+      confirmBankChange: true,
+    });
   };
 
   it('lets a superadmin read, make and change it', async () => {
@@ -76,6 +79,28 @@ describe.skipIf(!databaseUrl)('business profile in Settings', () => {
     expect(await save(1, profile({ phone: '021 555 0101' }))).toMatchObject({ body: { value: { revision: 2 } } });
     expect(await save(0)).toMatchObject({ status: 409, body: { code: 'conflict', currentRevision: 2 } });
     expect(await call()).toMatchObject({ body: { value: { phone: '021 555 0101', revision: 2 } } });
+  });
+
+  it('changes a bank account only with the confirmation', async () => {
+    const unconfirmed = { status: 422, body: { ok: false, code: 'bank_change_unconfirmed' } };
+    const other = { ...ACCOUNT, number: '1234567899' };
+    for (const more of [{}, { confirmBankChange: false }]) {
+      const answer = await save(0, profile(), more);
+      expect(answer).toMatchObject(unconfirmed);
+      expect(JSON.stringify(answer.body)).not.toContain(ACCOUNT.number);
+    }
+    expect(await getBusinessProfile()).toBeNull();
+    // The refused request can be sent again with the confirmation, under the same id.
+    const request = { operationId: op(), expectedRevision: 0, patch: profile() };
+    expect(await call(request)).toMatchObject(unconfirmed);
+    expect((await call({ ...request, confirmBankChange: true })).status).toBe(200);
+
+    expect(await save(1, profile({ bankAccounts: [other] }), {})).toMatchObject(unconfirmed);
+    expect(await getBusinessProfile()).toMatchObject({ bankAccounts: [ACCOUNT], revision: 1 });
+    expect((await save(1, profile({ phone: '021 555 0101' }), {})).status).toBe(200);
+    expect((await save(2, profile({ bankAccounts: [other, ACCOUNT] }))).status).toBe(200);
+    expect((await save(3, profile({ bankAccounts: [ACCOUNT, other] }), {})).status).toBe(200);
+    expect((await save(4, profile(), { confirmBankChange: 'ya' })).status).toBe(400);
   });
 
   it('names every field that has to be corrected', async () => {

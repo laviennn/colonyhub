@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { businessProfileInputSchema, type BusinessProfile } from '@colonyhub/content/business';
+import { bankAccountChanges, businessProfileInputSchema, type BusinessProfile } from '@colonyhub/content/business';
 import { RecordFormView, TextAreaField, TextField, useRecordForm } from '../shared';
-import { accountLabel, accountsToText, bankAccountChanges, textToAccounts } from './bank-accounts';
+import { accountLabel, accountsToText, textToAccounts } from './bank-accounts';
 import { BankAccountsCheck } from './BankAccountsCheck';
 import { BankAccountsField } from './BankAccountsField';
 
@@ -64,6 +64,8 @@ export function BusinessProfileForm({
     revision: profile?.revision ?? 0,
     url: PROFILE_URL,
     toBody: toInput,
+    // Said only by the button below the list of changes. Without it the server refuses other accounts.
+    extra: isChecking ? { confirmBankChange: true } : undefined,
     latest: {
       url: PROFILE_URL,
       read: (latest: BusinessProfile | null) => latest && { values: valuesOf(latest), revision: latest.revision },
