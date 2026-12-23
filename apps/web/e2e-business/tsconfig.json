@@ -1,0 +1,4 @@
+{
+  "extends": "@colonyhub/config/tsconfig/base.json",
+  "include": ["**/*.ts", "**/*.mts", "../playwright.business.config.ts"]
+}

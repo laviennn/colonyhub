@@ -1,12 +1,8 @@
 import postgres from 'postgres';
-import { isLocalDatabase, MIGRATIONS_DIR, readConnectionTarget, runMigrations } from '../migrate';
+import { MIGRATIONS_DIR, runMigrations } from '../migrate';
+import { assertDisposableDatabase } from './disposable';
 
-/** Tests drop the whole schema, so they may only touch a local database whose name ends in _test. */
-export function assertDisposableDatabase(databaseUrl: string): void {
-  if (!isLocalDatabase(databaseUrl) || !readConnectionTarget(databaseUrl).database.endsWith('_test')) {
-    throw new Error('Tests need a database on localhost whose name ends in _test.');
-  }
-}
+export { assertDisposableDatabase };
 
 export async function dropBusinessTestSchema(databaseUrl: string): Promise<void> {
   assertDisposableDatabase(databaseUrl);

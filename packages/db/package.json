@@ -7,7 +7,9 @@
     ".": "./src/index.ts",
     "./schema": "./src/schema.ts",
     "./menus": "./src/menus.ts",
-    "./business/testing": "./src/business/testing.ts"
+    "./business/disposable": "./src/business/disposable.ts",
+    "./business/testing": "./src/business/testing.ts",
+    "./seed": "./src/seed.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

@@ -7,8 +7,9 @@
     "build": "next build",
     "start": "next start --port 3000",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
-    "test:e2e": "playwright test"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p e2e-business",
+    "test:e2e": "playwright test",
+    "test:e2e:business": "playwright test --config playwright.business.config.ts"
   },
   "dependencies": {
     "@colonyhub/content": "workspace:*",

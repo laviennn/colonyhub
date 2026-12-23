@@ -14,7 +14,8 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
-    "test:e2e": "pnpm --filter @colonyhub/web test:e2e"
+    "test:e2e": "pnpm --filter @colonyhub/web test:e2e",
+    "test:e2e:business": "pnpm --filter @colonyhub/web test:e2e:business"
   },
   "devDependencies": {
     "turbo": "^2.5.4",

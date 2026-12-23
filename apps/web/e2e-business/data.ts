@@ -1,0 +1,95 @@
+import crypto from 'node:crypto';
+import type { ClientInput, QuickLeadInput, RenewalInput } from '@colonyhub/content/business';
+import { shiftDate, todayJakarta } from '@colonyhub/content/business';
+import {
+  createQuickLead,
+  getClient,
+  getLead,
+  getRenewal,
+  listLeads,
+  saveClient,
+  saveRenewal,
+  updateLead,
+  type Actor,
+  type LeadRecord,
+  type MutationResult,
+} from '@colonyhub/db';
+import { accountOf, type Role } from './roles';
+
+/**
+ * Fictional records, written by the functions of the app itself. Quicker than the API, and they do not
+ * count for the 60 changes a minute that one account may make. A new phase adds its records here.
+ */
+const newOperation = () => crypto.randomUUID();
+
+export function actorOf(role: Role): Actor {
+  const { userId, email } = accountOf(role);
+  return { userId, label: email, correlationId: newOperation() };
+}
+
+/** The value of a change that has to succeed. */
+export async function done<T>(result: Promise<MutationResult<T>>): Promise<T> {
+  const settled = await result;
+  if (!settled.ok) throw new Error(`Refused: ${JSON.stringify(settled)}`);
+  return settled.value;
+}
+
+/** No reset between tests, so every record gets a name that no other test has. */
+export const uniqueName = (name = 'PT Contoh') => `${name} ${crypto.randomBytes(3).toString('hex')}`;
+
+/** A number of its own, or the quick form would offer the client of another test. */
+export const uniqueWhatsapp = () => `0812${crypto.randomInt(10_000_000, 99_999_999)}`;
+
+export const data = {
+  /** What the quick form sends. */
+  quickLead: (overrides: Partial<QuickLeadInput> = {}): QuickLeadInput => ({
+    clientName: uniqueName(),
+    contact: uniqueWhatsapp(),
+    source: 'instagram',
+    units: ['web-development'],
+    need: 'Website perusahaan',
+    nextActionOn: shiftDate(todayJakarta(), { days: 1 }),
+    ...overrides,
+  }),
+
+  /** A lead with its new client, or one more lead for `clientId`. */
+  async addLead(overrides: Partial<QuickLeadInput> = {}): Promise<LeadRecord & { clientName: string }> {
+    const input = data.quickLead(overrides);
+    const lead = await done(createQuickLead(input, actorOf('superadmin'), newOperation()));
+    return { ...lead, clientName: input.clientName };
+  },
+
+  addClient: (overrides: Partial<ClientInput> = {}) =>
+    done(
+      saveClient(
+        { name: uniqueName(), kind: 'perusahaan', firstSource: 'referensi', ...overrides },
+        actorOf('superadmin'),
+        newOperation(),
+      ),
+    ),
+
+  addRenewal: (overrides: Partial<RenewalInput> = {}) =>
+    done(
+      saveRenewal(
+        {
+          clientId: null,
+          kind: 'domain',
+          name: `${uniqueName('contoh')}.test`.replaceAll(' ', '-'),
+          expiresOn: shiftDate(todayJakarta(), { days: 20 }),
+          payer: 'klien',
+          ...overrides,
+        },
+        actorOf('superadmin'),
+        newOperation(),
+      ),
+    ),
+
+  /** Changes a lead the way a colleague would while a test has it open. */
+  changeLead: async (id: string, patch: Parameters<typeof updateLead>[1]) =>
+    done(updateLead(id, patch, (await getLead(id))!.revision, actorOf('clientsEdit'), newOperation())),
+
+  leadsNamed: async (q: string) => (await listLeads({ q })).items,
+  lead: getLead,
+  client: getClient,
+  renewal: getRenewal,
+};

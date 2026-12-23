@@ -97,6 +97,15 @@ describe('assertDisposableDatabase', () => {
     ).toThrow();
     expect(() => assertDisposableDatabase('')).toThrow();
   });
+
+  it('satu suite bisa meminta akhiran yang lebih panjang, untuk database miliknya sendiri', () => {
+    const refusal = /_e2e_test/;
+    expect(() => assertDisposableDatabase('postgres://localhost/colonyhub_e2e_test', '_e2e_test')).not.toThrow();
+    expect(() => assertDisposableDatabase('postgres://localhost/colonyhub_test', '_e2e_test')).toThrow(refusal);
+    expect(() =>
+      assertDisposableDatabase('postgres://localhost/x_e2e_test?database=colonyhub_test', '_e2e_test'),
+    ).toThrow(refusal);
+  });
 });
 
 describe('resetBusinessTestDatabase', () => {
