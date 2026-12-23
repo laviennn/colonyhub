@@ -27,7 +27,7 @@ export function LeadDetail({
   access: ClientAccess;
   linkToClient?: boolean;
 }) {
-  const { data: lead, error, reload } = useReading<LeadView>(`/api/business/leads/${leadId}`);
+  const { data: lead, loading, error, reload } = useReading<LeadView>(`/api/business/leads/${leadId}`);
   const [mode, setMode] = useState<Mode>('read');
   const [saved, setSaved] = useState('');
   const message = useRef<HTMLParagraphElement>(null);
@@ -38,9 +38,14 @@ export function LeadDetail({
     if (saved) message.current?.focus();
   }, [saved]);
 
-  if (error) return <RefusalAlert refusal={error} onRetry={reload} />;
-  if (!lead) return <LoadingState text="Memuat prospek…" />;
+  if (!lead) {
+    return error ? <RefusalAlert refusal={error} onRetry={reload} /> : <LoadingState text="Memuat prospek…" />;
+  }
 
+  // Until the lead is read again after a save, its revision is the old one and would look like a conflict.
+  const start = (next: Mode) => {
+    if (!loading) open(next);
+  };
   const open = (next: Mode) => {
     setSaved('');
     setMode(next);
@@ -58,6 +63,13 @@ export function LeadDetail({
 
   return (
     <div className="cc-stack">
+      {/* Next to an open form, never instead of it: what was typed there has to stay. */}
+      {error ? (
+        <RefusalAlert
+          refusal={{ ...error, message: `Data terbaru prospek ini belum termuat. ${error.message}` }}
+          onRetry={reload}
+        />
+      ) : null}
       <div ref={top} tabIndex={-1} className="cc-lead-top">
         <p className="cc-lead-title">{lead.title}</p>
         <div className="cc-list-meta">
@@ -65,7 +77,8 @@ export function LeadDetail({
           {isClosed ? null : <FollowUp date={lead.nextActionOn} today={today} />}
         </div>
         {lead.contact ? <ContactLinks contact={lead.contact} name={lead.clientName} /> : null}
-        {linkToClient ? (
+        {/* Not next to a form, because leaving the page would drop what was typed in it. */}
+        {linkToClient && mode === 'read' ? (
           <Link href={`/clients/${lead.clientId}`} className="cc-text-link">
             Buka data klien
           </Link>
@@ -97,16 +110,16 @@ export function LeadDetail({
           {access.create || access.edit ? (
             <div className="cc-actions">
               {access.create ? (
-                <button type="button" className="cc-btn cc-btn--navy" onClick={() => open('activity')}>
+                <button type="button" className="cc-btn cc-btn--navy" aria-disabled={loading} onClick={() => start('activity')}>
                   Catat aktivitas
                 </button>
               ) : null}
               {access.edit ? (
                 <>
-                  <button type="button" className="cc-btn cc-btn--ghost" onClick={() => open('move')}>
+                  <button type="button" className="cc-btn cc-btn--ghost" aria-disabled={loading} onClick={() => start('move')}>
                     Pindahkan
                   </button>
-                  <button type="button" className="cc-btn cc-btn--ghost" onClick={() => open('edit')}>
+                  <button type="button" className="cc-btn cc-btn--ghost" aria-disabled={loading} onClick={() => start('edit')}>
                     Ubah
                   </button>
                 </>

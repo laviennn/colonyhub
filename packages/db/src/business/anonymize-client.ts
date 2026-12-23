@@ -1,5 +1,6 @@
-import { eq, inArray, sql } from 'drizzle-orm';
-import { invalid, lockClient, NOT_FOUND } from './client-lock';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import type { IsoDate } from '@colonyhub/content/business';
+import { inactiveProspect, invalid, lockClient, NOT_FOUND } from './client-lock';
 import { runMutation, writeAudit, type Actor, type BusinessTx, type MutationResult } from './runtime';
 import {
   businessOperations,
@@ -133,22 +134,39 @@ async function clearClient(tx: BusinessTx, clientId: string): Promise<string[]> 
 /**
  * Removes the personal data of a client for good. The rows that statistics and billing need stay.
  * Asking again for the same client succeeds and changes nothing.
+ *
+ * With `inactiveSince` it only takes someone `listClients({ inactiveSince })` would still give, because
+ * the list on the screen of the user can be older than the last activity.
  */
 export async function anonymizeClient(
   id: string,
   actor: Actor,
   operationId: string,
+  { inactiveSince }: { inactiveSince?: IsoDate } = {},
 ): Promise<MutationResult<{ clientId: string }>> {
   return runMutation({
     actor,
     operationId,
     kind: 'client.anonymize',
-    input: { id },
+    // Without the date itself: the server works it out, so it can differ between a request and its retry.
+    input: { id, onlyInactive: inactiveSince === undefined ? undefined : true },
     run: async (tx) => {
       const client = await lockClient(tx, id);
       if (!client) return NOT_FOUND;
       const clientId = client.id;
       if (client.anonymizedAt) return { entityId: clientId };
+      if (inactiveSince !== undefined) {
+        const [inactive] = await tx
+          .select({ id: clients.id })
+          .from(clients)
+          .where(and(eq(clients.id, clientId), inactiveProspect(inactiveSince)));
+        if (!inactive) {
+          return invalid(
+            'not_inactive',
+            'Datanya tidak dihapus: orang ini punya aktivitas dalam 12 bulan terakhir atau pernah menjadi klien.',
+          );
+        }
+      }
       for (const hasActiveWork of ACTIVE_WORK_CHECKS) {
         if (await hasActiveWork(tx, clientId)) {
           return invalid(

@@ -15,7 +15,7 @@ import {
   type Fields,
 } from '../shared';
 import { ContactForm } from './ContactForm';
-import type { ClientView, LeadItem } from './types';
+import type { ClientView, SavedLead } from './types';
 
 type Values = {
   clientName: string;
@@ -84,7 +84,7 @@ async function isNewContact(clientId: string, typed: string): Promise<boolean> {
 export function QuickLeadForm({ onDone, onCancel }: { onDone: (notice: string) => void; onCancel: () => void }) {
   const [chosen, setChosen] = useState<Match | null>(null);
   const [offer, setOffer] = useState<{ client: Match; name: string; contact: string } | null>(null);
-  const form = useRecordForm<Values, LeadItem>({
+  const form = useRecordForm<Values, SavedLead>({
     fields: FIELDS,
     values: {
       clientName: '',
@@ -96,8 +96,7 @@ export function QuickLeadForm({ onDone, onCancel }: { onDone: (notice: string) =
     },
     url: '/api/business/leads',
     toBody: (values) => ({ ...values, source: values.source || undefined, clientId: chosen?.clientId }),
-    onSaved: async () => {
-      const { clientName, contact } = form.values;
+    onSaved: async (_lead, { clientName, contact }) => {
       // A lead for a known client does not store what was typed as the contact, so nothing gets lost here.
       if (chosen && (await isNewContact(chosen.clientId, contact))) {
         return setOffer({ client: chosen, name: clientName, contact });

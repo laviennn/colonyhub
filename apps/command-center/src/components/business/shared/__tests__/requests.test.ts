@@ -42,6 +42,57 @@ describe('createSender', () => {
     expect(new Set([2, 3, 4].map((index) => sent(index).operationId)).size).toBe(3);
   });
 
+  it.each([
+    ['no answer', () => Promise.reject(new TypeError('offline'))],
+    ['a server error', async () => json(500, { ok: false, code: 'unexpected', error: 'Galat' })],
+    ['a success that cannot be read', async () => new Response('<html>', { status: 201 })],
+  ])('after %s it keeps the id of a POST although the body changed', async (_name, lost) => {
+    const send = createSender();
+    const corrected = { ...save, body: { input: { name: 'Contoh Dua' } } };
+    fetchMock.mockImplementationOnce(lost);
+    expect(await send(save)).toMatchObject({ ok: false });
+    // A refusal of the second try says nothing about the first, which may still have been stored.
+    fetchMock.mockResolvedValueOnce(json(401, { ok: false, code: 'session_required', error: 'Masuk lagi.' }));
+    await send(corrected);
+    fetchMock.mockResolvedValueOnce(json(422, { ok: false, code: 'operation_reused', error: 'Kode operasi' }));
+    const answer = await send(corrected);
+    expect(answer).toMatchObject({ ok: false, code: 'operation_reused' });
+    expect(!answer.ok && answer.message).toMatch(/^Isian pertama sudah tersimpan/);
+    await send(corrected);
+    expect(new Set([0, 1, 2, 3].map((index) => sent(index).operationId)).size).toBe(1);
+    expect(sent(1).input).toEqual({ name: 'Contoh Dua' });
+  });
+
+  it('gives something else a new id after a lost answer, and a changed PATCH too', async () => {
+    const send = createSender();
+    fetchMock.mockRejectedValue(new TypeError('offline'));
+    await send(save);
+    await send({ ...save, url: '/api/business/lain' });
+    const change = { method: 'PATCH' as const, url: '/api/business/contoh/1', body: { expectedRevision: 1, patch: { a: 1 } } };
+    await send(change);
+    await send(change);
+    await send({ ...change, body: { expectedRevision: 1, patch: { a: 2 } } });
+    const ids = [0, 1, 2, 3, 4].map((index) => sent(index).operationId);
+    expect(ids[3]).toBe(ids[2]);
+    expect(new Set(ids).size).toBe(4);
+  });
+
+  it('renews the id after a clear refusal, also for the same body', async () => {
+    const send = createSender();
+    fetchMock.mockImplementation(async () => json(422, { ok: false, code: 'x', error: 'Tidak bisa' }));
+    await send(save);
+    await send(save);
+    expect(sent(1).operationId).not.toBe(sent(0).operationId);
+  });
+
+  it('works without randomUUID, which a phone on plain http does not have', async () => {
+    const { getRandomValues } = crypto;
+    vi.stubGlobal('crypto', { getRandomValues: getRandomValues.bind(crypto) });
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true, value: null }));
+    await createSender()(save);
+    expect(sent(0).operationId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+
   it('names the fields of a refusal without the envelope around them', async () => {
     const send = createSender();
     const issues = { 'input.name': 'Wajib diisi.', 'patch.lines.0.amount': 'Salah.', _: 'Belum ada yang diubah.' };
@@ -53,7 +104,7 @@ describe('createSender', () => {
 
   it('survives an answer that is not JSON', async () => {
     fetchMock.mockResolvedValueOnce(new Response('<html>', { status: 502 }));
-    expect(await createSender()(save)).toMatchObject({ ok: false, status: 502, code: 'unexpected' });
+    expect(await createSender()(save)).toMatchObject({ ok: false, status: 502, code: 'unreadable' });
   });
 });
 
@@ -64,6 +115,18 @@ describe('readBusiness', () => {
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe('/api/business/leads?source=artikel');
     expect(new Headers(init!.headers).get('x-search')).toBe('Kopi%20%C3%A9');
+  });
+
+  it('stops waiting when the caller is gone, also in a browser without AbortSignal.any', async () => {
+    vi.stubGlobal('AbortSignal', { ...AbortSignal, any: undefined, timeout: undefined });
+    fetchMock.mockImplementationOnce(
+      (_url, init) =>
+        new Promise((_resolve, reject) => init!.signal!.addEventListener('abort', () => reject(new Error('aborted')))),
+    );
+    const caller = new AbortController();
+    const reading = readBusiness('/api/business/leads', { signal: caller.signal });
+    caller.abort();
+    expect(await reading).toMatchObject({ ok: false, status: 0 });
   });
 
   it('leaves out empty filters', async () => {

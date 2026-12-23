@@ -1,4 +1,4 @@
-import { and, eq, exists, or, sql, type SQL } from 'drizzle-orm';
+import { and, eq, exists, lte, not, or, sql, type SQL } from 'drizzle-orm';
 import type { IsoDate } from '@colonyhub/content/business';
 import { users } from '../schema';
 import { isUuid } from '../repository';
@@ -54,6 +54,15 @@ export function provenClient(): SQL | undefined {
     .from(leads)
     .where(and(eq(leads.clientId, clients.id), eq(leads.stage, 'menang')));
   return or(clients.enteredAsClient, exists(won));
+}
+
+/**
+ * Never became a client, archived or not, and last active on that date or earlier. The list of whom to
+ * anonymize and the check right before it both use this. For the WHERE of a query on `clients`.
+ */
+export function inactiveProspect(since: IsoDate): SQL | undefined {
+  const neverClient = or(eq(clients.stage, 'prospek'), and(eq(clients.stage, 'arsip'), not(provenClient()!)));
+  return and(neverClient, lte(clients.lastActivityOn, since));
 }
 
 /** The date only moves forward: an old conversation that is written down later is not a new one. */

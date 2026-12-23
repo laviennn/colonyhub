@@ -434,6 +434,43 @@ describe.skipIf(!databaseUrl)('clients', () => {
       return JSON.stringify(dumps.flat()).toLowerCase();
     }
 
+    it('from the inactive list only takes someone who would still be on it', async () => {
+      const inactiveSince = '2026-01-08';
+      const fromList = (id: string, operationId = op()) => anonymizeClient(id, state.actor, operationId, { inactiveSince });
+      const quiet = await addClient({ name: 'Diam' });
+      const busy = await addClient({ name: 'Aktif' });
+      const former = await addClient({ name: 'Bekas klien', stage: 'klien' });
+      const won = await addLead({ clientName: 'Pernah menang' });
+      await done(updateLead(won.id, { stage: 'menang' }, 1, state.actor, op()));
+      for (const id of [quiet.id, former.id, won.clientId]) await setClient(id, { lastActivityOn: inactiveSince });
+      await setClient(busy.id, { lastActivityOn: '2026-01-09' });
+      for (const id of [former.id, won.clientId]) await setClient(id, { stage: 'arsip' });
+
+      for (const id of [busy.id, former.id, won.clientId]) {
+        expect(await fromList(id)).toEqual(refused('not_inactive'));
+        expect((await getClient(id))!.client.anonymizedAt).toBeNull();
+      }
+      const operationId = op();
+      await done(fromList(quiet.id, operationId));
+      expect((await getClient(quiet.id))!.client.anonymizedAt).not.toBeNull();
+      // The date is not part of the request, so a retry on the next day is still the same one.
+      expect(await anonymizeClient(quiet.id, state.actor, operationId, { inactiveSince: '2026-01-09' })).toMatchObject({
+        ok: true,
+        replayed: true,
+      });
+    });
+
+    it('from the inactive list waits for an activity that is being written down, then refuses', async () => {
+      const lead = await addLead();
+      await setClient(lead.clientId, { lastActivityOn: '2025-06-01' });
+      const results = await overlap(
+        lead.clientId,
+        () => addLeadActivity(lead.id, { happenedOn: today, channel: 'email', summary: 'Baru' }, state.other, op()),
+        () => anonymizeClient(lead.clientId, state.actor, op(), { inactiveSince: '2026-01-08' }),
+      );
+      expect(results).toMatchObject([{ ok: true }, { ok: false, code: 'not_inactive' }]);
+    });
+
     it('leaves nothing about the client behind in any table', async () => {
       const { clientId } = await fullClient();
       const before = await everythingStored();

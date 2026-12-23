@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { shiftPeriod, periodOf, todayJakarta } from '@colonyhub/content/business';
+import { periodOf, shiftDate, shiftPeriod, todayJakarta } from '@colonyhub/content/business';
 import {
   businessAudit,
   createQuickLead,
@@ -388,6 +388,24 @@ describe.skipIf(!databaseUrl)('client and lead routes', () => {
     expect(await call(anonymize.POST, { params, body: { operationId: op() } })).toMatchObject({ status: 200 });
     expect((await getClient(ids.client))!.client.name).toBe('Klien terhapus');
     expect((await getLead(ids.lead))!.title).toBe('Prospek terhapus');
+  });
+
+  it('refuses to anonymize from the 12-month list once someone is active again', async () => {
+    const params = { id: ids.client };
+    const send = (inactive?: string) => call(anonymize.POST, { params, body: { operationId: op(), inactive } });
+    expect(await send('12')).toMatchObject({ status: 422, body: { code: 'not_inactive' } });
+    expect((await send('1')).status).toBe(400);
+    expect((await getClient(ids.client))!.client.name).toBe('PT Contoh Satu');
+    await sql(`update clients set last_activity_on = '${shiftDate(today, { months: -12 })}'`);
+    expect((await send('12')).status).toBe(200);
+  });
+
+  it('does not count looking for duplicates as a change', async () => {
+    const statuses = new Set<number>();
+    for (let index = 0; index < 61; index += 1) {
+      statuses.add((await call(duplicates.POST, { body: { contact: '', name: '' } })).status);
+    }
+    expect([...statuses]).toEqual([200]);
   });
 
   it('puts nothing anyone typed in the log or the audit, also when the server fails', async () => {

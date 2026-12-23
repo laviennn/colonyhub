@@ -25,7 +25,7 @@ import {
 } from '../shared';
 import { CHANNEL_LABELS, LEAD_STAGE_LABELS } from './labels';
 import { ownerOptions } from './owners';
-import type { LeadItem } from './types';
+import type { LeadItem, SavedLead } from './types';
 
 type FormProps<T> = { lead: LeadItem; onSaved: (value: T) => void; onCancel: () => void };
 
@@ -49,8 +49,8 @@ function nextStage(stage: LeadStage): LeadStage {
 }
 
 /** Moves a lead to another stage without a mouse. Only stages it can go to are offered. */
-export function MoveLeadForm({ lead, onSaved, onCancel }: FormProps<LeadItem>) {
-  const form = useRecordForm<MoveValues, LeadItem>({
+export function MoveLeadForm({ lead, onSaved, onCancel }: FormProps<SavedLead>) {
+  const form = useRecordForm<MoveValues, SavedLead>({
     fields: MOVE_FIELDS,
     values: moveValuesOf(lead),
     draft: { stage: nextStage(lead.stage) },
@@ -108,9 +108,9 @@ const leadValuesOf = (lead: LeadItem): LeadValues => ({
   lostReason: lead.lostReason ?? '',
 });
 
-export function LeadForm({ lead, people, onSaved, onCancel }: FormProps<LeadItem> & { people: Person[] }) {
+export function LeadForm({ lead, people, onSaved, onCancel }: FormProps<SavedLead> & { people: Person[] }) {
   const owners = ownerOptions(people, lead.ownerId);
-  const form = useRecordForm<LeadValues, LeadItem>({
+  const form = useRecordForm<LeadValues, SavedLead>({
     fields: {
       stage: { label: 'Tahap', show: labelOf(LEAD_STAGE_LABELS) },
       title: { label: 'Kebutuhan' },
@@ -197,10 +197,10 @@ const followUpValuesOf = (lead: LeadItem): FollowUpValues => ({
 });
 
 /** Offered right after an activity, while it is still clear what comes next. */
-export function FollowUpForm({ lead, onSaved, onCancel }: FormProps<LeadItem>) {
+export function FollowUpForm({ lead, onSaved, onCancel }: FormProps<SavedLead>) {
   const today = todayJakarta();
   const isPlanned = lead.nextActionOn !== null && lead.nextActionOn > today;
-  const form = useRecordForm<FollowUpValues, LeadItem>({
+  const form = useRecordForm<FollowUpValues, SavedLead>({
     fields: FOLLOW_UP_FIELDS,
     values: followUpValuesOf(lead),
     draft: isPlanned ? undefined : { nextActionOn: shiftDate(today, { days: 1 }), nextAction: '' },

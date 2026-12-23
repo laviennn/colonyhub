@@ -828,15 +828,6 @@ html:not([data-theme='dark']) .cc-textarea {
   cursor: progress;
 }
 
-.cc-upload-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /* ---------- Changelog Timeline ---------- */
 .cc-changelog-summary {
   display: grid;

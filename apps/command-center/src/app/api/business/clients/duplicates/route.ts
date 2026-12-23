@@ -7,6 +7,7 @@ export const POST = businessRoute({
   menu: 'clients',
   action: 'create',
   also: [{ menu: 'clients', action: 'view' }],
+  readOnly: true,
   schema: z.object({ contact: z.string().max(254), name: z.string().max(160) }).strict(),
   handler: async ({ input }) => ({
     ok: true,

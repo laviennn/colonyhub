@@ -21,7 +21,8 @@ export default businessPage<Props>({ menu: 'clients', action: 'view' }, async ({
     <AppShell user={user}>
       <BusinessScreen>
         <ClientDetailView
-          detail={detail}
+          // Not needed here: LeadDetail reads the activities of a lead when it is opened.
+          detail={{ ...detail, leads: detail.leads.map((lead) => ({ ...lead, activities: [] })) }}
           isAnonymized={detail.client.anonymizedAt !== null}
           people={people}
           today={todayJakarta()}

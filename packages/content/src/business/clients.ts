@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { normalizeWhatsappNumber } from '../public-site-settings';
+import { normalizeWhatsappNumber } from '../whatsapp';
 import {
   LEAD_SOURCES,
   UNIT_SLUGS,
@@ -49,14 +49,6 @@ export function isClosedLeadStage(stage: LeadStage): stage is 'menang' | 'kalah'
 /** Staying in the same stage is not a move. A closed lead only reopens to `dihubungi`. */
 export function canMoveLead(from: LeadStage, to: LeadStage): boolean {
   return isClosedLeadStage(from) ? to === 'dihubungi' : from !== to;
-}
-
-export type FollowUpState = 'terlambat' | 'hari_ini' | 'mendatang' | 'tanpa_tanggal';
-
-export function followUpState(nextActionOn: IsoDate | null, today: IsoDate): FollowUpState {
-  if (!nextActionOn) return 'tanpa_tanggal';
-  if (nextActionOn === today) return 'hari_ini';
-  return nextActionOn < today ? 'terlambat' : 'mendatang';
 }
 
 /* ---------------------------------------------------------------- contact */

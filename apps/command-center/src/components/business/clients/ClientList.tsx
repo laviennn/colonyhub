@@ -48,6 +48,8 @@ export function ClientList({
   const router = useRouter();
   const notify = useNotice();
   const isInactive = filters.inactive === INACTIVE;
+  // Only the rows that answer this filter may be called inactive and offered for erasing.
+  const showsInactive = list.shown.inactive === INACTIVE;
 
   const choose = (stage: string, inactive = '') => {
     setFilter('stage', stage);
@@ -93,7 +95,7 @@ export function ClientList({
         </button>
       </div>
 
-      {isInactive ? (
+      {showsInactive ? (
         <p className="cc-alert">
           Mereka tidak pernah menjadi klien dan tidak punya aktivitas selama 12 bulan atau lebih. Kebijakan privasi
           colonyhub menjanjikan data pribadi mereka dihapus.
@@ -131,7 +133,7 @@ export function ClientList({
                     <span>Aktivitas terakhir {formatDay(client.lastActivityOn, today)}</span>
                   </p>
                 </div>
-                {isInactive && access.delete ? (
+                {showsInactive && access.delete ? (
                   <button type="button" className="cc-btn cc-btn--danger" onClick={() => setRemoving(client)}>
                     Hapus data pribadi<span className="cc-sr"> {client.name}</span>
                   </button>
@@ -157,6 +159,7 @@ export function ClientList({
       </SidePanel>
       <AnonymizePanel
         client={removing}
+        onlyInactive={INACTIVE}
         onClose={() => setRemoving(null)}
         onDone={() => {
           setRemoving(null);

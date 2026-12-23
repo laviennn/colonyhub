@@ -70,6 +70,8 @@ type BusinessRouteOptions<S extends z.ZodTypeAny> = (
   also?: Access[];
   /** Without a schema the handler gets the raw body in `request`, for example an uploaded file. */
   schema?: S;
+  /** For a POST that only looks something up. It does not count as one of the changes per minute. */
+  readOnly?: boolean;
   /** The body is never read any further than this, whatever its Content-Length says. */
   maxBytes?: number;
   /** Params called `id` or ending in `Id` that are not uuids. All others get a 404 unless they are one. */
@@ -177,7 +179,7 @@ async function guardAndHandle<S extends z.ZodTypeAny>(
     return refuse(403, 'password_change_required', 'Ganti kata sandi sementara Anda di halaman Account dulu.');
   }
 
-  if (isMutation) {
+  if (isMutation && !options.readOnly) {
     const rate = await consumeRateLimit(`business:${user.id}`, MUTATIONS_PER_MINUTE, 60);
     if (!rate.allowed) {
       const response = refuse(429, 'too_many_requests', 'Terlalu banyak perubahan. Tunggu sebentar, lalu coba lagi.');

@@ -1,0 +1,113 @@
+import { mergeLatest, type Difference, type FormValue, type FormValues } from './merge-latest';
+import { readBusiness, refusal, type Answer, type Mutation, type Refusal } from './requests';
+import { createStore } from './store';
+
+export type Stored<V extends FormValues> = { values: V; revision: number };
+
+export type RecordFormState<V extends FormValues> = {
+  values: V;
+  /** The stored values the form started from, or the latest ones after a conflict. */
+  stored: V;
+  /** Undefined for a record that does not exist yet. */
+  revision: number | undefined;
+  refusal: Refusal | null;
+  conflict: { differences: Difference[] } | null;
+  /** How often saving failed, so the form knows when to move the focus. */
+  failures: number;
+  /** From the click until everything after the save is done as well. */
+  busy: boolean;
+};
+
+export type SubmitOptions<V extends FormValues, T> = {
+  /** Null when it did not send, because another change is still on its way. */
+  send: (mutation: Mutation) => Promise<Answer<T> | null>;
+  url: string;
+  toBody: (values: V) => unknown;
+  /** Where to read the record again, and how to find it in the answer. Null when it is gone. */
+  latest?: { url: string; read: (value: never) => Stored<V> | null };
+  /** Gets what was sent too, because the fields may have changed since. The form waits for it. */
+  onSaved: (value: T, sent: V) => void | Promise<void>;
+};
+
+/** The part of `useRecordForm` that is not React. */
+export function createRecordForm<V extends FormValues>({
+  values,
+  draft,
+  revision,
+}: {
+  values: V;
+  draft?: Partial<V>;
+  revision?: number;
+}) {
+  const store = createStore<RecordFormState<V>>({
+    values: { ...values, ...draft },
+    stored: values,
+    revision,
+    refusal: null,
+    conflict: null,
+    failures: 0,
+    busy: false,
+  });
+  const { getState, update } = store;
+  const fail = (reason: Refusal) => update({ refusal: reason, failures: getState().failures + 1 });
+
+  const save = async <T>({ send, url, toBody, latest, onSaved }: SubmitOptions<V, T>) => {
+    const { values: sent, revision: expectedRevision } = getState();
+    const answer = await send(
+      expectedRevision === undefined
+        ? { method: 'POST', url, body: { input: toBody(sent) } }
+        : { method: 'PATCH', url, body: { expectedRevision, patch: toBody(sent) } },
+    );
+    if (!answer) return;
+    if (answer.ok) {
+      update({ refusal: null, conflict: null });
+      try {
+        await onSaved(answer.value, sent);
+      } catch {
+        fail(refusal('saved_only', 'Data sudah tersimpan, tetapi halaman ini gagal melanjutkan. Muat ulang halaman.'));
+      }
+      return;
+    }
+    if (answer.status !== 409 || !latest) return fail(answer);
+
+    const reading = await readBusiness<never>(latest.url);
+    if (!reading.ok) return fail(reading);
+    const newest = latest.read(reading.value);
+    if (!newest) return fail(answer);
+    // The values of this moment: the user could go on typing in the meantime.
+    const { stored, values: typed, failures } = getState();
+    const merged = mergeLatest(stored, typed, newest.values);
+    update({
+      refusal: null,
+      conflict: { differences: merged.differences },
+      stored: newest.values,
+      revision: newest.revision,
+      values: merged.values,
+      failures: failures + 1,
+    });
+  };
+
+  return {
+    getState,
+    subscribe: store.subscribe,
+    set: (name: keyof V & string, value: FormValue) => {
+      const { values: before, refusal: shown } = getState();
+      const { [name]: fixed, ...issues } = shown?.issues ?? {};
+      update({
+        values: { ...before, [name]: value },
+        ...(shown && fixed !== undefined ? { refusal: { ...shown, issues } } : {}),
+      });
+    },
+    /** Drops what was typed and shows the latest stored values. */
+    takeLatest: () => update({ values: getState().stored, conflict: null, refusal: null }),
+    submit: async <T>(options: SubmitOptions<V, T>) => {
+      if (getState().busy) return;
+      update({ busy: true });
+      try {
+        await save(options);
+      } finally {
+        update({ busy: false });
+      }
+    },
+  };
+}

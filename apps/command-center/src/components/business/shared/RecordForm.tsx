@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { FormValue, FormValues } from './merge-latest';
+import { usePanel } from './SidePanel';
 import { RefusalAlert } from './states';
 import type { Fields, RecordForm } from './use-record-form';
 
@@ -28,6 +29,7 @@ export function RecordFormView<V extends FormValues>({
   const element = useRef<HTMLFormElement>(null);
   const messages = useRef<HTMLDivElement>(null);
   const { refusal, conflict, failures } = form;
+  const panel = usePanel();
 
   // A form that takes the place of something else inside an open panel. SidePanel does it for new panels.
   useEffect(() => {
@@ -72,7 +74,17 @@ export function RecordFormView<V extends FormValues>({
           {form.busy ? 'Menyimpan…' : submitLabel}
         </button>
         {onCancel ? (
-          <button type="button" className="cc-btn cc-btn--ghost" onClick={onCancel}>
+          <button
+            type="button"
+            className="cc-btn cc-btn--ghost"
+            aria-disabled={form.busy}
+            onClick={() => {
+              if (form.busy) return;
+              // What was typed is dropped on purpose, so the panel has nothing left to ask about.
+              panel?.clean();
+              onCancel();
+            }}
+          >
             {cancelLabel}
           </button>
         ) : null}
@@ -89,7 +101,7 @@ function showValue<V extends FormValues>(fields: Fields<V>, name: string, value:
 }
 
 /** What someone else stored next to what the user typed. The form already holds the merged values. */
-export function ConflictNotice<V extends FormValues>({ form }: { form: RecordForm<V> }) {
+function ConflictNotice<V extends FormValues>({ form }: { form: RecordForm<V> }) {
   const differences = form.conflict?.differences ?? [];
   const hasKept = differences.some(({ kept }) => kept !== null);
   return (

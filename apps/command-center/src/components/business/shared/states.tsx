@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import type { Refusal } from './requests';
+import { OPERATION_REUSED, type Refusal } from './requests';
 
 /** A refusal in words, with what to do next where there is something to do. */
 export function RefusalAlert({ refusal, onRetry }: { refusal: Refusal; onRetry?: () => void }) {
@@ -15,6 +15,11 @@ export function RefusalAlert({ refusal, onRetry }: { refusal: Refusal; onRetry?:
         <a href="/login" target="_blank" rel="noreferrer">
           Masuk lagi di tab baru, lalu kembali ke sini
         </a>
+      ) : null}
+      {refusal.code === OPERATION_REUSED ? (
+        <button type="button" className="cc-btn cc-btn--ghost cc-btn--sm" onClick={() => window.location.reload()}>
+          Muat ulang halaman
+        </button>
       ) : null}
       {onRetry ? (
         <button type="button" className="cc-btn cc-btn--ghost cc-btn--sm" onClick={onRetry}>

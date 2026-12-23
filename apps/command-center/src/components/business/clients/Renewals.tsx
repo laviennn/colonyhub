@@ -3,12 +3,12 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { formatRupiah } from '@colonyhub/content/business';
-import { dueState, EmptyState, formatDate, SidePanel, useNotice, type ListData } from '../shared';
+import { dueState, EmptyState, formatDate, mayMoveFocus, SidePanel, useNotice, type ListData } from '../shared';
 import { ClientTabs } from './ClientsHead';
 import { RENEWAL_KIND_LABELS } from './labels';
 import { groupRenewals } from './renewal-groups';
 import { ExtendForm, RenewalForm, type ClientOption } from './RenewalForms';
-import type { ClientAccess, RenewalItem } from './types';
+import type { ClientAccess, RenewalItem, SavedRenewal } from './types';
 
 type Opened = { panel: 'add' } | { panel: 'edit' | 'extend'; renewal: RenewalItem };
 
@@ -89,7 +89,7 @@ export function RenewalSection({
 
 function AddButton({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" className="cc-btn cc-btn--ghost" onClick={onClick}>
+    <button type="button" className="cc-btn cc-btn--ghost" data-add-renewal onClick={onClick}>
       + Tambah perpanjangan
     </button>
   );
@@ -115,11 +115,12 @@ function RenewalPanels({
     const target = saved.current;
     if (!target || !items.some(({ id, revision }) => id === target.id && revision >= target.revision)) return;
     saved.current = null;
+    if (!mayMoveFocus(`[data-renewal="${target.id}"], [data-add-renewal]`)) return;
     list.current?.querySelector<HTMLElement>(`[data-renewal="${target.id}"]`)?.focus();
   }, [items]);
 
   const close = () => setOpened(null);
-  const finish = (notice: string) => (renewal: RenewalItem) => {
+  const finish = (notice: string) => (renewal: SavedRenewal) => {
     saved.current = { id: renewal.id, revision: renewal.revision };
     close();
     notify(notice);

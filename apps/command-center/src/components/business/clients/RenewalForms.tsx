@@ -15,7 +15,7 @@ import {
   useRecordForm,
 } from '../shared';
 import { RENEWAL_KIND_LABELS, RENEWAL_PAYER_LABELS, RENEWAL_STATUS_LABELS } from './labels';
-import type { RenewalItem } from './types';
+import type { RenewalItem, SavedRenewal } from './types';
 
 const URL = '/api/business/renewals';
 const OWN = 'colonyhub sendiri';
@@ -24,7 +24,7 @@ const REMIND_DAYS = [60, 30, 14, 7, 1];
 /** Who a renewal can belong to, next to colonyhub itself. */
 export type ClientOption = readonly [id: string, name: string];
 
-type FormProps = { onSaved: (renewal: RenewalItem) => void; onCancel: () => void };
+type FormProps = { onSaved: (renewal: SavedRenewal) => void; onCancel: () => void };
 
 type Values = {
   clientId: string;
@@ -69,7 +69,7 @@ export function RenewalForm({
   const isListed = !renewal?.clientId || clientOptions.some(([id]) => id === renewal.clientId);
   const owners = isListed ? clientOptions : [[renewal.clientId!, renewal.clientName ?? ''] as const, ...clientOptions];
   const days = [...new Set([...REMIND_DAYS, ...(renewal?.remindDays ?? [])])].sort((a, b) => b - a);
-  const form = useRecordForm<Values, RenewalItem>({
+  const form = useRecordForm<Values, SavedRenewal>({
     fields: {
       clientId: { label: 'Milik', show: (id) => (id ? labelOf(Object.fromEntries(owners))(id) : OWN) },
       kind: { label: 'Jenis', show: labelOf(RENEWAL_KIND_LABELS) },
@@ -143,7 +143,7 @@ export function RenewalForm({
 
 /** Asks for the new date only. It starts from one year later, the usual period. */
 export function ExtendForm({ renewal, onSaved, onCancel }: FormProps & { renewal: RenewalItem }) {
-  const form = useRecordForm<{ expiresOn: string }, RenewalItem>({
+  const form = useRecordForm<{ expiresOn: string }, SavedRenewal>({
     fields: { expiresOn: { label: 'Berlaku sampai', show: formatDate } },
     values: { expiresOn: renewal.expiresOn },
     draft: { expiresOn: shiftDate(renewal.expiresOn, { months: 12 }) },

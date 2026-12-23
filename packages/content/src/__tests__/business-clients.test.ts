@@ -6,7 +6,6 @@ import {
   canMoveLead,
   clientInputSchema,
   contactInputSchema,
-  followUpState,
   leadActivitySchema,
   leadPatchSchema,
   parseContact,
@@ -160,15 +159,6 @@ describe('canMoveLead', () => {
     for (const from of ['menang', 'kalah'] as const) {
       for (const to of LEAD_STAGES) expect(canMoveLead(from, to), `${from} > ${to}`).toBe(to === 'dihubungi');
     }
-  });
-});
-
-describe('followUpState', () => {
-  it('compares the follow-up date with today', () => {
-    expect(followUpState('2026-12-31', '2027-01-01')).toBe('terlambat');
-    expect(followUpState('2027-01-01', '2027-01-01')).toBe('hari_ini');
-    expect(followUpState('2027-01-02', '2027-01-01')).toBe('mendatang');
-    expect(followUpState(null, '2027-01-01')).toBe('tanpa_tanggal');
   });
 });
 

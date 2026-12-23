@@ -1,36 +1,39 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { RefusalAlert, SidePanel, useMutation, type Refusal } from '../shared';
 
 const WORD = 'hapus';
 
-/** Asks for a typed word, because nothing brings the data back. `client` null keeps it closed. */
-export function AnonymizePanel({
-  client,
-  onClose,
-  onDone,
-}: {
+type Props = {
+  /** Null keeps it closed. */
   client: { id: string; name: string } | null;
+  /** From the list of inactive prospects: the months, so the server refuses anyone who is active again. */
+  onlyInactive?: string;
   onClose: () => void;
   onDone: () => void;
-}) {
+};
+
+/** Asks for a typed word, because nothing brings the data back. */
+export function AnonymizePanel({
+  client,
+  ...props
+}: Props) {
   return (
-    <SidePanel open={client !== null} onClose={onClose} title="Hapus data pribadi" variant="dialog">
-      {client ? <AnonymizeForm key={client.id} client={client} onClose={onClose} onDone={onDone} /> : null}
+    <SidePanel open={client !== null} onClose={props.onClose} title="Hapus data pribadi" variant="dialog">
+      {client ? <AnonymizeForm key={client.id} client={client} {...props} /> : null}
     </SidePanel>
   );
 }
 
 function AnonymizeForm({
   client,
+  onlyInactive,
   onClose,
   onDone,
-}: {
-  client: { id: string; name: string };
-  onClose: () => void;
-  onDone: () => void;
-}) {
+}: Props & { client: { id: string; name: string } }) {
+  const router = useRouter();
   const id = useId();
   const { busy, send } = useMutation();
   const [typed, setTyped] = useState('');
@@ -42,10 +45,12 @@ function AnonymizeForm({
     const isTyped = typed.trim().toLowerCase() === WORD;
     setNeedsWord(!isTyped);
     if (!isTyped) return document.getElementById(id)?.focus();
-    const answer = await send({ method: 'POST', url: `/api/business/clients/${client.id}/anonymize`, body: {} });
+    const answer = await send({ method: 'POST', url: `/api/business/clients/${client.id}/anonymize`, body: { inactive: onlyInactive } });
     if (!answer) return;
-    if (answer.ok) onDone();
-    else setRefusal(answer);
+    if (answer.ok) return onDone();
+    setRefusal(answer);
+    // The list behind this dialog is out of date.
+    if (answer.code === 'not_inactive') router.refresh();
   };
 
   return (
@@ -88,7 +93,7 @@ function AnonymizeForm({
         <button type="submit" className="cc-btn cc-btn--danger" aria-disabled={busy}>
           {busy ? 'Menghapus…' : 'Hapus data pribadi'}
         </button>
-        <button type="button" className="cc-btn cc-btn--ghost" onClick={onClose}>
+        <button type="button" className="cc-btn cc-btn--ghost" aria-disabled={busy} onClick={() => (busy ? undefined : onClose())}>
           Batal
         </button>
       </div>

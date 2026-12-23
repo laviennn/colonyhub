@@ -7,7 +7,9 @@ import type { Person } from '@colonyhub/db';
 import {
   EmptyState,
   FilterSelect,
+  isVisible,
   LimitNote,
+  mayMoveFocus,
   RefusalAlert,
   SearchField,
   SidePanel,
@@ -25,14 +27,11 @@ import { LEAD_STAGE_LABELS } from './labels';
 import { LeadDetail } from './LeadDetail';
 import { MoveLeadForm } from './LeadForms';
 import { FollowUp } from './parts';
-import type { ClientAccess, LeadItem } from './types';
+import type { ClientAccess, LeadItem, SavedLead } from './types';
 
 const CARDS_PER_STEP = 20;
 const FILTERS = ['q', 'source', 'unit'] as const;
 const CLOSED_STAGES = LEAD_STAGES.filter(isClosedLeadStage);
-
-const isVisible = (element: HTMLElement | null | undefined) =>
-  element?.checkVisibility({ visibilityProperty: true }) ?? false;
 
 /**
  * One column per open stage; in a narrow place one stage at a time, with buttons that show the counts.
@@ -72,6 +71,7 @@ export function LeadBoard({
     const target = moved.current;
     if (!target || !items.some(({ id, stage: now }) => id === target.id && now === target.stage)) return;
     moved.current = null;
+    if (!mayMoveFocus(`[data-move="${target.id}"]`)) return;
     const find = (selector: string) => board.current?.querySelector<HTMLElement>(selector);
     [
       find(`[data-move="${target.id}"]`),
@@ -94,7 +94,7 @@ export function LeadBoard({
     const lead = dragged;
     setDragged(null);
     if (!lead || !canMoveLead(lead.stage, to)) return;
-    const answer = await send<LeadItem>({
+    const answer = await send<SavedLead>({
       method: 'PATCH',
       url: `/api/business/leads/${lead.id}`,
       body: { expectedRevision: lead.revision, patch: { stage: to } },

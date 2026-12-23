@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from 'react';
 import { resizeImage, UnreadableImageError } from '@/lib/resize-image';
+import { askBusiness, isUnsettled, newOperationId } from './shared/requests';
 import {
   IMAGE_TYPES,
   MAX_UPLOAD_BYTES,
@@ -52,9 +53,9 @@ export function FileUpload({
 
   const send = async (attempt: Attempt) => {
     setState({ step: 'busy', message: 'Mengunggah berkas…' });
-    let response: Response;
-    try {
-      response = await fetch(`/api/business/files/upload/${purpose}`, {
+    const answer = await askBusiness<UploadedFile>(
+      `/api/business/files/upload/${purpose}`,
+      {
         method: 'POST',
         headers: {
           'Content-Type': attempt.file.type,
@@ -62,20 +63,14 @@ export function FileUpload({
           'X-Operation-Id': attempt.operationId,
         },
         body: attempt.file,
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-    } catch {
-      const message = `Koneksi terputus. ${attempt.file.name} belum tersimpan.`;
-      return setState({ step: 'error', message, retry: attempt });
-    }
-    const answer = await response.json().catch(() => null);
-    if (!response.ok || !answer?.ok) {
-      const canRetry = response.ok || response.status >= 500 || response.status === 429;
+      },
+      { offline: `Koneksi terputus. ${attempt.file.name} belum tersimpan.`, timeoutMs: TIMEOUT_MS },
+    );
+    if (!answer.ok) {
+      const canRetry = isUnsettled(answer) || answer.status === 429;
       return setState({
         step: 'error',
-        message:
-          (answer?.error ?? 'Berkas belum tersimpan. Coba lagi.') +
-          (answer?.correlationId ? ` Kode: ${answer.correlationId}` : ''),
+        message: answer.message + (answer.correlationId ? ` Kode: ${answer.correlationId}` : ''),
         retry: canRetry ? attempt : undefined,
       });
     }
@@ -101,7 +96,7 @@ export function FileUpload({
       const message = `Berkas ini ${formatSize(file.size)}. Ukuran paling besar 4 MB.`;
       return setState({ step: 'error', message });
     }
-    await send({ file, operationId: crypto.randomUUID() });
+    await send({ file, operationId: newOperationId() });
   };
 
   return (
@@ -129,7 +124,7 @@ export function FileUpload({
           <span className="cc-upload-name">{saved.originalName}</span>
           <span className="cc-ss-muted">{formatSize(saved.byteSize)}</span>
           <a href={saved.url ?? `/api/business/files/${saved.id}`} target="_blank" rel="noreferrer">
-            Lihat berkas<span className="cc-upload-hidden"> {saved.originalName} (tab baru)</span>
+            Lihat berkas<span className="cc-sr"> {saved.originalName} (tab baru)</span>
           </a>
         </p>
       ) : null}

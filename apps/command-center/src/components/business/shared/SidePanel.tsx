@@ -1,14 +1,21 @@
 'use client';
 
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { createPanelGuard } from './panel-guard';
 
 /** --t-base in tokens.css, plus a little, because the content may only go once the panel is out. */
 const CLOSE_MS = 300;
 
-const PanelContext = createContext<{ markSaved: () => void } | null>(null);
+type Panel = {
+  /** Nothing typed is left to lose. */
+  clean: () => void;
+  /** Keeps the panel open during a save. Call what it returns when that has ended. */
+  hold: () => () => void;
+};
+const PanelContext = createContext<Panel | null>(null);
 
-/** Null outside a panel. `useMutation` uses it, so forms do not have to. */
+/** Null outside a panel. `useMutation` and `RecordFormView` use it, so forms do not have to. */
 export const usePanel = () => useContext(PanelContext);
 
 /**
@@ -16,8 +23,8 @@ export const usePanel = () => useContext(PanelContext);
  * it is open the page behind it is inert. Its content mounts on opening and unmounts after closing, so
  * a form in it always starts fresh.
  *
- * Escape, the backdrop and Tutup ask first when something was typed and not saved. The parent closes it
- * after a save by setting `open` to false.
+ * Escape, the backdrop and Tutup ask first when something was typed and not saved, and wait while it is
+ * being saved. The parent closes it after a save by setting `open` to false.
  */
 export function SidePanel({
   open,
@@ -34,20 +41,48 @@ export function SidePanel({
 }) {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
-  const isDirty = useRef(false);
+  const lastField = useRef<HTMLElement>(null);
   const [isAsking, setIsAsking] = useState(false);
+  const [isWaiting, setIsWaiting] = useState(false);
+  const [guard] = useState(() => createPanelGuard(() => setIsWaiting(false)));
   const [isMounted, setIsMounted] = useState(false);
   const [isOut, setIsOut] = useState(false);
+  // Opened again while it still slides out, it would otherwise show the form from before.
+  const [wasOpen, setWasOpen] = useState(open);
+  const [opening, setOpening] = useState(0);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setOpening(opening + 1);
+  }
   // What it showed last, for the moment it takes to slide out.
   const shown = useRef<{ title: string; children: ReactNode }>({ title, children });
   if (open) shown.current = { title, children };
 
-  const requestClose = () => {
-    if (isDirty.current) setIsAsking(true);
+  const requestClose = (isSure = false) => {
+    const next = guard.whenClosing();
+    if (next === 'wait') setIsWaiting(true);
+    else if (next === 'ask' && !isSure) setIsAsking(true);
     else onClose();
   };
-  const latestRequest = useRef(requestClose);
-  latestRequest.current = requestClose;
+  const goOn = () => {
+    setIsAsking(false);
+    const field = lastField.current;
+    (field?.isConnected ? field : panel.current)?.focus();
+  };
+  const onEscape = () => (isAsking ? goOn() : requestClose());
+  const latestEscape = useRef(onEscape);
+  latestEscape.current = onEscape;
+
+  const context = useMemo<Panel>(
+    () => ({
+      clean: () => {
+        guard.clean();
+        setIsAsking(false);
+      },
+      hold: guard.hold,
+    }),
+    [guard],
+  );
 
   useEffect(() => {
     if (open) {
@@ -71,8 +106,10 @@ export function SidePanel({
   const isShown = open && isOut;
   useEffect(() => {
     if (!isShown) return;
-    isDirty.current = false;
+    guard.clean();
+    lastField.current = null;
     setIsAsking(false);
+    setIsWaiting(false);
     const opener = document.activeElement;
     const page = document.querySelector<HTMLElement>('.cc-shell');
     if (page) page.inert = true;
@@ -80,7 +117,7 @@ export function SidePanel({
     first?.focus({ preventScroll: true });
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) latestRequest.current();
+      if (event.key === 'Escape' && !event.defaultPrevented) latestEscape.current();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => {
@@ -88,12 +125,12 @@ export function SidePanel({
       if (page) page.inert = false;
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
     };
-  }, [isShown]);
+  }, [isShown, guard]);
 
   if (!isMounted) return null;
   return createPortal(
     <div lang="id" className={`cc-panel cc-panel--${variant}${isShown ? ' is-open' : ''}`} inert={!isShown}>
-      <div className="cc-panel-backdrop" onClick={requestClose} />
+      <div className="cc-panel-backdrop" onClick={() => requestClose()} />
       <div
         ref={panel}
         role="dialog"
@@ -101,15 +138,13 @@ export function SidePanel({
         aria-labelledby={titleId}
         tabIndex={-1}
         className="cc-panel-box"
-        onInput={() => {
-          isDirty.current = true;
-        }}
+        onInput={guard.touch}
       >
         <div className="cc-panel-head">
           <h2 id={titleId} className="cc-card-title">
             {shown.current.title}
           </h2>
-          <button type="button" className="cc-btn cc-btn--ghost" onClick={requestClose}>
+          <button type="button" className="cc-btn cc-btn--ghost" onClick={() => requestClose()}>
             Tutup
           </button>
         </div>
@@ -117,24 +152,27 @@ export function SidePanel({
           <div role="alertdialog" aria-label="Isian belum disimpan" className="cc-panel-ask">
             <p>Isian ini belum disimpan. Tutup dan buang isiannya?</p>
             <div className="cc-actions">
-              <button type="button" className="cc-btn cc-btn--navy" autoFocus onClick={() => setIsAsking(false)}>
+              <button type="button" className="cc-btn cc-btn--navy" autoFocus onClick={goOn}>
                 Lanjut mengisi
               </button>
-              <button type="button" className="cc-btn cc-btn--danger" onClick={onClose}>
+              <button type="button" className="cc-btn cc-btn--danger" onClick={() => requestClose(true)}>
                 Buang isian
               </button>
             </div>
           </div>
         ) : null}
-        <div className="cc-panel-body">
-          <PanelContext
-            value={{
-              markSaved: () => {
-                isDirty.current = false;
-                setIsAsking(false);
-              },
-            }}
-          >
+        {isWaiting ? (
+          <p role="status" className="cc-panel-ask">
+            Tunggu sebentar, isian ini masih disimpan.
+          </p>
+        ) : null}
+        <div
+          className="cc-panel-body"
+          onFocus={(event) => {
+            lastField.current = event.target;
+          }}
+        >
+          <PanelContext key={opening} value={context}>
             {shown.current.children}
           </PanelContext>
         </div>

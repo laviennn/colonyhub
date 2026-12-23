@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, isNull, lte, not, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNull, notInArray, or, sql } from 'drizzle-orm';
 import {
   todayJakarta,
   type AccessRecordInput,
@@ -11,10 +11,10 @@ import { isUuid } from '../repository';
 import {
   changedFields,
   conflict,
+  inactiveProspect,
   invalid,
   lockEditableClient,
   NOT_FOUND,
-  provenClient,
   recordClientActivity,
   refuseOwner,
   storedId,
@@ -52,8 +52,7 @@ export type ClientDetail = {
 /* ---------------------------------------------------------------- reading */
 
 /**
- * `inactiveSince` gives everyone who never became a client, archived or not, and whose last activity
- * was on that date or earlier, the longest quiet ones first. For "12 months without activity" pass the
+ * `inactiveSince` gives every `inactiveProspect` of that date, the longest quiet ones first. For "12 months without activity" pass the
  * date of 12 months ago in Jakarta.
  * Anonymized clients are never listed; `getClient` still reads them.
  */
@@ -62,7 +61,6 @@ export async function listClients(
 ): Promise<LimitedList<ClientListItem>> {
   const { stage, q, inactiveSince } = filter;
   if (!isUsableFilter({ dates: [inactiveSince] })) return limitedList<ClientListItem>([]);
-  const neverClient = or(eq(clients.stage, 'prospek'), and(eq(clients.stage, 'arsip'), not(provenClient()!)));
   const db = getBusinessDb();
   const openLeads = db
     .select({ clientId: leads.clientId, total: count().as('total') })
@@ -96,7 +94,7 @@ export async function listClients(
       and(
         isNull(clients.anonymizedAt),
         stage ? eq(clients.stage, stage) : undefined,
-        inactiveSince ? and(neverClient, lte(clients.lastActivityOn, inactiveSince)) : undefined,
+        inactiveSince ? inactiveProspect(inactiveSince) : undefined,
         matchesClient(q),
       ),
     )

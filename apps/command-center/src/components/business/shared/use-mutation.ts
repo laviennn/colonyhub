@@ -1,8 +1,9 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useRef, useState } from 'react';
-import { createSender, type Answer, type Mutation } from './requests';
+import { useEffect, useRef, useState } from 'react';
+import { oneAtATime } from './one-at-a-time';
+import { createSender, OPERATION_REUSED, type Answer, type Mutation } from './requests';
 import { usePanel } from './SidePanel';
 
 /**
@@ -10,30 +11,31 @@ import { usePanel } from './SidePanel';
  * around the form are up to date without any work of their own.
  */
 export function useMutation() {
-  const router = useRouter();
-  const panel = usePanel();
-  const sender = useRef<ReturnType<typeof createSender>>(null);
-  const isSending = useRef(false);
   const [busy, setBusy] = useState(false);
+  const around = { router: useRouter(), panel: usePanel() };
+  const latest = useRef(around);
+  useEffect(() => {
+    latest.current = around;
+  });
 
-  const markSaved = panel?.markSaved;
-  /** Null when another change is still on its way, for example after a double click. */
-  const send = useCallback(
-    async <T>(mutation: Mutation): Promise<Answer<T> | null> => {
-      if (isSending.current) return null;
-      isSending.current = true;
-      setBusy(true);
-      sender.current ??= createSender();
-      const answer = await sender.current<T>(mutation);
-      isSending.current = false;
-      setBusy(false);
-      if (answer.ok) {
-        markSaved?.();
-        router.refresh();
+  const [send] = useState(() => {
+    const sendOnce = createSender();
+    return oneAtATime(async (mutation: Mutation): Promise<Answer<unknown>> => {
+      const { router, panel } = latest.current;
+      const release = panel?.hold();
+      try {
+        const answer = await sendOnce(mutation);
+        if (answer.ok) panel?.clean();
+        if (answer.ok || answer.code === OPERATION_REUSED) router.refresh();
+        return answer;
+      } finally {
+        release?.();
       }
-      return answer;
-    },
-    [markSaved, router],
-  );
-  return { busy, send };
+    }, setBusy);
+  });
+  return {
+    busy,
+    /** Null when another change is still on its way, for example after a double click. */
+    send: send as <T>(mutation: Mutation) => Promise<Answer<T> | null>,
+  };
 }
