@@ -3,6 +3,7 @@ import { BothLanguages } from '@/components/review/BothLanguages';
 import { CLOSED_COPY } from '@/components/review/copy';
 import { DeliverableReview } from '@/components/review/DeliverableReview';
 import { ProposalReview } from '@/components/review/ProposalReview';
+import { ReportView } from '@/components/review/ReportView';
 import { readReview } from '@/lib/review';
 
 export default async function ReviewPage({ params }: { params: Promise<{ token: string }> }) {
@@ -17,9 +18,14 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
   }
   const { document, locale, answers, isFirstVisit } = review;
   const shared = { locale, answers, isFirstVisit };
-  return document.kind === 'proposal' ? (
-    <ProposalReview snapshot={document.snapshot} {...shared} />
-  ) : (
-    <DeliverableReview snapshot={document.snapshot} until={document.until} {...shared} />
-  );
+  switch (document.kind) {
+    case 'proposal':
+      return <ProposalReview snapshot={document.snapshot} {...shared} />;
+    case 'deliverable':
+      return <DeliverableReview snapshot={document.snapshot} until={document.until} {...shared} />;
+    case 'report':
+      return (
+        <ReportView snapshot={document.snapshot} until={document.until} locale={locale} isFirstVisit={isFirstVisit} />
+      );
+  }
 }

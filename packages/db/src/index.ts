@@ -28,3 +28,17 @@ export * from './business/proposals';
 export * from './business/retainers';
 export * from './business/finance-summary';
 export * from './business/reviews';
+export {
+  deleteReport,
+  getReport,
+  listReports,
+  listShowcaseProjects,
+  saveReport,
+  shareReport,
+  suggestReportMetrics,
+  type ReportDetail,
+  type ReportListItem,
+  type ReportRecord,
+  type ShowcaseLink,
+  type ShowcaseProject,
+} from './business/reports';

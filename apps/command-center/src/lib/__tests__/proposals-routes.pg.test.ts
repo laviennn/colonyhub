@@ -352,11 +352,8 @@ describe.skipIf(!databaseUrl)('proposal and client link routes', () => {
 
       await as({ reports: { view: true, publish: true } });
       expect((await call(reissue.POST, { id: sent.linkId, body: {} })).status).toBe(403);
-      // Allowed, but reports have no page before phase 7.
-      expect(await call(reissue.POST, { id: report.linkId, body: {} })).toMatchObject({
-        status: 422,
-        body: { code: 'review_kind_unsupported' },
-      });
+      // Allowed, but there is no report behind this link.
+      expect((await call(reissue.POST, { id: report.linkId, body: {} })).status).toBe(404);
       expect((await call(revoke.POST, { id: report.linkId, body: {} })).status).toBe(200);
       expect((await getReviewByToken(report.rawToken))!.state).toBe('dicabut');
     });

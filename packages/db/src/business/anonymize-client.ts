@@ -8,6 +8,7 @@ import {
   clientAccessRecords,
   clientContacts,
   clientProjects,
+  clientReports,
   clients,
   expenses,
   invoices,
@@ -83,7 +84,7 @@ const nextRevision = (
 /**
  * They run in this order, in one transaction, while the client is locked. Whoever writes to a client
  * must hold that lock as well, or a step could miss a new row. A phase that stores something about a
- * client adds its step before `clearClient`: 6 content, 7 reports, portfolio and testimonials. The rows are locked in the order that client-lock.ts gives.
+ * client adds its step before `clearClient`: 6 content. The rows are locked in the order that client-lock.ts gives.
  */
 const ANONYMIZE_STEPS: readonly AnonymizeStep[] = [
   removeContacts,
@@ -93,6 +94,7 @@ const ANONYMIZE_STEPS: readonly AnonymizeStep[] = [
   clearProjects,
   clearRetainers,
   clearInvoices,
+  removeReports,
   clearReviewLinks,
   clearAccessRecords,
   clearRenewals,
@@ -302,6 +304,13 @@ async function clearInvoices(tx: BusinessTx, clientId: string): Promise<string[]
     .where(ofClient);
   const spent = await tx.select({ id: expenses.id }).from(expenses).where(eq(expenses.clientId, clientId));
   return idsOf([...all, ...received, ...spent]);
+}
+
+/** A report has nothing that the bookkeeping needs. Its link is closed and emptied with the others. */
+async function removeReports(tx: BusinessTx, clientId: string): Promise<string[]> {
+  return idsOf(
+    await tx.delete(clientReports).where(eq(clientReports.clientId, clientId)).returning({ id: clientReports.id }),
+  );
 }
 
 async function clearAccessRecords(tx: BusinessTx, clientId: string): Promise<string[]> {

@@ -207,3 +207,9 @@
   html { scroll-behavior: auto; }
   .rv *, .rv *::before, .rv *::after { animation: none !important; transition: none !important; }
 }
+
+/* A report has no answer, so nothing stands beside it. */
+.rv-main.rv-main--single { grid-template-columns: minmax(0, 1fr); }
+.rv-main--single .rv-head .rv-hint { margin-top: 16px; }
+.rv-main--single .rv-body { max-width: 760px; }
+.rv-rows li > .rv-metric { flex: 0 1 180px; }

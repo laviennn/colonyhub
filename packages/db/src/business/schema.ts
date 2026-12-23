@@ -796,3 +796,5 @@ export const expenses = pgTable(
     uniqueIndex('expenses_replaces_uidx').on(t.replacesId),
   ],
 );
+
+export * from './schema-showcase';

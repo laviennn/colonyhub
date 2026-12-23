@@ -5,6 +5,7 @@ import {
   type ClientLocale,
   type DeliverableSnapshot,
   type ProposalSnapshot,
+  type ReportSnapshot,
   type ReviewDecision,
   type ReviewKind,
   type ReviewRevokeReason,
@@ -16,6 +17,7 @@ import { canonicalJson } from './canonical-json';
 import { invalid, lockClient, lockEditableClient, NOT_FOUND } from './client-lock';
 import { deliverableReview } from './deliverable-reviews';
 import { proposalReview } from './proposals';
+import { reportReview } from './reports';
 import {
   hasExpired,
   newReviewToken,
@@ -38,13 +40,13 @@ import { reviewDecisions, reviewLinks } from './schema';
 export { createReviewLink } from './review-links';
 
 /**
- * What an answer does, per kind of link. Phase 6 adds `content`, and 7 `report`, `portfolio` and
- * `testimonial`. Until then such a link answers a client with `closed`, and cannot get a
+ * What an answer does, per kind of link. Phase 6 adds `content`. Until then such a link answers a client with `closed`, and cannot get a
  * new token (`review_kind_unsupported`). It can always be revoked.
  */
 const KIND_RULES: Partial<Record<ReviewKind, ReviewKindRules>> = {
   proposal: proposalReview,
   deliverable: deliverableReview,
+  report: reportReview,
 };
 
 export type ReviewLinkRecord = {
@@ -56,8 +58,9 @@ export type ReviewLinkRecord = {
 } & (
   | { kind: 'proposal'; snapshot: ProposalSnapshot | null }
   | { kind: 'deliverable'; snapshot: DeliverableSnapshot | null }
+  | { kind: 'report'; snapshot: ReportSnapshot | null }
   /** `snapshot` is null when the link is not to be read any more. */
-  | { kind: Exclude<ReviewKind, 'proposal' | 'deliverable'>; snapshot: unknown }
+  | { kind: Exclude<ReviewKind, 'proposal' | 'deliverable' | 'report'>; snapshot: unknown }
 );
 
 export type ReviewDecisionRecord = {

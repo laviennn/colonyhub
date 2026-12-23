@@ -9,10 +9,17 @@ export const reviewUrl = (webUrl: string, rawToken: string) => `${webUrl}/review
 export type LinkTarget =
   | { proposalId: string; revision: number }
   | { deliverableId: string; revision: number; reviewPointId: string | null }
+  | { reportId: string; revision: number }
   | { linkId: string };
 
 const requestFor = (target: Exclude<LinkTarget, { linkId: string }>): Mutation =>
-  'proposalId' in target
+  'reportId' in target
+    ? {
+        method: 'POST',
+        url: `/api/business/reports/${target.reportId}/share`,
+        body: { expectedRevision: target.revision },
+      }
+    : 'proposalId' in target
     ? {
         method: 'POST',
         url: `/api/business/proposals/${target.proposalId}/send`,

@@ -32,10 +32,14 @@ const MESSAGES: Record<Subject, Record<ClientLocale, string>> = {
     id: 'Halo, ada hasil kerja dari colonyhub untuk Anda tinjau. Silakan dibuka lewat tautan berikut:\n',
     en: 'Hello, colonyhub has a result for you to review. You can open it with this link:\n',
   },
+  report: {
+    id: 'Halo, ini laporan bulanan dari colonyhub. Silakan dibuka lewat tautan berikut:\n',
+    en: 'Hello, here is your monthly report from colonyhub. You can open it with this link:\n',
+  },
 };
 
-type Subject = 'proposal' | 'deliverable';
-const SUBJECTS: Record<Subject, string> = { proposal: 'Proposal', deliverable: 'Hasil' };
+type Subject = 'proposal' | 'deliverable' | 'report';
+const SUBJECTS: Record<Subject, string> = { proposal: 'Proposal', deliverable: 'Hasil', report: 'Laporan' };
 
 /**
  * Makes a link for the client and shows it, once. The link is only in the state of this dialog: not in

@@ -16,3 +16,7 @@ export type UploadedFile = {
   contentType: string;
   byteSize: number;
 };
+
+/** For a report with two long texts, and for a portfolio page in two languages. */
+export const REPORT_MAX_BYTES = 256 * 1024;
+export const PORTFOLIO_MAX_BYTES = 256 * 1024;

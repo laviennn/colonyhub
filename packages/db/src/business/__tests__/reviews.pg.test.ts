@@ -311,13 +311,6 @@ describe.skipIf(!databaseUrl)('client links', () => {
       expect([saved.ok, late]).toEqual([true, CLOSED]);
       expect(await proposalNow(two.proposal.id)).toMatchObject({ status: 'draft', title: 'Judul baru' });
     });
-
-    it('answers closed for a kind that has no page yet', async () => {
-      const client = await addClient();
-      const { rawToken } = await addReportLink(client.id);
-      expect(await decide(rawToken, 'setuju')).toEqual(CLOSED);
-      expect(await decisionRows()).toEqual([]);
-    });
   });
 
   describe('reissueReviewLink', () => {
@@ -373,12 +366,6 @@ describe.skipIf(!databaseUrl)('client links', () => {
       expect(await reissue(linkId)).toEqual(refused('link_expired'));
       expect(await reissue(crypto.randomUUID())).toEqual(NOT_FOUND);
       expect(await reissue('x')).toEqual(NOT_FOUND);
-    });
-
-    it('refuses a kind that has no page yet', async () => {
-      const client = await addClient();
-      const { linkId } = await addReportLink(client.id);
-      expect(await reissue(linkId)).toEqual(refused('review_kind_unsupported'));
     });
 
     it('closes the old token for an answer that is waiting', async () => {
