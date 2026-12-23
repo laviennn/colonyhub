@@ -121,7 +121,8 @@ export async function PATCH(
         typeof body.authorId === 'string' && body.authorId.trim()
           ? body.authorId.trim()
           : existing.authorId,
-      reviewerId: nextStatus === 'published' ? user.id : existing.reviewerId,
+      // One of the authors, not an account. Who published is in `actorId`.
+      reviewerId: existing.reviewerId,
       blocks: Array.isArray(body.blocks) ? (body.blocks as RichTextBlock[]) : existing.blocks,
       references: Array.isArray(body.references)
         ? (body.references as Array<{ title: string; url: string }>)
@@ -209,7 +210,6 @@ export async function POST(
       scheduledAt: body.scheduledAt,
       expectedRevision,
       actorId: user.email,
-      reviewerId: user.id,
     });
     if (!res.ok) {
       const status = res.reason === 'not_found' ? 404 : res.reason === 'conflict' ? 409 : 400;

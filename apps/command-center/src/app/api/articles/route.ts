@@ -124,7 +124,6 @@ export async function POST(request: Request) {
       tags,
       actorId: user.email,
       authorId,
-      reviewerId: status === 'published' ? user.id : null,
       blocks,
       references,
       relatedServices,
